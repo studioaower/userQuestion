@@ -43,7 +43,11 @@
         </a>
         <a href="#ch-5" class="nav-link" data-target="ch-5">
           <span class="step-num">第五章</span>
-          <span class="step-label">实战落地：4 项配置排查 &amp; 汇报/答复模板</span>
+          <span class="step-label">现场实操：找容器、抓日志、查接口、改配置</span>
+        </a>
+        <a href="#ch-6" class="nav-link" data-target="ch-6">
+          <span class="step-num">第六章</span>
+          <span class="step-label">配置与话术：4 项配置 JSON &amp; 汇报/答复模板</span>
         </a>
       </nav>
 
@@ -711,15 +715,193 @@
       </section>
 
       <!-- ================================================================= -->
-      <!-- 第五章：四大配置排查清单 & 导师汇报 / 客户沟通实操模板 -->
+      <!-- 第五章：现场实操手册：怎么找容器、怎么抓日志、怎么查接口、怎么改配置生效 -->
       <!-- ================================================================= -->
       <section id="ch-5" class="doc-section">
         <div class="step-heading">
-          <span class="step-tag">第五章 · 配置排查与沟通实操</span>
+          <span class="step-tag">第五章 · 现场运维实操手册</span>
+          <h3>怎么找容器、怎么抓日志、怎么查接口、怎么改配置生效（上机一步不卡壳）</h3>
+        </div>
+        <p>
+          无论是你亲自登录客户环境排查，还是远程指导客户运维人员操作，都可以直接照着下面这三步标准命令执行与复制发送。
+        </p>
+
+        <!-- 5.1 第一步 -->
+        <div class="context-card">
+          <div class="context-kicker">实操第一步 / 3</div>
+          <h4>5.1 先定位命名空间、Pod 名称与部署形态（不靠猜）</h4>
+          <p>
+            <code>MindIE-Motor</code> 支持 K8s、Docker 和裸机独立进程三种部署形态。上机第一件事是用下面命令确认服务跑在哪种形态、叫什么名字（K8s 部署下 <code>user_config.json</code> 中的 <code>job_id</code> 即为对应的 K8s Namespace）：
+          </p>
+          <div class="code-box">
+            <div class="code-box-head">
+              <span>定位 K8s Pod / 容器名、Docker 容器或裸机进程</span>
+              <button class="copy-btn" type="button" data-copy-target="opsCmdLocate">一键复制命令</button>
+            </div>
+            <pre id="opsCmdLocate"><code># 1. K8s 部署（deploy.py）：跨所有命名空间查找相关组件 Pod 与所在 Namespace
+kubectl get pods -A | grep -E "coordinator|conductor|prefill|decode|mindie"
+
+# 设定查到的命名空间变量（后续命令直接复用 $NS）
+export NS=&lt;查到的实际namespace&gt;
+
+# 若单个 Pod 内包含多个容器（如 sidecar 或单 Pod 混部），查看 Pod 内具体容器名：
+kubectl -n $NS get pod &lt;pod名&gt; -o jsonpath='{.spec.containers[*].name}'; echo
+
+# 2. 若现场并非 K8s，而是 Docker 部署（docker_deploy.py）：
+docker ps | grep -E "motor|vllm"
+
+# 3. 若现场是裸机独立启动（coordinator-only.sh / python3 -m motor.coord）：
+ps -ef | grep -E "motor.coordinator|kv_conductor"</code></pre>
+          </div>
+        </div>
+
+        <!-- 5.2 第二步 -->
+        <div class="context-card">
+          <div class="context-kicker">实操第二步 / 3</div>
+          <h4>5.2 抓取日志与容器内查询接口的 4 种标准方法（按现场条件选用）</h4>
+
+          <h5>方法 A：K8s 最快在线查看与按时间段导出完整日志（最常用）</h5>
+          <p>
+            注意：压测持续 1 小时时，<code>--tail=100</code> 只能看到最后几秒，必须用 <code>--since=1h</code> 把整段压测窗口的 <code>Coordinator</code> 与 <code>KV Conductor</code> 日志完整导出成文件再做检索：
+          </p>
+          <div class="code-box">
+            <div class="code-box-head">
+              <span>方法 A：<code>kubectl logs</code> 实时跟踪、按时间段导出与查崩溃前日志</span>
+              <button class="copy-btn" type="button" data-copy-target="opsCmdLogsA">一键复制命令</button>
+            </div>
+            <pre id="opsCmdLogsA"><code># 1. 实时滚动查看（若单 Pod 内有多个容器，加上 -c &lt;容器名&gt;）
+kubectl -n $NS logs -f &lt;coordinator-pod&gt;
+
+# 2. 导出最近 1 小时压测完整日志到当前目录文件（推荐必做）
+kubectl -n $NS logs --since=1h &lt;coordinator-pod&gt; &gt; coordinator_1h.log
+kubectl -n $NS logs --since=1h &lt;kv-conductor-pod&gt; &gt; kv_conductor_1h.log
+
+# 3. 如果某个容器曾发生 OOM 或异常重启，查看它重启前的上一轮遗留日志：
+kubectl -n $NS logs --previous &lt;pod名&gt;</code></pre>
+          </div>
+
+          <h4 style="margin-top: 1.25rem">方法 B：使用 Motor 官方一键日志采集脚本 <code>examples/deployer/show_log.sh</code></h4>
+          <p>
+            如果需要一次性把命名空间下所有组件（Controller / Coordinator / Conductor / Prefill / Decode）的标准输出统一采集打包，使用部署目录下的 <code>show_log.sh</code>。<br />
+            <mark>防坑提醒：默认模板 <code>log_collect/log_config.ini</code> 里的 <code>name_space =</code> 是空的，不填直接执行 <code>bash show_log.sh</code> 会立刻报错退出！</mark>
+          </p>
+          <div class="code-box">
+            <div class="code-box-head">
+              <span>方法 B：配置 <code>log_config.ini</code> 并运行 <code>show_log.sh</code> 一键采集打包</span>
+              <button class="copy-btn" type="button" data-copy-target="opsCmdLogsB">一键复制命令</button>
+            </div>
+            <pre id="opsCmdLogsB"><code>cd examples/deployer/
+
+# 1. 先在 log_collect/log_config.ini 的 [LogSetting] 下填入真实 K8s 命名空间
+sed -i "s/^name_space[[:space:]]*=.*/name_space = ${NS}/" log_collect/log_config.ini
+cat log_collect/log_config.ini
+
+# 2. 必须在 examples/deployer/ 目录下启动后台持续采集（日志自动写入 log_collect/log/）
+bash show_log.sh
+
+# 3. 压测或复现完成后，先停止后台采集进程，再打包所有日志发回分析
+touch "log_collect/stop_log_${NS}"
+tar -czf motor_logs.tar.gz log_collect/log/</code></pre>
+          </div>
+
+          <h4 style="margin-top: 1.25rem">方法 C：直接查宿主机或容器内落盘日志文件（防止容器标准输出被截断）</h4>
+          <p>
+            Motor 各组件与 <code>vllm-ascend</code> 引擎同时会向磁盘写持久化日志文件。根目录由 <code>env.json</code> 中的 <code>MOTOR_LOG_ROOT_PATH</code> 控制（默认值为 <code>/root/ascend/log</code>；标准 K8s 部署默认同名挂载到<strong>该 Pod 所在宿主机</strong>的同路径下，除非显式配置了 <code>logging_config.host_log_dir</code>）：
+          </p>
+          <ul class="eng-list compact-eng-list">
+            <li><strong>服务日志主目录 <code>S</code>：</strong><code>/root/ascend/log/&lt;模型名&gt;/&lt;job_id&gt;_&lt;北京时间时间戳&gt;/</code></li>
+            <li><strong>Coordinator 与 Controller 落盘日志：</strong><code>S/motor-control/coordinator/&lt;hostname&gt;/*.log</code>、<code>S/motor-control/controller/&lt;hostname&gt;/*.log</code></li>
+            <li><strong>NodeManager 与 vLLM-Ascend 引擎落盘日志：</strong><code>S/&lt;Pod名&gt;/&lt;容器名&gt;/motor/&lt;hostname&gt;/*.log</code> 以及 <code>S/&lt;Pod名&gt;/&lt;容器名&gt;/vllm/vllm_ascend/</code></li>
+            <li><strong>其他部署形态落盘位置：</strong>Docker 单容器位于 <code>examples/motor_workspace/&lt;容器名&gt;/single/log/</code>；裸机独立 Coordinator 默认位于 <code>/tmp/motor-coord/</code>。</li>
+          </ul>
+          <div class="code-box">
+            <div class="code-box-head">
+              <span>方法 C：在容器内或所在宿主机快速定位最新落盘日志目录</span>
+              <button class="copy-btn" type="button" data-copy-target="opsCmdLogsC">一键复制命令</button>
+            </div>
+            <pre id="opsCmdLogsC"><code># 直接进入 Coordinator 或 Prefill 容器内查看 /root/ascend/log 下的真实落盘文件列表
+kubectl -n $NS exec &lt;coordinator-pod&gt; -- find /root/ascend/log -maxdepth 5 -name "*.log"</code></pre>
+          </div>
+
+          <h4 style="margin-top: 1.25rem">方法 D：宿主机 <code>curl</code> 不通集群内部地址时，用 <code>kubectl exec</code> 进容器查接口与环境变量</h4>
+          <p>
+            很多生产集群的宿主机无法直接访问 K8s 内部 ClusterIP 或 Pod IP，此时不要折腾端口转发，直接通过 <code>kubectl exec</code> 在目标容器内部请求 <code>127.0.0.1</code> 即可 100% 拿到结果：
+          </p>
+          <div class="code-box">
+            <div class="code-box-head">
+              <span>方法 D：容器内直查 <code>/workers</code> 注册表、<code>/metrics</code> 指标与引擎 <code>PYTHONHASHSEED</code></span>
+              <button class="copy-btn" type="button" data-copy-target="opsCmdExecD">一键复制命令</button>
+            </div>
+            <pre id="opsCmdExecD"><code># 1. 在 kv-conductor 容器内查已注册的 Prefill 实例/DP 列表与 total_blocks 缓存块数
+kubectl -n $NS exec &lt;kv-conductor-pod&gt; -- curl -sS http://127.0.0.1:13333/workers | python3 -m json.tool
+
+# 2. 在 kv-conductor 容器内查 Prometheus 指标（事件接收计数、查询延迟与命中统计）
+kubectl -n $NS exec &lt;kv-conductor-pod&gt; -- curl -sS http://127.0.0.1:13333/metrics
+
+# 3. 在 Prefill 引擎容器内核实真实生效的环境变量（确认 PYTHONHASHSEED 是否为 0）
+kubectl -n $NS exec &lt;prefill-pod&gt; -- env | grep -E "PYTHONHASHSEED|VLLM|ASCEND"</code></pre>
+          </div>
+        </div>
+
+        <!-- 5.3 第三步 -->
+        <div class="context-card">
+          <div class="context-kicker">实操第三步 / 3 · 防翻车必读</div>
+          <h4>5.3 怎么动态开启 Debug 日志 &amp; 改完配置后怎么让它真正生效？</h4>
+
+          <ul class="eng-list">
+            <li>
+              <strong>1. 在线热开启 Coordinator <code>DEBUG</code> 日志（无需重启 Pod，10 秒生效）：</strong><br />
+              <code>motor_coordinator_config.logging_config.log_level</code> 位于 <code>--update_config</code> 热更新白名单内。将其从 <code>"INFO"</code> 改为 <code>"DEBUG"</code> 后执行热更新命令（隔离测试环境未配 TLS/API Key 预检时可追加 <code>--skip-check</code>），无需中断业务即可在日志中看到每次 <code>conductor query response</code> 返回的各 DP 命中详情与评分过程。<mark>注意：抓到几条样本后务必立刻改回 <code>"INFO"</code> 再执行一次 <code>--update_config</code>，防止高并发下 DEBUG 日志打满磁盘！</mark>
+            </li>
+            <li>
+              <strong>2. 短时开启 KV Conductor <code>trace</code> 级事件日志（仅在核对混合模型主注意力组 <code>block_size</code> 时使用）：</strong><br />
+              KV Conductor 是 Rust 进程，不支持通过 <code>--update_config</code> 热改日志级别。仅当遇到第三章情况 4（怀疑主注意力组 <code>block_size</code> 非 128）需要看 <code>event_parsed</code> 明细时，给 <code>kv-conductor</code> 容器设置环境变量 <code>RUST_LOG=info,kv_conductor=trace</code> 并重启该 Pod，核对完毕后恢复为 <code>RUST_LOG=info</code>。
+            </li>
+          </ul>
+
+          <div class="question-callout" style="margin-bottom: 0.95rem">
+            <h4>⚠️ 关键防翻车警告：改了 <code>load_weight</code> 或 <code>PYTHONHASHSEED=0</code>，只跑 <code>--update_config</code> 是不会生效的！</h4>
+            <ul class="eng-list compact-eng-list">
+              <li><strong><code>--update_config</code> 的严格边界：</strong>它<strong>只生效热更新白名单字段</strong>（日志级别 <code>log_level</code>、请求超时 <code>exception_config</code>、限流 <code>rate_limit_config</code>），<strong>绝对不会生效 <code>scheduler_config.kv_affinity</code>（如 <code>load_weight: 0.1</code>）、<code>kv_conductor_config</code> 或 <code>env.json</code></strong>！</li>
+              <li><strong>扩容 Prefill 实例数量（修改了 <code>p_instances_num</code>）：</strong>必须执行带 <code>--update_instance_num</code> 参数的命令。</li>
+              <li><strong>修改了 <code>load_weight</code>、<code>PYTHONHASHSEED=0</code>、<code>kv-events-config</code> 等非白名单配置：</strong>必须在 <code>examples/deployer</code> 下重新执行 <code>python3 deploy.py --config_dir &lt;配置目录&gt;</code> 下发更新（或更新配置后滚动重启对应 Deployment；若涉及实例并行度/拓扑结构变更，在维护窗口先清理原部署再重新执行 <code>deploy.py</code>）。</li>
+              <li><strong>极易漏掉的重启联动规则：</strong>如果排障中途<strong>单独重启过 <code>kv-conductor</code> Pod</strong>（导致其内存注册表清空），且未配置 <code>"re_register_interval_sec": 30</code>，<strong>必须顺手重启一次 <code>coordinator</code> Pod</strong>，重新触发向 Conductor 注册全部 Prefill DP！</li>
+            </ul>
+          </div>
+
+          <div class="code-box">
+            <div class="code-box-head">
+              <span>热开 DEBUG 日志、扩容 Prefill 实例与重下发非白名单配置标准命令</span>
+              <button class="copy-btn" type="button" data-copy-target="opsCmdApply">一键复制命令</button>
+            </div>
+            <pre id="opsCmdApply"><code>cd examples/deployer/
+
+# 场景 1：仅热更新 Coordinator 日志级别（user_config.json 改 logging_config.log_level 为 "DEBUG" 或恢复 "INFO"）
+python3 deploy.py --config_dir &lt;配置目录&gt; --update_config
+# （注：隔离测试环境若未配置 TLS/API Key 安全预检，可在末尾追加 --skip-check）
+
+# 场景 2：修改了 p_instances_num 扩容 Prefill 实例数
+python3 deploy.py --config_dir &lt;配置目录&gt; --update_instance_num
+
+# 场景 3：修改了 kv_affinity.load_weight / hit_rate_threshold / env.json (PYTHONHASHSEED=0) 等非白名单配置
+python3 deploy.py --config_dir &lt;配置目录&gt;
+
+# 附：若曾单独重启过 kv-conductor Pod 且未配 re_register_interval_sec，顺手重启 Coordinator 触发重注册：
+kubectl -n $NS rollout restart deployment &lt;coordinator-deployment名&gt;</code></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- 第六章：四大配置排查清单 & 导师汇报 / 客户沟通实操模板 -->
+      <!-- ================================================================= -->
+      <section id="ch-6" class="doc-section">
+        <div class="step-heading">
+          <span class="step-tag">第六章 · 配置清单与沟通模板</span>
           <h3>四大配置排查清单（附标准 JSON）&amp; 导师汇报 / 客户答复模板</h3>
         </div>
 
-        <h4>5.1 针对“大概率是配置问题”的四大重点排查项</h4>
+        <h4>6.1 针对“大概率是配置问题”的四大重点排查项</h4>
         <div class="config-list">
           <!-- 排查点 1 -->
           <div class="config-card">
@@ -872,13 +1054,15 @@
 ```
 同时，为帮您彻底核查集群实例注册拓扑、ZMQ 事件连通性与容器配额，烦请协助采集以下 4 项信息发我们核对：
 1. 部署配置文件：`user_config.json` 与 `env.json`（核对 Prefill 实例/DP 规模、参数及是否统一配置了 `PYTHONHASHSEED=0`）；
-2. Pod 状态与 KV Conductor 已注册节点列表：
+2. Pod 状态与 KV Conductor 已注册节点列表（若宿主机无法直连内部 IP，可直接用 kubectl exec 在容器内查询）：
    - `kubectl get pods -n <命名空间> -o wide` 及 `kubectl top pod -n <命名空间>`（并确认 `kv-conductor` 容器的 CPU Limit）
-   - `curl -sS http://<kv-conductor服务IP>:13333/workers | python3 -m json.tool`
-3. Coordinator 关键注册与状态日志：
-   - `grep -E "HBM DP registered|registration failed|dp_stats|Render|tokenization failed|circuit OPEN" <coordinator.log> | tail -n 80`
-4. KV Conductor 注册与事件订阅日志：
-   - `grep -E "worker registered|ZMQ subscriber connected|ZMQ connect failed|ZMQ recv error|block_size_mismatch|expected 3-part|msgpack parse error|apply_error" <kv_conductor.log> | tail -n 80`</div>
+   - `kubectl -n <命名空间> exec <kv-conductor-pod名> -- curl -sS http://127.0.0.1:13333/workers | python3 -m json.tool`
+3. Coordinator 压测时段完整日志检索（先导出 1 小时日志：`kubectl -n <命名空间> logs --since=1h <coordinator-pod名> > coordinator_1h.log`）：
+   - `grep -E "HBM DP registered|registration failed|dp_stats|Render|tokenization failed|circuit OPEN" coordinator_1h.log | tail -n 80`
+4. KV Conductor 注册与事件订阅日志检索（先导出 1 小时日志：`kubectl -n <命名空间> logs --since=1h <kv-conductor-pod名> > kv_conductor_1h.log`）：
+   - `grep -E "worker registered|ZMQ subscriber connected|ZMQ connect failed|ZMQ recv error|block_size_mismatch|expected 3-part|msgpack parse error|apply_error" kv_conductor_1h.log | tail -n 80`
+
+（注：`scheduler_config.kv_affinity` 不属于 `--update_config` 热更新白名单，修改 `load_weight` 后请重新执行 `deploy.py --config_dir <配置目录>` 或滚动重启 Coordinator 使其生效。）</div>
         </div>
 
         <!-- 5.4 拿到客户返回后的对号入座排障决策表 -->

@@ -18,7 +18,11 @@
 4. **第四章：零收益两大工程根因 & 交互式 `load_weight` 评分计算器**
    - 根因一：Coordinator 在途负载记账未扣减 MemCache 73% 免算命中，默认 `load_weight=1.0` 下 14/14 条请求选点与 `load_balance` 100% 重合（附交互式滑块计算器与 14 行账本零误差折叠表）；
    - 根因二：高峰期 `30k~59k` 长请求秒级触发 HBM 空闲窗口 LRU 淘汰（20% 高频公共前缀已在各 DP HBM 同质常驻），且单 DP 10 万+ 在途排队主导 2.9s TTFT。
-5. **第五章：四大配置排查清单（附标准 JSON）& 导师汇报 / 客户答复模板**
+5. **第五章：现场运维实操手册（找容器、抓日志、查接口、改配置生效）**
+   - K8s / Docker / 裸机独立部署快速定位；
+   - 4 种抓日志与容器内查接口方法（`kubectl logs --since=1h` 导出、`examples/deployer/show_log.sh` 与 `log_config.ini` `name_space` 防坑、`/root/ascend/log` 落盘目录树、`kubectl exec` 直查 `127.0.0.1:13333/workers` 与 `/metrics`）；
+   - `--update_config` 热更新白名单边界（在线热开 Coordinator `DEBUG` 日志 vs `load_weight` / `PYTHONHASHSEED=0` / `--update_instance_num` 生效方式与 `kv-conductor` 重启联动规则）。
+6. **第六章：四大配置排查清单（附标准 JSON）& 导师汇报 / 客户答复模板**
 
 ## 本地预览
 
