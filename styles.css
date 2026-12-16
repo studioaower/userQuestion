@@ -641,7 +641,8 @@ mark {
    表格容器与自适应流式表格
    -------------------------------------------------------------------------- */
 .compare-table-wrap,
-.field-table-wrap {
+.field-table-wrap,
+.ab-table-wrap {
   width: 100%;
   max-width: 100%;
   overflow-x: auto;
@@ -649,6 +650,10 @@ mark {
   margin: 0.85rem 0 1rem;
   border: 1px solid var(--border-color);
   border-radius: 10px;
+}
+
+.roi-matrix-table {
+  min-width: 880px;
 }
 
 .clean-table {

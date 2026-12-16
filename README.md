@@ -21,7 +21,7 @@
 5. **第五章：现场运维实操手册（找容器、抓日志、查接口、改配置生效）**
    - K8s / Docker / 裸机独立部署快速定位；
    - 4 种抓日志与容器内查接口方法（`kubectl logs --since=1h` 导出、`examples/deployer/show_log.sh` 与 `log_config.ini` `name_space` 防坑、`/root/ascend/log` 落盘目录树、`kubectl exec` 直查 `127.0.0.1:13333/workers` 与 `/metrics`）；
-   - `--update_config` 热更新白名单边界（在线热开 Coordinator `DEBUG` 日志 vs `load_weight` / `PYTHONHASHSEED=0` / `--update_instance_num` 生效方式与 `kv-conductor` 重启联动规则）；
+   - `--update_config` 热更新白名单边界（**修改配置前宿主机与 K8s `motor-config`/RBG 双备份、JSON 语法校验、五大防坑自检与 10 秒回滚 SOP**，在线热开 Coordinator `DEBUG` 日志 vs `load_weight` / `PYTHONHASHSEED=0` / `--update_instance_num` 生效方式与 `kv-conductor` 重启联动规则）；
    - **KV Conductor 开启 `RUST_LOG=info,kv_conductor=debug/trace` 深度抓包定位完整 5 步闭环**（含模块限定防刷屏、重启后 `/workers` 补注册检查、`env.json` 与独立部署写法、以及 `stored tokens` vs `conductor query tokens` / `event_parsed` / `query profile` / `tree miss at root` 判读表）。
 6. **第六章：四大配置排查清单（附标准 JSON）& 导师汇报 / 客户答复模板**
 7. **第七章：现网配置复盘与定量结案专章**
@@ -30,6 +30,10 @@
    - 原装 `mindie-motor:3.2.0-vllm_ascend0.30.0`（`8dc4d50b`）镜像回退高危预警（无 `rbg` 模式、无 11 月新一代故障自恢复、`DeepSeek-V4.1-Flash` `TP=8` 引擎兼容缺口）；
    - `AISBench` 压测表破译（揭秘 `73.47%` 9 位数分母 `154,868,755` 混入 Decode 侧 `86,043,540` Mooncake P→D 传输，真实 Prefill 池化增量 `32.22%`、总复用上限 `52.25%`）与 `AgentX` 多轮 Agent 标准压测集指南；
    - `DeepSeek-V4.1-Flash` 800I A2 单卡 `5GB HBM` 三级真实容量与 LRU 存活时间精算，以及 **《2026 热门开源模型（`DeepSeek-V4.1-Flash 1017/1214`、`DeepSeek-V4-Flash 0731`、`Qwen3.5 / 3.6 / 3.8` 系列）单 Token KV Cache 显存占用速查表》**。
+8. **第八章：AISBench 压测全景指南与量化收益预估**
+   - 客户 `AISBench` 终端原生双表（`Performance Parameters` 10 列 × 7 行 + `Common Metric` 3 列 × 17 行）1:1 完整还原与指标导读（均值 vs 分位数、`dspark` 投机解码下 `TPOT 28.5ms` vs `ITL 117.8ms` 4.13 倍关系、利特尔法则等）；
+   - `AISBench` 源码安装（GitHub / Gitee 镜像）、压测前 4 条硬性避坑红线（严禁正式压测携带 `--debug`）、`VLLMCustomAPIChatStream` 流式配置与三种标准压测命令（原生流式 / `--mode agentx` 多轮轨迹 / `aisbench_auto_tools_prefix` 可控前缀压测）；
+   - 换用多轮 `AgentX` 数据集后“不改配置文件 vs 修改调度参数 vs 完整官方 A2 `DP=4, TP=4` 典配优化” 4 档量化收益预估矩阵。
 
 ## 本地预览
 

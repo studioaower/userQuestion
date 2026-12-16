@@ -53,6 +53,10 @@
           <span class="step-num">第七章</span>
           <span class="step-label">实战结案：配置修改原理、AISBench 破译 &amp; 2026 显存表</span>
         </a>
+        <a href="#ch-8" class="nav-link" data-target="ch-8">
+          <span class="step-num">第八章</span>
+          <span class="step-label">压测与收益：AISBench 双表还原、实操教程 &amp; 量化预估</span>
+        </a>
       </nav>
 
       <div class="sidebar-bottom">
@@ -858,8 +862,49 @@ kubectl -n $NS exec &lt;prefill-pod&gt; -- env | grep -E "PYTHONHASHSEED|VLLM|AS
 
         <!-- 5.3 第三步 -->
         <div class="context-card">
-          <div class="context-kicker">实操第三步 / 4 · 防翻车必读</div>
-          <h4>5.3 怎么在线热开启 Coordinator Debug 日志 &amp; 改完配置后怎么让它真正生效？</h4>
+          <div class="context-kicker">实操第三步 / 4 · 配置变更安全铁律与防翻车必读</div>
+          <h4 id="ops-backup-sop">5.3 修改配置文件前的备份/校验/回滚铁律、在线热开 Debug 日志与生效边界</h4>
+
+          <div class="question-callout" style="margin-bottom: 1rem">
+            <h4>🛡️ 配置变更第一铁律：动手改任何 JSON 前，先做“宿主机 + K8s 运行态”双备份与语法校验！</h4>
+            <p style="margin-bottom: 0.5rem; font-size: 0.92rem;">
+              现网环境可能曾被运维手工 <code>kubectl edit</code> 修改过而与宿主机文件不一致。每次修改 <code>user_config.json</code> 或 <code>env.json</code> 前，务必先跑完下方备份与 <strong>五大高频部署防坑自检</strong>：
+            </p>
+            <ol class="num-sublist" style="margin-bottom: 0; font-size: 0.9rem;">
+              <li><strong><code>--pod-ip</code> 与网卡匹配：</strong>裸机/独立部署时必须填业务网真实 IPv4（严禁填 <code>127.0.0.1</code>），且与 <code>--nic-name</code> 网卡一致（可用 <code>ip -4 route get 8.8.8.8</code> 核对）；</li>
+              <li><strong>权重挂载路径可读：</strong><code>weight_mount_path</code> 与引擎 <code>model</code> 路径在宿主机及容器内真实存在且具备可读权限；</li>
+              <li><strong>块粒度三端严格一致：</strong>Prefill / Decode 的 <code>block-size</code> 与顶层 <code>kv_conductor_config.block_size</code> 必须严格对齐（如均为 <code>128</code>）；</li>
+              <li><strong>部署模式与镜像版本匹配：</strong><code>"deploy_mode": "rbg"</code> 必须使用 <code>3.3.0b2 / 3.3.0+</code> 镜像（原装 <code>3.2.0</code> 不含 <code>rbg</code> 模式）；</li>
+              <li><strong>跨进程哈希种子开启：</strong><code>env.json</code> 中所有 Prefill / Decode 实例均已设置 <code>"PYTHONHASHSEED": "0"</code>。</li>
+            </ol>
+          </div>
+
+          <div class="code-box" style="margin-bottom: 1.15rem">
+            <div class="code-box-head">
+              <span>配置变更前双备份、<code>diff</code> + JSON 语法校验、以及异常 10 秒一键回滚标准命令</span>
+              <button class="copy-btn" type="button" data-copy-target="opsCmdBackupRollback">一键复制备份与回滚 SOP</button>
+            </div>
+            <pre id="opsCmdBackupRollback"><code># 1. 宿主机配置文件带时间戳备份
+TS=$(date +%Y%m%d_%H%M%S)
+cp -a user_config.json "user_config.json.bak_${TS}"
+cp -a env.json "env.json.bak_${TS}"
+ls -lh *.bak_${TS}
+
+# 2. K8s / RBG 现网运行态配置备份（防止现网曾被手工修改过）
+NS="mindie-motor"  # 替换为实际命名空间
+kubectl -n "$NS" get cm motor-config -o yaml &gt; "motor-config.bak_${TS}.yaml"
+kubectl -n "$NS" get rbg -o yaml &gt; "rbg.bak_${TS}.yaml" 2&gt;/dev/null || true
+kubectl -n "$NS" get deploy -o yaml &gt; "deploy.bak_${TS}.yaml" 2&gt;/dev/null || true
+
+# 3. 编辑修改后、执行下发前必做：diff 逐行核对 + JSON 语法合法性校验（无报错输出即为合法）
+diff -u "user_config.json.bak_${TS}" user_config.json || true
+python3 -m json.tool user_config.json &gt; /dev/null &amp;&amp; python3 -m json.tool env.json &gt; /dev/null &amp;&amp; echo "JSON Syntax OK"
+
+# 4. 【应急预案】若修改后启动异常，10 秒一键回滚至备份版本：
+# cp -a "user_config.json.bak_${TS}" user_config.json &amp;&amp; cp -a "env.json.bak_${TS}" env.json
+# python3 deploy.py --config_dir &lt;配置目录&gt;
+# （或直接回滚 K8s ConfigMap：kubectl -n "$NS" apply -f "motor-config.bak_${TS}.yaml" 后滚动重启对应组件）</code></pre>
+          </div>
 
           <ul class="eng-list">
             <li>
@@ -1021,6 +1066,9 @@ RUST_LOG=info,kv_conductor=trace ./examples/deployer/coordinator-only.sh --confi
         </div>
 
         <h4>6.1 针对“大概率是配置问题”的四大重点排查项</h4>
+        <div class="sub-box" style="margin-top: 0; margin-bottom: 1rem; border-left: 4px solid var(--warn);">
+          <strong>⚠️ 修改前安全提醒：</strong>在客户环境编辑 <code>user_config.json</code> 或 <code>env.json</code> 前，请务必先按 <a href="#ops-backup-sop" style="color: var(--primary); font-weight: 700;">5.3 节配置备份与回滚 SOP</a> 执行带时间戳备份（<code>cp -a user_config.json user_config.json.bak_$(date +%Y%m%d_%H%M%S)</code> 及导出 <code>motor-config</code> ConfigMap），改完先跑 <code>python3 -m json.tool</code> 校验语法再下发！
+        </div>
         <div class="config-list">
           <!-- 排查点 1 -->
           <div class="config-card">
@@ -1304,7 +1352,7 @@ kubectl -n "$NS" get configmap motor-config -o yaml</code></pre>
             </ul>
           </div>
 
-          <p><strong>🔧 客户这份配置真正需要修改的 3 大位置，以及“为什么必须这么修改”的底层工程原理：</strong></p>
+          <p><strong>🔧 客户这份配置真正需要修改的 3 大位置，以及“为什么必须这么修改”的底层工程原理</strong>（注：动手修改前请先按 <a href="#ops-backup-sop" style="color: var(--primary); font-weight: 700;">5.3 节备份 SOP</a> 备份原 <code>user_config.json</code> / <code>env.json</code> 与 K8s <code>motor-config</code> ConfigMap，修改后执行 <code>python3 -m json.tool</code> 校验无误再重新部署）：</p>
 
           <div class="compare-table-wrap">
             <table class="clean-table">
@@ -1432,7 +1480,7 @@ kubectl -n "$NS" get configmap motor-config -o yaml</code></pre>
               仅 Prefill 实例开启了前缀缓存（<code>enable-prefix-caching</code>），共查询 <code>86,063,261</code> tokens，本地 HBM 命中 <code>17,238,046</code> tokens（<code>20.03%</code>），<strong>HBM 未命中剩余 <code>86,063,261 - 17,238,046 = 68,825,215</code> tokens</strong>。
             </li>
             <li>
-              <strong>第 2 项：外部连接器命中率 <code>73.47%</code>（终端/OCR 显示 <code>11,377,333 / 15,486,875</code>，实为被列宽截掉末尾 1 位的 9 位数 <code>113,782,000 / 154,868,755</code>！）——分母混入了 Decode 侧 100% 的 Mooncake P→D 跨网传输！</strong><br />
+              <strong>第 2 项：外部连接器命中率 <code>73.47%</code>（终端表格缩写显示 <code>11,377,333 / 15,486,875</code>，底部原始日志完整 9 位数为 <code>113,774,931 / 154,868,755 = 73.4654%</code>！）——分母混入了 Decode 侧 100% 的 Mooncake P→D 跨网传输！</strong><br />
               在 <code>vllm-ascend</code> 中，Prefill 的 MemCache 连接器与 Decode 的 Mooncake P→D 连接器都会累加到同一个 Prometheus 指标 <code>vllm:external_prefix_cache_{queries,hits}_total</code>，并被 Coordinator 直接求和：<br />
               • <strong>Prefill 侧查 MemCache：</strong>对本地 HBM 未命中的 <strong><code>68,825,215</code></strong> tokens 发起查询；<br />
               • <strong>Decode 侧 P→D 拉取 KV：</strong>每条请求从 Prefill 拉取 <code>prompt_len - 1</code> 个 KV tokens，12,696 条请求合计 <strong><code>86,043,540</code></strong> tokens，且在 Decode 侧记为 <strong>100% 命中（<code>queries += 86,043,540, hits += 86,043,540</code>）</strong>！<br />
@@ -1440,8 +1488,8 @@ kubectl -n "$NS" get configmap motor-config -o yaml</code></pre>
             </li>
             <li>
               <strong>剥离 Decode P→D 传输后，Prefill 侧真实的 MemCache 命中率与数据集复用上限：</strong><br />
-              Prefill 侧在 MemCache 的真实命中量 <code>≈ 113,782,000 - 86,043,540 = <strong>27,738,460</strong></code> tokens（占 HBM 未命中 <code>68.83M</code> 的条件命中率为 <strong><code>40.30%</code></strong>，占总输入 <code>86.06M</code> 的绝对增量命中率为 <strong><code>32.23%</code></strong>）。<br />
-              <mark>关键结论：客户这份 1 小时流量集的总前缀缓存复用上限仅为 <code>20.03% (HBM) + 32.23% (MemCache) = 52.26%</code>！剩下高达 <code>47.74%</code>（约 4,109 万 tokens，折合每秒 <code>11,068 tokens/s</code>）是连百 GB 全局 MemCache 池都没见过的全新文本，必须由单个 <code>1P × 2DP</code> 实例实打实做 NPU 计算，直接导致严重排队（TTFT 2.97s）！</mark>
+              Prefill 侧在 MemCache 的真实命中量 <code>= 113,774,931 - 86,043,540 = <strong>27,731,391</strong></code> tokens（占 HBM 未命中 <code>68.83M</code> 的条件命中率为 <strong><code>40.29%</code></strong>，占总输入 <code>86.06M</code> 的绝对增量命中率为 <strong><code>32.22%</code></strong>）。<br />
+              <mark>关键结论：客户这份 1 小时流量集的总前缀缓存复用上限仅为 <code>20.03% (HBM) + 32.22% (MemCache) = 52.25%</code>！剩下高达 <code>47.75%</code>（约 4,109 万 tokens，折合每秒 <code>11,068 tokens/s</code>）是连百 GB 全局 MemCache 池都没见过的全新文本，必须由单个 <code>1P × 2DP</code> 实例实打实做 NPU 计算，直接导致严重排队（TTFT 2.97s）！</mark>
             </li>
           </ul>
 
@@ -1563,6 +1611,379 @@ kubectl -n "$NS" get configmap motor-config -o yaml</code></pre>
                 </tr>
               </tbody>
             </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- 第八章：AISBench 终端双表 1:1 完整还原、压测实操教程与换多轮集量化收益预估 -->
+      <!-- ================================================================= -->
+      <section id="ch-8" class="doc-section">
+        <div class="step-heading">
+          <span class="step-tag">第八章 · AISBench 压测全景指南与量化收益预估</span>
+          <h3>客户 <code>AISBench</code> 原生双表 1:1 还原导读、安装压测实操教程 &amp; 换多轮数据集收益量化预估</h3>
+        </div>
+        <p>
+          本章将客户发来的乱序 OCR 终端输出 1:1 还原为 <code>AISBench</code> 原生标准双表并逐项解读每个指标的物理含义，提供从零安装运行 <code>AISBench</code> 的完整命令教程，并定量给出换用多轮 <code>AgentX</code> 数据集后<strong>“不改配置文件” vs “修改配置文件”</strong>的性能收益预估矩阵。
+        </p>
+
+        <!-- 8.1 客户 AISBench 压测终端原生双表 1:1 完整还原 -->
+        <div class="context-card">
+          <div class="context-kicker">压测专题 1 / 3 · 原生终端双表 1:1 还原与指标导读</div>
+          <h4>8.1 客户 <code>AISBench</code> 压测终端原生双表 1:1 完整还原（测点 <code>110.141.248.2:19008</code>，<code>2026-12-15 11:00:49,669</code>）</h4>
+          <p>
+            以下两张表已通过分位数单调性、总词数均值恒等式（<code>86,055,927 / 12,696 = 6,778.1921</code>）与利特尔法则完成逐项校验，修正了全部 OCR 识别错位（如 <code>TTFT P75</code> 的 <code>33844m5 → 3384.4 ms</code>、<code>ImL → ITL</code>、总吞吐 <code>24280.6868 → 24280.6848</code>）：
+          </p>
+
+          <h5>表 1：<code>Performance Parameters</code>（请求级时延与 Token 分布统计表，10 列 × 7 行）</h5>
+          <div class="compare-table-wrap ab-table-wrap">
+            <table class="clean-table mono-table">
+              <thead>
+                <tr>
+                  <th>Performance Parameters</th>
+                  <th>Stage</th>
+                  <th>Average</th>
+                  <th>Min</th>
+                  <th>Max</th>
+                  <th>Median (P50)</th>
+                  <th>P75</th>
+                  <th>P90</th>
+                  <th>P99</th>
+                  <th>N</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>E2EL</strong></td>
+                  <td>total</td>
+                  <td>15147.5 ms</td>
+                  <td>1224.0 ms</td>
+                  <td>377020.4 ms</td>
+                  <td>5770.1 ms</td>
+                  <td>14695.8 ms</td>
+                  <td>36569.0 ms</td>
+                  <td>126898.8 ms</td>
+                  <td>12696</td>
+                </tr>
+                <tr class="highlight-tr">
+                  <td><strong>TTFT</strong></td>
+                  <td>total</td>
+                  <td><strong>2974.6 ms</strong></td>
+                  <td>1170.1 ms</td>
+                  <td>21083.4 ms</td>
+                  <td>2631.8 ms</td>
+                  <td>3384.4 ms</td>
+                  <td>4305.5 ms</td>
+                  <td>9518.2 ms</td>
+                  <td>12696</td>
+                </tr>
+                <tr>
+                  <td><strong>TPOT</strong></td>
+                  <td>total</td>
+                  <td>28.5 ms</td>
+                  <td>0.0 ms</td>
+                  <td>125.6 ms</td>
+                  <td>36.0 ms</td>
+                  <td>41.8 ms</td>
+                  <td>46.6 ms</td>
+                  <td>61.7 ms</td>
+                  <td>12696</td>
+                </tr>
+                <tr>
+                  <td><strong>ITL</strong></td>
+                  <td>total</td>
+                  <td>117.8 ms</td>
+                  <td>0.0 ms</td>
+                  <td>106562.9 ms</td>
+                  <td>117.2 ms</td>
+                  <td>120.4 ms</td>
+                  <td>123.6 ms</td>
+                  <td>138.6 ms</td>
+                  <td>12696</td>
+                </tr>
+                <tr>
+                  <td><strong>InputTokens</strong></td>
+                  <td>total</td>
+                  <td>6778.1921</td>
+                  <td>31.0</td>
+                  <td>147119.0</td>
+                  <td>2076.0</td>
+                  <td>6802.25</td>
+                  <td>19894.5</td>
+                  <td>52436.5</td>
+                  <td>12696</td>
+                </tr>
+                <tr>
+                  <td><strong>OutputTokens</strong></td>
+                  <td>total</td>
+                  <td>322.8333</td>
+                  <td>1.0</td>
+                  <td>10215.0</td>
+                  <td>78.0</td>
+                  <td>293.6</td>
+                  <td>812.6</td>
+                  <td>3286.55</td>
+                  <td>12696</td>
+                </tr>
+                <tr>
+                  <td><strong>OutputTokenThroughput</strong></td>
+                  <td>total</td>
+                  <td>11.9285 token/s</td>
+                  <td>0.0501 token/s</td>
+                  <td>48.5779 token/s</td>
+                  <td>13.4789 token/s</td>
+                  <td>19.8667 token/s</td>
+                  <td>22.7760 token/s</td>
+                  <td>34.3356 token/s</td>
+                  <td>12696</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h5>表 2：<code>Common Metric</code>（系统级吞吐、并发度与两级前缀缓存命中率汇总表，3 列 × 17 行）</h5>
+          <div class="compare-table-wrap ab-table-wrap">
+            <table class="clean-table">
+              <thead>
+                <tr>
+                  <th style="width: 44%">Common Metric</th>
+                  <th style="width: 16%">Stage</th>
+                  <th style="width: 40%">Value</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><code>Benchmark Duration</code>（压测总耗时）</td><td>total</td><td><code>3712599.6501 ms</code>（约 61.88 分钟）</td></tr>
+                <tr><td><code>Total Requests</code>（总请求数）</td><td>total</td><td><code>12696</code></td></tr>
+                <tr><td><code>Failed Requests</code>（失败请求数）</td><td>total</td><td><code>0</code></td></tr>
+                <tr><td><code>Success Requests</code>（成功请求数）</td><td>total</td><td><code>12696</code></td></tr>
+                <tr><td><code>Concurrency</code>（实测平均在途并发数）</td><td>total</td><td><code>51.7999</code></td></tr>
+                <tr><td><code>Max Concurrency</code>（客户端最大并发上限）</td><td>total</td><td><code>1000</code></td></tr>
+                <tr><td><code>Request Throughput</code>（请求完成吞吐 QPS）</td><td>total</td><td><code>3.4197 req/s</code></td></tr>
+                <tr><td><code>Total Input Tokens</code>（总输入 Token 数）</td><td>total</td><td><code>86055927</code></td></tr>
+                <tr><td><code>Prefill Token Throughput</code>（单请求视角平均预填充速率）</td><td>total</td><td><code>2278.6934 token/s</code></td></tr>
+                <tr><td><code>Total Generated Tokens</code>（总生成输出 Token 数）</td><td>total</td><td><code>4088535</code></td></tr>
+                <tr><td><code>Input Token Throughput</code>（系统全局每秒消化输入速率）</td><td>total</td><td><code>23179.4255 token/s</code></td></tr>
+                <tr><td><code>Output Token Throughput</code>（系统全局每秒生成输出速率）</td><td>total</td><td><code>1101.2593 token/s</code></td></tr>
+                <tr><td><code>Total Token Throughput</code>（系统全局总吞吐 = 输入 + 输出）</td><td>total</td><td><code>24280.6848 token/s</code></td></tr>
+                <tr class="highlight-tr"><td><strong><code>Prefix Cache Hit Rate</code>（本地 HBM 缓存命中率）</strong></td><td>total</td><td><strong><code>20.03%</code></strong></td></tr>
+                <tr class="highlight-tr"><td><strong><code>Prefix Cache Hit / Query</code>（本地 HBM 命中 / 查询 Tokens）</strong></td><td>total</td><td><strong><code>17238046 / 86063261</code></strong></td></tr>
+                <tr class="highlight-tr"><td><strong><code>Prefix Cache Hit Rate</code>（外部连接器 External 聚合命中率）</strong></td><td>total</td><td><strong><code>73.47%</code></strong>（精确值 73.4654%）</td></tr>
+                <tr class="highlight-tr"><td><strong><code>Prefix Cache Hit / Query</code>（外部连接器完整 9 位数 命中 / 查询）</strong></td><td>total</td><td><strong><code>113774931 / 154868755</code></strong>（终端缩写显示前 8 位）</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="sub-box">
+            <strong>📖 逐列与逐行核心指标工程导读（看表不再困惑）：</strong>
+            <ul class="eng-list compact-eng-list">
+              <li><strong><code>Average</code>（均值）vs <code>Median</code>（中位数 P50）vs <code>P75 / P90 / P99</code>：</strong>看 <code>InputTokens</code>，中位数 <code>Median = 2,076.0</code>（代表一半请求不超过 2,076 tokens），但平均值却高达 <code>6,778.19</code>（是中位数的 <strong>3.26 倍</strong>）！这是因为尾部 <code>P99 = 52,436.5</code>、<code>Max = 147,119</code> 的少数超长请求严重拉高了算术均值。看线上真实体验必须同时看中位数和 P90/P99 长尾。</li>
+              <li><strong><code>E2EL</code> 与 <code>TTFT</code> 校验细节：</strong><code>E2EL</code> 是请求发出到最后一个字返回的总耗时，<code>TTFT</code> 是首字返回耗时。注意最短请求（<code>OutputTokens Min = 1.0</code> 或 2 tokens）下，<code>TTFT Min = 1,170.1 ms &lt;= E2EL Min = 1,224.0 ms</code>，两者仅相差 1 步解码（<code>53.9 ms</code>），完全自洽。</li>
+              <li><strong>为什么 <code>TPOT = 28.5 ms</code>，而 <code>ITL = 117.8 ms</code> 相差 4.13 倍？</strong><br />
+                因为客户在配置中开启了 <strong><code>dspark</code> 投机解码（<code>num_speculative_tokens: 5</code>）</strong>！<code>ITL</code>（Inter-Token Latency）测量的是客户端连续两次收到流式网络数据块的时间间隔（即 Decode 每跑完 1 步草稿生成+主模型并行验证的迭代耗时 <code>~117.8 ms</code>）；但在投机解码下，每 1 步迭代平均一次性验收吐出约 <strong><code>4.13</code> 个 token</strong>，因此分摊到单个生成 token 的平均耗时 <code>TPOT = (E2EL - TTFT) / (OutputTokens - 1)</code> 仅需 <strong><code>28.5 ms</code></strong>（<code>117.8 / 4.13 ≈ 28.5 ms</code>）！</li>
+              <li><strong>利特尔法则（Little's Law）完美闭合：</strong>系统平均在途并发数 <code>Concurrency (51.7999) = Request Throughput (3.4197 req/s) × Average E2EL (15.1475 s)</code>。虽然客户端设置了 <code>Max Concurrency = 1000</code>，但因全量 12,696 条请求按真实时间跨度在 61.88 分钟内发送，系统稳态在途并发维持在约 51.8 条（均摊到 2 个 Prefill DP 加上 Decode 在途）。</li>
+              <li><strong><code>Prefill Token Throughput (2,278.69 tok/s)</code> 与 <code>Input Token Throughput (23,179.43 tok/s)</code> 的区别：</strong>前者是<strong>单请求视角</strong>的 <code>InputTokens / TTFT</code> 平均值（分母包含了该请求在队列里的等待时间，反映单用户感知的预填充速度）；后者是<strong>系统全局视角</strong>的 <code>Total Input Tokens / Benchmark Duration</code>（整个集群每秒实际处理完的输入 token 总吞吐）。</li>
+              <li><strong>两行 Prefix Cache 命中率联动解读：</strong>如 7.4 节所证，外部连接器分母 <code>154,868,755 = 68,825,215 (Prefill HBM Miss) + 86,043,540 (Decode Mooncake P→D 100% 拉取)</code>，剥离 Decode P→D 后，Prefill 真实 MemCache 命中为 <code>27,731,391</code> tokens（占总输入 <code>32.22%</code>），全集总前缀复用上限为 <code>52.25%</code>。</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- 8.2 AISBench 下载、安装、配置与三种压测命令实操教程 -->
+        <div class="context-card">
+          <div class="context-kicker">压测专题 2 / 3 · 从零上手 AISBench</div>
+          <h4>8.2 <code>AISBench</code> 下载、安装、流式模型配置与三种标准压测模式实操教程</h4>
+
+          <h5>第一步：源码下载与安装（支持 GitHub 官方源与国内 Gitee 镜像）</h5>
+          <div class="code-box">
+            <div class="code-box-head">
+              <span>从源码安装 <code>AISBench</code> 性能与精度评测工具</span>
+              <button class="copy-btn" type="button" data-copy-target="aisInstallCmd">一键复制安装命令</button>
+            </div>
+            <pre id="aisInstallCmd"><code># GitHub 官方源（若服务器访问 GitHub 受限，可替换为国内 Gitee 镜像：git clone https://gitee.com/aisbench/benchmark.git）
+git clone https://github.com/AISBench/benchmark.git
+cd benchmark/
+
+pip3 install -e ./ --use-pep517
+pip3 install -r requirements/api.txt -r requirements/extra.txt
+
+# 验证命令行入口安装成功
+ais_bench -h</code></pre>
+          </div>
+
+          <div class="question-callout" style="margin: 1rem 0">
+            <h4>🚨 正式发起性能压测前的 4 条硬性检查（避坑红线）</h4>
+            <ol class="num-sublist" style="margin-bottom: 0; font-size: 0.91rem;">
+              <li><strong>清空代理环境变量：</strong>在压测机终端执行 <code>unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY</code>，防止发往 Coordinator 的高并发请求绕行代理报错或引入额外延迟；</li>
+              <li><strong>核验服务就绪与模型名严格一致：</strong>确认 Coordinator <code>/readiness</code> 返回 HTTP 200（<code>ready=true</code>），且压测配置中的 <code>model</code> 字符串与 <code>user_config.json</code> 的 <code>served_model_name</code>（如客户环境的 <code>"dsv41"</code>）一字不差；</li>
+              <li><strong>上下文总长度门控：</strong>确保数据集中最大 <code>input_len + max_out_len &lt;= max-model-len</code>（客户配置为 <code>262144</code>）；</li>
+              <li><strong>正式性能压测严禁添加 <code>--debug</code> 参数！</strong><code>--debug</code> 会将 <code>AISBench</code> 客户端强制降级为单进程串行执行且不写中间磁盘日志，加上后测出的是压测客户端单核上限而非服务端真实吞吐！</li>
+            </ol>
+          </div>
+
+          <h5>第二步：编写流式模型压测配置副本（建议复制到独立运行目录修改，不直接污染源码树）</h5>
+          <div class="code-box">
+            <div class="code-box-head">
+              <span><code>vllm_api_stream_chat.py</code> 流式服务压测配置示例（对齐客户 <code>DeepSeek-V4.1-Flash</code> 环境）</span>
+              <button class="copy-btn" type="button" data-copy-target="aisModelCfg">一键复制配置模板</button>
+            </div>
+            <pre id="aisModelCfg"><code>from ais_bench.benchmark.models import VLLMCustomAPIChatStream
+
+models = [
+    dict(
+        attr="service",
+        type=VLLMCustomAPIChatStream,
+        abbr="vllm-api-stream-chat",
+        # 指向服务端相同的模型权重/分词器目录，用于客户端本地准确统计输入输出 Token 数
+        path="/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8",
+        # 必须与 user_config.json 中的 served_model_name 精确一致
+        model="dsv41",
+        host_ip="110.141.248.2",
+        host_port=19008,
+        request_rate=4.0,      # 发送侧目标请求到达速率（req/s）；设为 0 表示按 batch_size 并发打满不限速
+        batch_size=64,         # 客户端最大在途并发请求数上限
+        max_out_len=1024,      # 单请求最大生成输出长度（input_len + max_out_len &lt;= max_model_len）
+        retry=2,
+        trust_remote_code=True,
+        generation_kwargs=dict(
+            temperature=0.6,
+            top_p=0.95,
+            ignore_eos=False,  # 若跑定长输出合成性能压测，设为 True
+        ),
+    )
+]</code></pre>
+          </div>
+
+          <h5 style="margin-top: 1.15rem">第三步：三种标准压测执行命令（原生流式压测 / 多轮 <code>AgentX</code> 压测 / <code>Prefix-Cache</code> 专项压测）</h5>
+          <div class="code-box">
+            <div class="code-box-head">
+              <span>三种压测模式命令与结果产物查看路径（注意正式压测不带 <code>--debug</code>）</span>
+              <button class="copy-btn" type="button" data-copy-target="aisRunCmds">一键复制压测命令</button>
+            </div>
+            <pre id="aisRunCmds"><code>unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY
+RUN_DIR="./benchmark_runs/run_$(date +%Y%m%d_%H%M%S)"
+
+# 模式 ①：AISBench 原生标准流式性能压测（先用小样本 smoke 验证，正式压测严禁加 --debug）
+ais_bench \
+  --models vllm_api_stream_chat \
+  --datasets &lt;dataset_config_name&gt; \
+  --mode perf \
+  --summarizer default_perf \
+  --work-dir "$RUN_DIR" \
+  --num-prompts 500 \
+  --num-warmups 20
+
+# 模式 ②：AISBench 多轮有状态 Agent 轨迹压测（AgentX / Weka Agentic-Coding Trace，检验 KV 亲和真实场景）
+ais_bench \
+  --models vllm_api_stream_chat \
+  --datasets agentx \
+  --mode agentx \
+  --work-dir "${RUN_DIR}_agentx"
+
+# 模式 ③：Prefix-Cache 专项可控复用率压测封装（仓库：https://github.com/rayn-zzz/aisbench_auto_tools_prefix）
+# 提示：请在独立运行副本目录执行，移除上游脚本中硬编码的 --debug 参数；压测前后采集 /metrics 差值计算真实命中率
+python3 aisbench_test.py \
+  --input_len 8192 \
+  --output_len 256 \
+  --data_num 500 \
+  --concurrency 32 \
+  --request_rate 4 \
+  --dataset_type prefix_cache \
+  --repeat_rate 0.8 \
+  --prefix_num 16 \
+  --seed 42 \
+  --prefix_test \
+  --dp 2
+
+# 压测结果权威产物查看路径（汇总 CSV / JSON 及逐请求明细 JSONL）：
+# ${RUN_DIR}/&lt;timestamp&gt;/performances/vllm-api-stream-chat/&lt;dataset_abbr&gt;.csv
+# ${RUN_DIR}/&lt;timestamp&gt;/performances/vllm-api-stream-chat/&lt;dataset_abbr&gt;.json</code></pre>
+          </div>
+        </div>
+
+        <!-- 8.3 换用多轮 AgentX 数据集后的 4 档量化收益预估矩阵 -->
+        <div class="context-card">
+          <div class="context-kicker">压测专题 3 / 3 · 调优前后量化收益预估</div>
+          <h4>8.3 量化收益预估：换用多轮 <code>AgentX</code> 数据集后，“不改配置文件” vs “修改配置文件” 各有多大提升？</h4>
+          <p>
+            基于客户现网相同的 <strong>2 台 800I A2 Prefill 服务器（共 16 张 64GiB NPU 卡）+ <code>DeepSeek-V4.1-Flash-1017-w8a8</code> + 全局 MemCache DRAM 池化常开</strong> 硬件条件，结合实测基线（输入吞吐 <code>23,179 tok/s</code>、净算力重算 <code>11,068 tok/s</code>、<code>TTFT = 2,974.6 ms</code>），下表给出 4 个递进场景的严谨工程量化预估：
+          </p>
+
+          <div class="compare-table-wrap ab-table-wrap">
+            <table class="clean-table roi-matrix-table">
+              <thead>
+                <tr>
+                  <th style="width: 18%">评估维度</th>
+                  <th style="width: 19%">场景 0：原单轮重放数据集<br /><span class="inline-note">（无论改不改配置）</span></th>
+                  <th style="width: 21%">场景 1：换多轮 <code>AgentX</code> + <strong>不改配置文件</strong><br /><span class="inline-note">（<code>1P×2DP</code>, <code>load_weight=1.0</code>, <code>v0.30</code> 5GB HBM）</span></th>
+                  <th style="width: 21%">场景 2：换 <code>AgentX</code> + <strong>仅改调度参数 &amp; 升 <code>3.3.0</code></strong><br /><span class="inline-note">（保持 <code>1P×2DP</code>, <code>load_weight=0.1</code>）</span></th>
+                  <th style="width: 21%">场景 3（推荐终态）：换 <code>AgentX</code> + <strong>完整官方 A2 典配</strong><br /><span class="inline-note">（同为 16 卡改 <code>DP=4, TP=4</code>, <code>util=0.96</code>, <code>batched=4096, seqs=16</code> + <code>3.3.0</code>）</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>16 卡唯一有效 HBM 容量 &amp; 缓存存活 TTL</strong></td>
+                  <td><code>~6 GiB</code>（双 DP 同质复制）<br />TTL: <code>7.9s ~ 9.6s</code></td>
+                  <td><code>~6 GiB</code>（跨 DP 错配重复缓存）<br />TTL: <code>7.9s ~ 9.6s</code>（无 SWA replay 12× 冲刷）</td>
+                  <td><strong><code>~10 GiB</code>（约 254 万 tokens，会话定卡零重复）</strong><br />TTL: <strong><code>75s ~ 104s</code></strong>（<code>swa_bounded_replay</code> 生效）</td>
+                  <td><strong><code>~38 ~ 40 GiB</code>（约 960 万~1,016 万 tokens，扩大 6×）</strong><br />TTL: <strong><code>180s ~ 300s+</code></strong></td>
+                </tr>
+                <tr>
+                  <td><strong>本地 HBM 命中率（预估）</strong></td>
+                  <td><code>20.03%</code><br /><span class="inline-note">（仅命中 1,408 公共模板）</span></td>
+                  <td><code>42% ~ 52%</code><br /><span class="inline-note">（2DP 随机有 50% 撞卡率，但受权重 1.0 挤走与 8s 淘汰限制）</span></td>
+                  <td><strong><code>72% ~ 82%</code></strong><br /><span class="inline-note">（若仅改 JSON 不升镜像则为 <code>55% ~ 65%</code>）</span></td>
+                  <td><strong><code>82% ~ 90%+</code></strong><br /><span class="inline-note">（逼近多轮数据集 <code>88%~92%</code> 的理论前缀重合上限）</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Prefill 真实 MemCache DRAM 命中率</strong></td>
+                  <td><code>32.22%</code><br /><span class="inline-note">（聚合表显 73.47%）</span></td>
+                  <td><code>38% ~ 46%</code><br /><span class="inline-note">（大量被 HBM 8s 淘汰或错配的会话靠主机 DMA 拉取兜底）</span></td>
+                  <td><code>10% ~ 16%</code><br /><span class="inline-note">（跨主机/PCIe DMA 搬运流量骤降 60%+）</span></td>
+                  <td><strong><code>&lt; 5% ~ 8%</code></strong><br /><span class="inline-note">（绝大多数多轮上下文直接在卡上 &gt;1.5 TB/s HBM 命中）</span></td>
+                </tr>
+                <tr class="highlight-tr">
+                  <td><strong>相对同场景 <code>load_balance</code> 的 KV 亲和 A/B 净收益</strong></td>
+                  <td><code>~0%</code><br /><span class="inline-note">（选点完全重合）</span></td>
+                  <td><strong>仅 <code>5% ~ 12%</code></strong><br /><span class="inline-note">（核心警示：只换数据集不改配置，A/B 对比依然拉不开差距！）</span></td>
+                  <td><strong>TTFT 再降 <code>25% ~ 38%</code></strong><br />HBM 命中率净增 <strong><code>+25 ~ 35 pct</code></strong></td>
+                  <td><strong>TTFT 再降 <code>50% ~ 65%</code></strong><br />HBM 命中率净增 <strong><code>+45 ~ 55 pct</code></strong>（<code>DP=4</code> 下无亲和随机撞卡率仅 25%）</td>
+                </tr>
+                <tr>
+                  <td><strong>平均首字延迟 <code>TTFT Average</code>（预估）</strong></td>
+                  <td><code>2,974.6 ms</code></td>
+                  <td><code>1,000 ~ 1,380 ms</code><br /><span class="inline-note">（重算降到 ~12%，但卡在 PCIe/HCCS DMA 排队与 8 卡重复搬运）</span></td>
+                  <td><strong><code>680 ~ 950 ms</code></strong></td>
+                  <td><strong><code>420 ~ 650 ms</code></strong><br /><span class="inline-note">（步入亚秒级首响，较原始 2.97s 下降 <strong>78% ~ 85%</strong>）</span></td>
+                </tr>
+                <tr>
+                  <td><strong>长尾首字延迟 <code>TTFT P90 / P99</code>（预估）</strong></td>
+                  <td><code>4,305 ms / 9,518 ms</code></td>
+                  <td><code>2,100 ms / 4,200 ms</code></td>
+                  <td><strong><code>1,300 ms / 2,400 ms</code></strong><br /><span class="inline-note">（消除跨节点 DMA 突发拥塞毛刺）</span></td>
+                  <td><strong><code>850 ms / 1,500 ms</code></strong><br /><span class="inline-note">（长尾延迟削减 <strong>60% ~ 75%</strong>）</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Prefill 可持续吞吐能力（相对场景 1 同数据集）</strong></td>
+                  <td>原集基线<br />（<code>23.2k tok/s</code> 输入）</td>
+                  <td><code>1.0×</code><br /><span class="inline-note">（多轮集新基线，约 <code>40k~45k tok/s</code> 等效输入）</span></td>
+                  <td><strong><code>1.25× ~ 1.45×</code></strong></td>
+                  <td><strong><code>1.8× ~ 2.4×</code></strong><br /><span class="inline-note">（4 路独立 DP 并行调度 + <code>TP=4</code> 通信减半 + 零 DMA 阻塞）</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="sub-box">
+            <strong>💡 指导客户做下一轮压测验收时，务必提前对齐以下两个核心预期：</strong>
+            <ol class="num-sublist" style="margin-bottom: 0">
+              <li>
+                <strong>为什么“只换 <code>AgentX</code> 数据集、不改配置文件（场景 1）”做 A/B 测试依然容易翻车？</strong><br />
+                换用多轮 <code>AgentX</code> 数据集后，由于数据集自身的总前缀重合度从 <code>52%</code> 升至 <code>~90%</code>，需要 NPU 硬算的未命中比例从 <code>47.75%</code> 大幅降到 <code>~10%~15%</code>——因此<strong>哪怕不开 KV 亲和（只靠全局 MemCache 池 + <code>load_balance</code>），平均 TTFT 也会自然从 <code>2.97s</code> 降到 <code>1.1s ~ 1.5s</code></strong>。但如果此时不改配置（仍保持 <code>1P×2DP</code> + 默认 <code>load_weight=1.0</code> + <code>v0.30</code> 的 8 秒 HBM 淘汰周期），开启 KV 亲和相比同数据集下的 <code>load_balance</code> <strong>增量净收益只有 <code>5% ~ 12%</code></strong>，客户做对照组 vs 实验组对比时依然会觉得“开不开亲和差不多”！
+              </li>
+              <li>
+                <strong>为什么“修改配置 + 官方 A2 典配切分（场景 2 → 场景 3）”才能真正拉开代际差距？</strong><br />
+                将 <code>load_weight</code> 调至 <code>0.1</code> 锁住多轮会话定卡、升级至 <code>3.3.0b2 / 3.3.0</code> 获得 <code>swa_bounded_replay</code> 将 HBM 缓存存活期拉长 10 倍，再在<strong>不增加任何一张硬件卡（同样 16 张 800I A2 卡）</strong>的前提下按官方典配改为 <code>DP=4, TP=4</code> + <code>gpu_memory_utilization: 0.96</code> + 收敛预留 batch 参数，全集群唯一去重 HBM 缓存池会从 <code>~6 GiB</code> 跃升至 <strong><code>~38~40 GiB</code>（可容纳约 <code>1,000 万</code> tokens 多轮历史）</strong>。此时对照组 <code>load_balance</code> 在 4 个 DP 上随机撞同卡概率跌至 <code>25%</code>（造成 4 倍重复缓存与频繁主机 DMA 拉取），而实验组 <code>kv_cache_affinity</code> 能将本地 HBM 命中率稳定推上 <strong><code>82% ~ 90%+</code></strong>，把平均 TTFT 压入 <strong><code>420 ~ 650 ms</code></strong>，可持续吞吐提升 <strong><code>1.8× ~ 2.4×</code></strong>！
+              </li>
+            </ol>
           </div>
         </div>
       </section>
