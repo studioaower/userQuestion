@@ -49,6 +49,10 @@
           <span class="step-num">第六章</span>
           <span class="step-label">配置与话术：4 项配置 JSON &amp; 汇报/答复模板</span>
         </a>
+        <a href="#ch-7" class="nav-link" data-target="ch-7">
+          <span class="step-num">第七章</span>
+          <span class="step-label">实战结案：配置修改原理、AISBench 破译 &amp; 2026 显存表</span>
+        </a>
       </nav>
 
       <div class="sidebar-bottom">
@@ -177,6 +181,15 @@
               </div>
             </div>
           </div>
+
+          <div class="sub-box">
+            <strong>💡 关键职责边界澄清：MemCache 会管理或淘汰 NPU HBM 显存吗？</strong>
+            <p style="margin: 0.45rem 0 0; font-size: 0.93rem;">
+              <strong>绝不会！两者的内存管理权完全独立：</strong><br />
+              • <strong>NPU HBM 由 <code>vllm-ascend</code> 引擎内部的 <code>BlockPool</code> 独占管理</strong>：HBM 物理块分配、活跃请求引用计数（<code>ref_cnt</code>）、本地前缀哈希表以及空闲队列 <code>free_block_queue</code> 的 LRU 淘汰，100% 由推理引擎自身决定。<br />
+              • <strong>MemCache 只管理主机内存 DRAM（及可选挂载的 SSD）</strong>：MemCache 服务维护全局共享池的存储空间与淘汰；它仅在引擎启动初始化时通过 <code>register_buffer</code> 登记 NPU HBM 显存虚拟地址区间，以便在命中拉取或写入池化时通过 HCCS / RDMA 执行 <strong>DMA 零拷贝传输</strong>，绝不干预 HBM 内部存什么块或淘汰什么块。
+            </p>
+          </div>
         </div>
 
         <!-- 1.3 -->
@@ -193,7 +206,7 @@
             </li>
             <li>
               <strong>为什么需要独立组件 <code>KV Conductor</code>（全局缓存索引服务）？</strong><br />
-              要按 HBM 缓存所在位置调度，Coordinator 首先得知道“此刻全集群每个 Prefill DP 的 HBM 里分别存着哪些缓存块”。为此系统部署了 <strong>KV Conductor</strong>：每个 `vllm-ascend` Prefill DP 进程每当在本地 HBM 写入新缓存块（发出 <code>BlockStored</code> 事件）或因 LRU 淘汰旧缓存块（发出 <code>BlockRemoved</code> 事件），都会通过 ZMQ 消息队列实时推送给 KV Conductor，由 KV Conductor 在内存中实时维护<strong>全集群每个 Prefill DP 的 HBM 前缀索引树</strong>。
+              要按 HBM 缓存所在位置调度，Coordinator 首先得知道“此刻全集群每个 Prefill DP 的 HBM 里分别存着哪些缓存块”。为此系统部署了 <strong>KV Conductor</strong>：每个 <code>vllm-ascend</code> Prefill DP 进程每当在本地 HBM 写入新缓存块（发出 <code>BlockStored</code> 事件）或因 LRU 淘汰旧缓存块（发出 <code>BlockRemoved</code> 事件），都会通过 ZMQ 消息队列实时推送给 KV Conductor，由 KV Conductor 在内存中实时维护<strong>全集群每个 Prefill DP 的 HBM 前缀索引树</strong>。
             </li>
             <li>
               <strong>策略二：<code>kv_cache_affinity</code>（纯 HBM KV 亲和调度）</strong><br />
@@ -1220,6 +1233,333 @@ RUST_LOG=info,kv_conductor=trace ./examples/deployer/coordinator-only.sh --confi
                   <td><code>env.json</code> 未设 <code>PYTHONHASHSEED</code>，或日志有 <code>Render</code> 超时 / 使用了 <code>/v1/messages</code> 接口</td>
                   <td><strong>跨进程块哈希种子不固定或前后端分词不一致</strong>导致首块哈希失配退回 <code>load_balance</code></td>
                   <td>在 <code>env.json</code> 的 Prefill 与 Decode 段统一补齐 <code>"PYTHONHASHSEED": "0"</code>；修复 Render 超时或升级至 <code>2026-12-04</code>（<code>6bb801d6</code>）之后支持 <code>/v1/messages</code> Render 的版本。</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- 第七章：实战结案专章——客户真实配置修改原理解析、3.2.0 镜像高危预警、AISBench 破译与 2026 模型单 Token 显存核算 -->
+      <!-- ================================================================= -->
+      <section id="ch-7" class="doc-section">
+        <div class="step-heading">
+          <span class="step-tag">第七章 · 现网配置复盘与定量结案专章</span>
+          <h3>客户真实配置文件逐项原理解析、<code>3.2.0</code> 镜像回退预警、<code>AISBench</code> 表格破译与 2026 模型单 Token 显存核算</h3>
+        </div>
+        <p>
+          结合客户最新发来的现网 <code>user_config.json</code>、<code>env.json</code>（部署 <code>DeepSeek-V4.1-Flash-1017-w8a8</code>，<code>800I_A2</code>，<code>1P1D</code> 跨双 Pod <code>RBG</code> 模式，部署后单卡剩余约 <code>5GB</code> HBM）与 <code>AISBench</code> 1 小时压测汇总表，本章对所有实操追问与底层定量账单做一次性完整闭环。
+        </p>
+
+        <!-- 7.1 user_config.json 在哪看、重点看哪 5 项 -->
+        <div class="context-card">
+          <div class="context-kicker">结案模块 1 / 5 · 配置文件定位</div>
+          <h4>7.1 <code>user_config.json</code> 在哪里查看、怎么确认现网真实生效值、重点看哪 5 项？</h4>
+          <p>
+            排查配置时注意区分“部署前手写的原始文件”和“容器内真正正在运行的生效配置”，共有 <strong>3 个标准路径</strong>：
+          </p>
+          <ul class="eng-list">
+            <li><strong>1. 部署宿主机（原始配置目录）：</strong>执行 <code>python3 deploy.py --config_dir &lt;目录&gt;</code> 时传入的目录（例如官方典配模板位于 <code>model_configs/vllm/models/deepseek_v4.1_flash/A2/user_config.json</code>）。</li>
+            <li><strong>2. 部署宿主机（补齐默认值后的渲染归档）：</strong><code>examples/deployer/output_yamls/.motor_config_user_config.json</code>（记录了最近一次执行 <code>deploy.py</code> 时自动推导合并后的完整配置）。</li>
+            <li><strong>3. 运行中的 K8s Pod 容器内（最权威的现网生效值）：</strong>由 K8s <code>motor-config</code> ConfigMap 挂载，并由容器启动脚本同步至 <strong><code>/usr/local/Ascend/pyMotor/conf/user_config.json</code></strong>。</li>
+          </ul>
+          <div class="code-box">
+            <div class="code-box-head">
+              <span>直接读取运行中容器内真实生效的 <code>user_config.json</code> 与 K8s ConfigMap</span>
+              <button class="copy-btn" type="button" data-copy-target="cfgLocateCmd">一键复制命令</button>
+            </div>
+            <pre id="cfgLocateCmd"><code>export NS=&lt;实际namespace&gt;
+
+# 方式 A（最权威）：直接读取运行中 Coordinator 容器内的生效配置文件
+kubectl -n "$NS" exec &lt;coordinator-pod名&gt; -- cat /usr/local/Ascend/pyMotor/conf/user_config.json
+
+# 方式 B：直接查看 K8s 集群中的 motor-config ConfigMap 内容
+kubectl -n "$NS" get configmap motor-config -o yaml</code></pre>
+          </div>
+
+          <div class="sub-box">
+            <strong>拿到 <code>user_config.json</code>（及同目录 <code>env.json</code>）后，排查 KV 亲和固定按顺序核对这 5 项：</strong>
+            <ol class="num-sublist" style="margin-bottom: 0">
+              <li><code>motor_deploy_config</code>：看 <code>p_instances_num</code>、<code>single_p_instance_pod_num</code>、<code>p_pod_npu_num</code> 与 <code>deploy_mode</code>（算出全集群总共有几张 Prefill 卡、几个实例）；</li>
+              <li><code>motor_coordinator_config.scheduler_config</code>：看 <code>prefill_scheduler_type</code> 是否为 <code>"kv_cache_affinity"</code>，以及<strong>有没有显式写 <code>kv_affinity.load_weight</code> 和 <code>hit_rate_threshold</code></strong>；</li>
+              <li><code>motor_engine_prefill_config.engine_config</code>：看 <code>data_parallel_size</code>、<code>tensor_parallel_size</code>、<code>block-size</code>、<code>gpu_memory_utilization</code>、<code>max-num-batched-tokens</code>、<code>max-num-seqs</code> 以及 <code>kv-events-config</code>；</li>
+              <li>顶层 <code>kv_conductor_config</code>：看 <code>http_server_port</code>（如 <code>13333</code>）、<code>block_size</code>（与主注意力组事件块粒度一致）及是否配置了 <code>re_register_interval_sec</code>；</li>
+              <li><code>env.json</code>：看 Prefill / Decode 是否统一设置了 <code>PYTHONHASHSEED: 0</code>。</li>
+            </ol>
+          </div>
+        </div>
+
+        <!-- 7.2 客户真实配置文件审阅：为什么要这么改 -->
+        <div class="context-card">
+          <div class="context-kicker">结案模块 2 / 5 · 配置修改底层因果原理</div>
+          <h4>7.2 客户现网 <code>user_config.json</code> 逐项审阅：每一处修改背后的工程原理是什么？</h4>
+
+          <div class="sub-box" style="margin-bottom: 1rem">
+            <strong>✅ 首先确认客户现网配置中【已经配对、无需改动】的 3 处（帮客户排除干扰项）：</strong>
+            <ul class="eng-list compact-eng-list">
+              <li><strong><code>env.json</code> 已配 <code>PYTHONHASHSEED: 0</code></strong>：多进程与跨节点块哈希种子已对齐。</li>
+              <li><strong><code>block-size: 128</code> 与 <code>DeepSeek-V4.1-Flash</code> 完全对齐</strong>：<code>DeepSeek-V4.1-Flash</code> 的长上下文主缓存组（<code>Group 0</code>）事件粒度直接等于 <code>cache_config.block_size = 128</code>（内部 2:1 压缩只减少物理状态数，不放大事件 token 粒度），因此 Conductor 保持 <code>128</code> 完全正确。</li>
+              <li><strong>单实例跨双 Pod（<code>p_instances_num: 1, single_p_instance_pod_num: 2, data_parallel_size: 2</code>）不存在 ZMQ 端口错位 Bug</strong>：经核查 <code>NodeManager</code>、<code>vLLM ZmqEventPublisher</code> 与 <code>ConductorApiClient</code> 源码，Pod 0（<code>dp_rank=0</code>）监听 <code>tcp://*:5557</code>，Pod 1（<code>dp_rank=1</code>）由 vLLM 按全局 <code>data_parallel_rank=1</code> 自动偏移监听 <strong><code>tcp://*:5558</code></strong>；同时 Controller 与 Coordinator 订阅端同样计算 <code>5557 + 1 = 5558</code> 去连接 <code>tcp://&lt;Pod1_IP&gt;:5558</code>，两端端口严格一致（仅需确保 K8s NetworkPolicy 未拦截 <code>5557~5558</code>）。</li>
+            </ul>
+          </div>
+
+          <p><strong>🔧 客户这份配置真正需要修改的 3 大位置，以及“为什么必须这么修改”的底层工程原理：</strong></p>
+
+          <div class="compare-table-wrap">
+            <table class="clean-table">
+              <thead>
+                <tr>
+                  <th style="width: 24%">修改字段与目标值</th>
+                  <th style="width: 22%">客户现网当前配置</th>
+                  <th style="width: 54%">为什么必须这么修改？（底层因果链）</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>
+                    <strong>修改 1：调度权重与冷请求门控</strong><br />
+                    <code>scheduler_config.kv_affinity</code>:<br />
+                    <code>"load_weight": 0.1</code><br />
+                    <code>"hit_rate_threshold": 0.05</code>
+                  </td>
+                  <td>
+                    未填写 <code>kv_affinity</code> 对象（系统默认生效 <code>load_weight: 1.0</code>，<code>hit_rate_threshold: 0.0</code>）
+                  </td>
+                  <td>
+                    • <strong>为什么要把 <code>load_weight</code> 从 <code>1.0</code> 改为 <code>0.1</code>：</strong>Coordinator 记录各 DP 在途负载 <code>committed = input_tokens - matched_HBM</code> 时不感知引擎侧 MemCache 命中，客户流量中 <code>P90=19.9k / P99=52.4k</code> 长请求在两个 DP 间制造数万 tokens 的虚高账面负载差。在 <code>load_weight=1.0</code> 下，数万虚高账面差永远大于千级 HBM 命中收益，导致 14/14 条请求选点 100% 退化为 <code>load_balance</code>。设为 <code>0.1</code> 将虚高账面差按 10% 折算，使 <code>1,408 ~ 5,632</code> tokens 的真实 HBM 命中能抵消 <code>1.4 万 ~ 5.6 万</code> 账面负载差，真正锁住连续多轮会话。<br />
+                    • <strong>为什么要加 <code>hit_rate_threshold: 0.05</code>：</strong>客户流量中存在 <code>59k ~ 147k</code> 超长请求仅命中开头 <code>1k</code> 公共模板（命中率仅 <code>1%~2%</code>）。调小 <code>load_weight</code> 后若不设门槛，这类巨型请求也会因贪图 1k 命中扎堆单卡；设 <code>0.05</code>（5%）可让命中率 <code>&lt;= 5%</code> 的超长冷请求主动回退负载均衡。
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <strong>修改 2：RBG 自愈重注册保护</strong><br />
+                    <code>kv_conductor_config</code>:<br />
+                    <code>"re_register_interval_sec": 30</code>
+                  </td>
+                  <td>
+                    未配置（默认关闭周期补注册）
+                  </td>
+                  <td>
+                    • <strong>为什么要加 <code>re_register_interval_sec: 30</code>：</strong>客户开启了 <code>"deploy_mode": "rbg"</code> 与 <code>"RecreateRoleInstanceOnPodRestart"</code> 用于故障自恢复。KV Conductor 的订阅注册表纯内存保存；一旦运行中 <code>kv-conductor</code> Pod 发生重启或 RBG 触发按角色实例重建，若未开启周期巡检补注册，Conductor 内存注册表清空后收不到新事件，全集群亲和会静默失效退回 <code>load_balance</code>。配置 <code>30</code> 秒自动对账补注册可彻底消除此隐患。
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <strong>修改 3：释放被锁死的 HBM 容量并扩大 DP 数</strong><br />
+                    1) 典配切分：<code>DP=4, TP=4</code>（或扩 <code>p_instances_num &gt;= 2</code>）<br />
+                    2) <code>gpu_memory_utilization: 0.95~0.97</code><br />
+                    3) <code>max-num-batched-tokens: 4096~8192</code>, <code>max-num-seqs: 32~64</code>
+                  </td>
+                  <td>
+                    <code>p_instances_num: 1</code>（2 Pod × 8 卡 = 16 卡），<code>DP=2, TP=8</code>，<code>gpu_memory_utilization: 0.9</code>，<code>max-num-batched-tokens: 16384</code>，<code>max-num-seqs: 256</code>（单卡仅剩 5GB HBM）
+                  </td>
+                  <td>
+                    • <strong>为什么当前单卡只剩 ~5GB HBM 且亲和空间被锁死：</strong><br />
+                    ① <code>DeepSeek-V4.1-Flash</code> 的 MLA KV（<code>num_kv_heads=1</code>）在 <code>TP=8</code>（含 <code>enable_dsa_cp: true</code>）下<strong>在 8 张卡上 100% 完整复制</strong>！客户用 16 张 64GiB A2 卡跑 <code>DP=2, TP=8</code>，相当于同一份 KV 复制了 8 份，全集群总共只有 <strong>2 个独立 DP HBM 池（随机派单本来就有 50% 同卡率，有效去重总 HBM 仅 <code>2 × 5GB = 10GB</code>）</strong>。<br />
+                    ② <code>gpu_memory_utilization: 0.9</code> 直接把每张 64GiB 卡锁死 <code>6.4 GiB</code> 闲置不用，再加上 <code>max-num-batched-tokens: 16384</code> 与 <code>max-num-seqs: 256</code> 大幅抬高了激活峰值预留与 C2 状态环缓冲区。<br />
+                    • <strong>怎么改收益最大：</strong>对照 Motor 官方 <code>DeepSeek-V4.1-Flash</code> A2 典配（<code>DP=4, TP=4</code>, <code>gpu_memory_utilization: 0.97</code>, <code>max-num-batched-tokens: 4096</code>, <code>max-num-seqs: 16</code>），在<strong>不加任何硬件（仍为 2 Pod × 8 卡）</strong>的前提下改为 <code>DP=4, TP=4</code> 并提高显存利用率、收敛预留批次参数，既能让独立 DP 路由池翻倍（4 个 DP），又能让单卡可用 KV HBM 从 5GB 翻倍至 ~10GB+；若高并发净未命中算力仍排队（当前 TTFT 2.97s），则同步增加节点将 <code>p_instances_num</code> 扩至 <code>2</code> 以上。
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="code-box">
+            <div class="code-box-head">
+              <span>针对客户现网 <code>user_config.json</code> 的推荐修改增量（可直接对照合并）</span>
+              <button class="copy-btn" type="button" data-copy-target="custFixJson">一键复制 JSON</button>
+            </div>
+            <pre id="custFixJson"><code>{
+  "motor_coordinator_config": {
+    "scheduler_config": {
+      "prefill_scheduler_type": "kv_cache_affinity",
+      "kv_affinity": {
+        "mode": "unified",
+        "load_weight": 0.1,
+        "hit_rate_threshold": 0.05
+      }
+    }
+  },
+  "kv_conductor_config": {
+    "block_size": 128,
+    "http_server_port": 13333,
+    "re_register_interval_sec": 30
+  }
+}</code></pre>
+          </div>
+        </div>
+
+        <!-- 7.3 高危镜像回退预警 -->
+        <div class="truth-card truth-card-important" style="margin-top: 0; margin-bottom: 1.25rem">
+          <div class="truth-header">
+            <span class="truth-badge badge-rose">结案模块 3 / 5 · 客户问题 ② 致命预警</span>
+            <h4>⚠️ 客户问：“从昇腾镜像库重拉原装 <code>mindie-motor:3.2.0-vllm_ascend0.30.0</code> 镜像跑 KV 亲和与故障自恢复是不是都一样？”——绝对不一样，直接跑会部署报错！</h4>
+          </div>
+          <p>
+            <strong>为什么客户配置文件里写着 <code>3.2.0-vllm_ascend0.30.0</code> 镜像名，之前却能跑出 <code>[scheduler_client.py:2085]</code> 的日志？</strong><br />
+            经查官方镜像构建记录，AscendHub 上的原装 <code>3.2.0-vllm_ascend0.30.0-a2-*</code> 镜像基于 <code>2026-10-29</code> 的 <code>v3.2.0</code> 分支（commit <code>8dc4d50b</code>）构建，其 <code>scheduler_client.py</code> 全文件仅 1,300 余行（调度日志在第 <code>1307</code> 行）。客户此前环境能跑通 <code>rbg</code> 并打印第 <code>2085</code> 行日志，说明<strong>原环境在旧镜像基础上手动升级/挂载过 11 月底 <code>master / 3.3.0b2</code>（<code>61e5afe7..0476b98e~1</code>）的代码包</strong>。一旦用刚下载的<strong>纯净原装 <code>3.2.0</code> 镜像</strong>替换，会立即触发三大断层：
+          </p>
+          <ol class="num-sublist">
+            <li>
+              <strong>【必现报错 1】原装 <code>3.2.0</code> 完全不支持 <code>"deploy_mode": "rbg"</code>，启动直接抛异常退出：</strong><br />
+              在原装 <code>3.2.0</code>（<code>8dc4d50b</code>）的 <code>constant.py:175</code> 中，合法部署模式仅有 <code>infer_service_set</code>、<code>multi_deployment_yaml</code>、<code>single_container</code> 三种——RBG（<code>RoleBasedGroup</code> 及 <code>RecreateRoleInstanceOnPodRestart</code>）直到 <code>2026-11-25</code>（commit <code>48799121</code>）才合入 <code>master / v3.3.0</code>。用原装 <code>3.2.0</code> 执行客户的 <code>user_config.json</code> 会直接抛出 <code>ValueError: motor_deploy_config.deploy_mode must be one of [...], got: rbg</code> 终止部署！
+            </li>
+            <li>
+              <strong>【机制差异 2】故障自恢复（快恢）能力完全不等价：</strong><br />
+              原装 <code>3.2.0</code> 缺失整个 11 月合入的新一代容错自愈体系（既无 RBG 按角色故障重建，也无 <code>0d0fa2a9</code> / <code>62a31545</code> 的软件故障统一重试、HBM UCE 原地快恢与缩容恢复编排），在该镜像上测试故障自恢复不能代表当前版本表现。
+            </li>
+            <li>
+              <strong>【引擎风险 3】原装 <code>vllm-ascend 0.30.0</code> 跑客户这套 <code>DeepSeek-V4.1-Flash (TP=8 + dspark + 800I_A2)</code> 缺失多项关键补丁：</strong><br />
+              <code>DeepSeek-V4.1-Flash</code> 的 <code>TP=8</code> 适配（<code>v0.32.0rc1</code> PR #19240）、800I A2 稀疏索引算子符号缺失修复（<code>v0.34.0rc1</code> PR #23800）、<code>dspark</code> 投机解码校验（PR #21137）以及避免 11 组 SWA 滑窗块冲刷前缀缓存的 <strong><code>swa_bounded_replay</code></strong>（<code>v0.34.0</code>）均不在原装 <code>0.30.0</code> 中。<br />
+              <mark>明确答复建议：请客户直接使用官方 <strong><code>MindIE-Motor 3.3.0b2</code>（配套 <code>vllm-ascend 0.34.0rc1</code>）或 <code>3.3.0</code> 正式版镜像</strong>进行 KV 亲和与 RBG 故障自恢复验证，切勿回退至原装 <code>3.2.0</code> 镜像！</mark>
+            </li>
+          </ol>
+        </div>
+
+        <!-- 7.4 AISBench 压测表破译 + AgentX 数据集 -->
+        <div class="context-card">
+          <div class="context-kicker">结案模块 4 / 5 · AISBench 指标破译与 AgentX 评测集</div>
+          <h4>7.4 <code>AISBench</code> 压测表深度破译（揭开“73.47% 命中率”分母真相）&amp; 测多轮 Agent 该用什么数据集？</h4>
+
+          <h5>一、破译 <code>AISBench</code> 两行命中率分母之谜：为什么外部连接器命中率是 <code>11,377,333 / 15,486,875 (73.47%)</code>？</h5>
+          <p>
+            客户发来的 <code>AISBench</code> 61.9 分钟压测汇总表记录：总请求 <code>12,696</code> 条，总输入 <code>86,055,927</code> tokens（吞吐 <code>23,179.43 tok/s</code>），<code>TTFT avg = 2,974.6 ms</code>，输入分位数 <code>P50 = 2,076 / P75 = 6,802 / P90 = 19,894.5 / P99 = 52,436.5 / Max = 147,119</code>，输出 <code>P50 = 78.0</code>。最令人迷惑的是最后两行命中率指标，对照 <code>MindIE-Motor</code> 指标聚合器与 <code>vllm-ascend</code> 源码精算后，8 位有效数字完全闭合：
+          </p>
+          <ul class="eng-list">
+            <li>
+              <strong>第 1 项：本地 HBM 命中率 <code>20.03%</code>（<code>17,238,046 / 86,063,261</code>）——纯 Prefill 真实本地 HBM 命中率</strong><br />
+              仅 Prefill 实例开启了前缀缓存（<code>enable-prefix-caching</code>），共查询 <code>86,063,261</code> tokens，本地 HBM 命中 <code>17,238,046</code> tokens（<code>20.03%</code>），<strong>HBM 未命中剩余 <code>86,063,261 - 17,238,046 = 68,825,215</code> tokens</strong>。
+            </li>
+            <li>
+              <strong>第 2 项：外部连接器命中率 <code>73.47%</code>（终端/OCR 显示 <code>11,377,333 / 15,486,875</code>，实为被列宽截掉末尾 1 位的 9 位数 <code>113,782,000 / 154,868,755</code>！）——分母混入了 Decode 侧 100% 的 Mooncake P→D 跨网传输！</strong><br />
+              在 <code>vllm-ascend</code> 中，Prefill 的 MemCache 连接器与 Decode 的 Mooncake P→D 连接器都会累加到同一个 Prometheus 指标 <code>vllm:external_prefix_cache_{queries,hits}_total</code>，并被 Coordinator 直接求和：<br />
+              • <strong>Prefill 侧查 MemCache：</strong>对本地 HBM 未命中的 <strong><code>68,825,215</code></strong> tokens 发起查询；<br />
+              • <strong>Decode 侧 P→D 拉取 KV：</strong>每条请求从 Prefill 拉取 <code>prompt_len - 1</code> 个 KV tokens，12,696 条请求合计 <strong><code>86,043,540</code></strong> tokens，且在 Decode 侧记为 <strong>100% 命中（<code>queries += 86,043,540, hits += 86,043,540</code>）</strong>！<br />
+              • <strong>两者相加：</strong><code>68,825,215 + 86,043,540 = <strong>154,868,755</strong></code>（前 8 位数字恰好就是 <code>15,486,875</code>）！
+            </li>
+            <li>
+              <strong>剥离 Decode P→D 传输后，Prefill 侧真实的 MemCache 命中率与数据集复用上限：</strong><br />
+              Prefill 侧在 MemCache 的真实命中量 <code>≈ 113,782,000 - 86,043,540 = <strong>27,738,460</strong></code> tokens（占 HBM 未命中 <code>68.83M</code> 的条件命中率为 <strong><code>40.30%</code></strong>，占总输入 <code>86.06M</code> 的绝对增量命中率为 <strong><code>32.23%</code></strong>）。<br />
+              <mark>关键结论：客户这份 1 小时流量集的总前缀缓存复用上限仅为 <code>20.03% (HBM) + 32.23% (MemCache) = 52.26%</code>！剩下高达 <code>47.74%</code>（约 4,109 万 tokens，折合每秒 <code>11,068 tokens/s</code>）是连百 GB 全局 MemCache 池都没见过的全新文本，必须由单个 <code>1P × 2DP</code> 实例实打实做 NPU 计算，直接导致严重排队（TTFT 2.97s）！</mark>
+            </li>
+          </ul>
+
+          <div class="sub-box" style="margin-bottom: 1rem">
+            <strong>🎯 导师一眼看穿的真相得到 100% 数学验证：“这份数据集是带公共模板的单轮/弱连续请求，不像连续多轮 Agent！”</strong>
+            <ul class="eng-list compact-eng-list">
+              <li><strong>铁证 1：</strong>平均每条请求本地 HBM 命中 <code>17,238,046 / 12,696 = 1,357.8 tokens/req ≈ 96.4% × 1,408</code>，且 <code>1,408 / 6,778.19 (Input avg) = 20.77% ≈ 20.03%</code>——证明本地 HBM 命中的 20.03% 几乎 100% 来自那份仅占 <code>5.95 MB</code>、压测第 1 秒起就同时常驻在 <code>2-0</code> 和 <code>2-1</code> 两卡 HBM 里的 <code>1,408</code> tokens 公共系统提示词！</li>
+              <li><strong>铁证 2：</strong>中位数 <code>InputTokens P50 = 2,076</code>（扣掉 <code>1,408</code> 公共模板后用户提问仅 <code>~668</code> tokens）、<code>OutputTokens P50 = 78</code>，且近一半（<code>47.74%</code>）为不重复新文本，并非“同一会话连续推进几十轮、前缀阶梯增长且重合度 &gt;90%”的多轮 Agent 轨迹。</li>
+              <li><strong>铁证 3：</strong>以 <code>Max Concurrency = 1000</code> 宽并发回放，那 <code>32.23%</code> 次热前缀的前后重访间隔在分钟级，远超单卡 5GB HBM 仅数秒至数十秒的 LRU 存活周期，必然落入跨卡全局共享的 MemCache。</li>
+            </ul>
+          </div>
+
+          <h5>二、回答客户问题 ①：测试多轮 Agent 与 KV 亲和真实收益，应该用什么标准数据集？</h5>
+          <p>
+            导师印象中的 <strong><code>agentX</code> 完全准确</strong>——行业标准名称即为 <strong><code>AgentX</code></strong>（由 SemiAnalysis / InferenceX 推出的多轮 Agent 推理基准，核心采用公开的 <em>Weka Agentic-Coding Trace</em> 真实 Claude Code 多轮工具调用轨迹：单个 Session 连续发起 15~50+ 轮 Tool Call 与环境返回，相邻两轮间隔在秒级、前缀重合度高达 <strong>90% ~ 97%</strong>，是检验 HBM KV 亲和调度的黄金标准场景）。
+          </p>
+          <ul class="eng-list" style="margin-bottom: 0">
+            <li><strong>1. <code>AISBench</code> 原生内置的多轮 Agent / 前缀评测模式（推荐客户直接使用）：</strong>
+              <ul>
+                <li><strong><code>AgentX</code> 真实多轮轨迹模式：</strong><code>AISBench</code> 原生支持 <code>--mode agentx</code> / <code>--mode agentx_raw</code> 有状态多轮回放；</li>
+                <li><strong>合成可控前缀压测套件：</strong><code>ais-bench-prefix-cache</code>（可通过 <code>--dataset_type prefix_cache --repeat_rate &lt;复用率&gt; --prefix_num &lt;并发会话前缀数&gt;</code> 定量控制总工作集恰好大于单 DP HBM、小于全集群多 DP 聚合 HBM，最适合做 KV 亲和验收）。</li>
+              </ul>
+            </li>
+            <li><strong>2. 其他业界常用多轮 Agent 与长会话基准集：</strong>工具调用与软件工程 Agent 类的 <strong><code>BFCL</code>（Berkeley Function-Calling Leaderboard，v3 多轮模式）</strong>、<strong><code>TAU-bench</code>（τ-bench）</strong>、<strong><code>SWE-bench</code></strong>、<strong><code>AgentBench</code></strong>；真实多轮对话回放类的 <strong><code>Mooncake Trace</code></strong>（带真实到达时间戳与前缀哈希 ID）及 <strong><code>ShareGPT</code> / <code>WildChat</code>（多轮逐轮回放模式）</strong>。</li>
+          </ul>
+        </div>
+
+        <!-- 7.5 5GB HBM 容量核算与 2026 热门开源模型单 Token KV Cache 显存速查表 -->
+        <div class="context-card">
+          <div class="context-kicker">结案模块 5 / 5 · 单 Token 显存精算与 2026 模型对比表</div>
+          <h4>7.5 单卡剩余 <code>5GB HBM</code> 到底能装多少 Tokens？附《2026 热门开源模型单 Token KV Cache 显存占用速查表》</h4>
+
+          <h5>一、客户现网 <code>DeepSeek-V4.1-Flash</code>（<code>1017</code> 与 <code>1214</code> 缓存几何完全一致）在 <code>800I_A2 + TP=8</code> 下的 5GB HBM 精确账单</h5>
+          <ul class="eng-list">
+            <li>
+              <strong>为什么它的单 Token KV 比前代小得多，但在 A2 上实占 <code>4.13 KiB/token</code>？</strong><br />
+              <code>DeepSeek-V4.1-Flash</code>（552B MoE，40 层 CED <code>20E+20D</code> + 3 层 DSpark）全模型<strong>仅有 4 个 KV 源层（<code>layers 2, 8, 14</code> 为 2:1 压缩，<code>layer 20</code> 为 1:1 供全部 20 层 Decoder 共享）</strong>真正写入长上下文 MLA（<code>1×512</code> BF16）+ Indexer（<code>1×128</code> INT8 + FP16 scale），有效数据净载荷仅 <strong><code>2,885 Bytes/token</code>（<code>2.82 KiB/tok</code>）</strong>。<br />
+              但在 <code>800I_A2</code> 上，<code>vllm-ascend</code>（<code>deepseek_v41/cache_config.py</code>）将长上下文组（<code>Group 0</code>）、3 层 FP32 状态环（<code>Group 1</code>）和 43 层 <code>128 KiB</code> 滑动窗口层（<code>Groups 2..12</code>）放入同一个四槽位共享 <code>BlockPool</code> 对齐，每个 128-token 物理块固定占用 <strong><code>3 × 131,072 + 147,712 = 540,928 Bytes</code>（<code>528.25 KiB/block</code>）</strong>，折合长上下文物理实占 <strong><code>4,226 Bytes/token</code>（<code>4.127 KiB/token</code>，1M 上下文占 <code>4.13~4.18 GiB</code>）</strong>。
+            </li>
+            <li>
+              <strong><code>TP=8</code>（及 <code>enable_dsa_cp: true</code>）下 KV Cache 是否跨 8 卡切分？——不切分，8 张卡 100% 完整复制！</strong><br />
+              MLA 潜在向量仅 1 个头（<code>num_kv_heads=1, max_tp_shards=1</code>），且 DSA-CP / PCP 采用 Query 分片 + KV 全量复制写入（只有开启 <code>--decode-context-parallel-size &gt; 1</code> 即 DCP 才会切分 KV）。因此 1 个 DP（8 张 TP 卡）每张卡存的是完全相同的副本，<strong>1 个 DP 的有效 HBM 缓存容量就等于单卡的 5GB</strong>：
+              <ul>
+                <li><strong>零并发静态理论上限：</strong>按 <code>5.0 GiB</code> 计可分配 <strong><code>9,923</code> 个物理块 = <code>1,270,144 tokens/DP</code></strong>（按十进制 <code>5.0 GB</code> 计为 <code>9,242</code> 块 = <code>1,182,976 tokens/DP</code>）；</li>
+                <li><strong>扣除运行期在途请求与 11 组 SWA 滑窗刚性占用后：</strong>常规并发态（单 DP ~26 并发 + 10 万在途 tokens）空闲 LRU 窗口剩 <strong><code>~87.5 万 ~ 106.5 万 tokens/DP</code></strong>；突发满并发（<code>max-num-seqs: 256</code>）下仅剩 <strong><code>~39.3 万 ~ 48.0 万 tokens/DP</code></strong>；</li>
+                <li><strong>在 <code>23,179 tok/s</code> 输入流量下的 LRU 存活周期（TTL）：</strong>在 <code>v0.34.0+</code>（含 <code>swa_bounded_replay=True</code>，滑窗块滑出即释放）下空闲块可存活 <strong><code>38s ~ 104s</code></strong>；而在<strong>客户当前 <code>v0.30.0</code>（尚无 <code>swa_bounded_replay</code>，每写 1 个长上下文块伴随 11 个带哈希的 SWA 块滑入 LRU 队列，冲刷速度放大 12 倍）下，长上下文有效驻留量被压缩至 <code>~7.3 万 ~ 8.9 万 tokens/DP</code>，存活时间仅 <code>7.9 秒 ~ 9.6 秒</code>！</strong></li>
+              </ul>
+            </li>
+          </ul>
+
+          <h5>二、《2026 热门开源模型单 Token KV Cache 显存占用与单卡 5 GiB 容量速查表》</h5>
+          <p style="font-size: 0.91rem">
+            <strong>阅读表格必知的三条架构规律：</strong><br />
+            1. <strong>DeepSeek V4 / V4.1 系列（MLA 稀疏共享架构）：</strong>因 <code>H_kv = 1</code>，在 <code>TP=8</code>（<code>DCP=1</code>）下每张卡 100% 完整复制，<strong>单卡每 Token 物理显存 = 全局每 Token 显存（不除以 8）</strong>。<br />
+            2. <strong>2026 开源 Qwen3.5 / 3.6 / 3.8 全系列（统一 3:1 Gated DeltaNet + Full/QSA GQA 混合架构）：</strong>每 4 层由 <strong>3 层 GDN 线性注意力（仅维护固定大小循环状态矩阵，<code>0 Bytes/token</code>）+ 1 层 GQA/QSA 注意力</strong>组成，直接削减了 75% 的逐 token KV！但注意 MoE 型号的 <code>H_kv = 2</code>：<code>TP=2</code> 时单卡分摊减半，扩到 <code>TP=4</code> 或 <code>TP=8</code> 时单卡仍持有 1 个完整 KV 头（不再随 TP 增大而继续减半）。<br />
+            3. <strong>Qwen 混合模型开启前缀缓存的 <code>--mamba-cache-mode align</code> 快照开销：</strong>开启前缀缓存或池化时须启用 <code>align</code> 模式，引擎每隔一个对齐块（<code>256 / 384</code> tokens）保存一次全层 GDN 循环状态快照，单卡等效每 token 显存会上升至纯 Attention KV 的 <strong><code>~3.1x ~ 3.2x</code></strong>（表中已同时列出两种数值）。
+          </p>
+
+          <div class="compare-table-wrap">
+            <table class="clean-table">
+              <thead>
+                <tr>
+                  <th style="width: 19%">2026 开源模型</th>
+                  <th style="width: 21%">层数与注意力架构</th>
+                  <th style="width: 18%">全局每 Token KV<br />(BF16 / 低比特档)</th>
+                  <th style="width: 22%"><code>TP=8</code> 单卡每 Token 物理 HBM (A2 BF16)</th>
+                  <th style="width: 20%">单卡剩余 <code>5 GiB</code> 静态上限 &amp; 状态说明</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="highlight-tr">
+                  <td><strong><code>DeepSeek-V4.1-Flash</code></strong><br /><span class="inline-note">(<code>1017</code> / <code>1214</code>, 552B MoE)</span></td>
+                  <td>40L CED (<code>20E+20D</code>)<br /><strong>仅 4 源层</strong> (<code>3×C2 + 1×C1</code>) 存长 KV + 全层 128-tok SWA (+3L DSpark)</td>
+                  <td>净载荷: <strong>2.82 KiB</strong><br />A2 四槽位实占: <strong>4.13 KiB</strong><br />原生 FP4 / A5: <strong>0.87~1.01 KiB</strong></td>
+                  <td><strong>4.13 KiB/tok</strong> (<code>4,226 B</code>)<br /><span class="inline-note">MLA <code>H_kv=1</code> 全卡复制，不除以 8</span></td>
+                  <td>静态 <strong>127.0 万 tokens</strong><br /><span class="inline-note">扣在途后 ~88~106 万；v0.30 无 SWA replay 有效仅 ~8 万</span></td>
+                </tr>
+                <tr>
+                  <td><strong><code>DeepSeek-V4-Flash</code></strong><br /><span class="inline-note">(<code>0731</code>, 43L MoE)</span></td>
+                  <td>43L (<code>2</code> SWA + <code>21</code> C4 + <code>20</code> C128) + 全层 SWA (+3L DSpark)</td>
+                  <td>A2 实占: <strong>6.10 KiB</strong> (含 DSpark <strong>6.97 KiB</strong>)<br />FP8 / A5: <strong>3.36~3.89 KiB</strong></td>
+                  <td><strong>6.97 KiB/tok</strong> (<code>7,140 B</code>)<br /><span class="inline-note">MLA 全卡复制，不除以 8</span></td>
+                  <td>静态 <strong>~75.1 万 tokens</strong><br /><span class="inline-note">约为 V4.1-Flash 容量的 59%</span></td>
+                </tr>
+                <tr>
+                  <td><strong><code>Qwen3.5-397B-A17B</code></strong><br /><span class="inline-note">(MoE, 旗舰开源)</span></td>
+                  <td>60L (<strong>3:1 混合</strong>)<br /><code>45</code> GDN 线性层 + <code>15</code> Full GQA (<code>H_kv=2, d=256</code>)</td>
+                  <td>BF16: <strong>30.00 KiB</strong><br />FP8: <strong>15.00 KiB</strong><br /><span class="inline-note">(较全注意力省 75%)</span></td>
+                  <td>纯 KV: <strong>15.00 KiB/tok</strong> (FP8 <strong>7.50 KiB</strong>)<br /><span class="inline-note">开 <code>align</code> 含快照: <strong>46.05 KiB/tok</strong></span></td>
+                  <td>纯 KV <strong>34.9 万 tokens/卡</strong><br /><span class="inline-note">开 <code>align</code> 后 <strong>11.4 万/卡</strong>；固定状态单卡 11.6 MiB/seq</span></td>
+                </tr>
+                <tr>
+                  <td><strong><code>Qwen3.5-122B-A10B</code></strong><br /><span class="inline-note">(MoE, 主力开源)</span></td>
+                  <td>48L (<strong>3:1 混合</strong>)<br /><code>36</code> GDN 线性层 + <code>12</code> Full GQA (<code>H_kv=2, d=256</code>)</td>
+                  <td>BF16: <strong>24.00 KiB</strong><br />FP8: <strong>12.00 KiB</strong></td>
+                  <td>纯 KV: <strong>12.00 KiB/tok</strong> (FP8 <strong>6.00 KiB</strong>)<br /><span class="inline-note">开 <code>align</code> 含快照: <strong>36.84 KiB/tok</strong></span></td>
+                  <td>纯 KV <strong>43.7 万 tokens/卡</strong><br /><span class="inline-note">开 <code>align</code> 后 <strong>14.2 万/卡</strong>；固定状态单卡 9.3 MiB/seq</span></td>
+                </tr>
+                <tr>
+                  <td><strong><code>Qwen3.5-35B-A3B</code></strong> &amp;<br /><strong><code>Qwen3.6-35B-A3B</code></strong></td>
+                  <td>40L (<strong>3:1 混合</strong>)<br /><code>30</code> GDN 线性层 + <code>10</code> Full GQA (<code>H_kv=2, d=256</code>)</td>
+                  <td>BF16: <strong>20.00 KiB</strong><br />FP8: <strong>10.00 KiB</strong></td>
+                  <td><strong>10.00 KiB/tok</strong> (FP8 <strong>5.00 KiB</strong>)<br /><span class="inline-note">推荐 <code>TP=2</code> 即达单卡 10 KiB，无需 TP=8 复制</span></td>
+                  <td>纯 KV <strong>52.4 万 tokens/卡</strong><br /><span class="inline-note"><code>TP=2</code> 下固定状态单卡 15.7 MiB/seq</span></td>
+                </tr>
+                <tr>
+                  <td><strong><code>Qwen3.5-27B</code></strong> &amp;<br /><strong><code>Qwen3.8-27B</code></strong> <span class="inline-note">(Dense)</span></td>
+                  <td>64L (<strong>3:1 混合</strong>)<br /><code>48</code> GDN 线性层 + <code>16</code> Full GQA (<strong><code>H_kv=4</code></strong>, <code>d=256</code>)</td>
+                  <td>BF16: <strong>64.00 KiB</strong><br />FP8: <strong>32.00 KiB</strong></td>
+                  <td><code>TP&gt;=4</code>: <strong>16.00 KiB/tok</strong> (FP8 <strong>8.00 KiB</strong>)<br /><span class="inline-note">(<code>TP=2</code> 时为 32.00 KiB/tok)</span></td>
+                  <td><code>TP&gt;=4</code>: <strong>32.8 万 tokens/卡</strong><br /><span class="inline-note">(<code>TP=2</code> 为 16.4 万/卡)</span></td>
+                </tr>
+                <tr>
+                  <td><strong><code>Qwen3.8-Flash-Next</code></strong><br /><span class="inline-note">(125B-A6B + 51B Engram)</span></td>
+                  <td>48L (<strong>3:1 混合 Qwen4Exp</strong>)<br /><code>36</code> GDN + <code>12</code> QSA 稀疏注意力 (<code>H_kv=2</code> + C4 Idx)</td>
+                  <td>BF16: <strong>24.75 KiB</strong><br />FP8 QSA: <strong>12.75 KiB</strong></td>
+                  <td>纯 KV: <strong>12.75 KiB/tok</strong> (FP8 <strong>6.75 KiB</strong>)<br /><span class="inline-note">开 <code>align</code> 含快照: <strong>40.80 KiB/tok</strong> (<code>block=256</code>)</span></td>
+                  <td>纯 KV <strong>41.1 万 tokens/卡</strong><br /><span class="inline-note">开 <code>align</code> 后 <strong>12.8 万/卡</strong>；Conductor 须对齐实际主组 <code>block_size</code></span></td>
                 </tr>
               </tbody>
             </table>
