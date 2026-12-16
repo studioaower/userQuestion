@@ -649,4 +649,315 @@
       });
     }
   }
+
+  // --------------------------------------------------------------------------
+  // 6. 基础必修篇 (motor-deploy.html) 专属：5 种部署形态与标准命令速选工作台
+  // --------------------------------------------------------------------------
+  var wbScene = document.getElementById("wbScene");
+  var wbDeps = document.getElementById("wbDeps");
+  var wbArtifacts = document.getElementById("wbArtifacts");
+  var wbConfigCode = document.getElementById("wbConfigCode");
+  var wbCmdCode = document.getElementById("wbCmdCode");
+
+  var DEPLOY_WB_MODES = {
+    docker_single: {
+      scene:
+        "<strong>新人 5 分钟极速练手 / 单机 PoC 联调首选</strong>：在一台至少有 2 张空闲 NPU 卡的昇腾服务器上，用 1 个 Docker 容器拉起 <code>Controller + Coordinator + 1P + 1D</code> 全链路。",
+      deps:
+        "纯宿主机 <strong>Docker + 昇腾 NPU 驱动固件</strong>（无需安装 Kubernetes、无需任何 CRD）；要求单机卡数满足 P+D 总卡数，且同容器内各组件监听端口错位。",
+      artifacts:
+        "宿主机隔离工作区：<code>examples/motor_workspace/motor-single/single/{configmap/, start_motor.sh, log/}</code>；容器内自动生成 <code>single_container_ports.env</code>。",
+      json: JSON.stringify(
+        {
+          version: "v2.0",
+          motor_deploy_config: {
+            job_id: "mindie-motor",
+            deploy_mode: "single_container",
+            hardware_type: "800I_A2",
+            image_name: "mindie-motor:3.3.0",
+            weight_mount_path: "/mnt/weight",
+            dshm_size: "16Gi",
+            p_instances_num: 1,
+            single_p_instance_pod_num: 1,
+            p_pod_npu_num: 1,
+            d_instances_num: 1,
+            single_d_instance_pod_num: 1,
+            d_pod_npu_num: 1
+          },
+          motor_controller_config: {
+            controller_api_host: "127.0.0.1",
+            controller_api_port: 2026,
+            observability_api_port: 2027
+          },
+          motor_coordinator_config: {
+            api_config: {
+              coordinator_api_infer_port: 1025,
+              coordinator_api_mgmt_port: 1026,
+              coordinator_obs_port: 1027
+            },
+            scheduler_config: {
+              deploy_mode: "pd_disaggregation_single_container",
+              prefill_scheduler_type: "load_balance",
+              decode_scheduler_type: "load_balance"
+            }
+          }
+        },
+        null,
+        2
+      ),
+      cmds: [
+        "# [1] 部署启动（替换为 ip -4 route get 8.8.8.8 查出的真实宿主机 IP 与物理网卡名）",
+        "cd MindIE-Motor/examples/deployer",
+        "python3 docker_deploy.py \\",
+        "  --config_dir ./my_single_cfg \\",
+        "  --container-name motor-single \\",
+        "  --devices 0,1 \\",
+        "  --pod-ip 192.168.1.100 \\",
+        "  --nic-name enp189s0f0",
+        "",
+        "# [2] 探活验证与首条 OpenAI 推理请求",
+        "curl -i http://127.0.0.1:1026/readiness",
+        "curl http://127.0.0.1:1025/v1/models",
+        "",
+        "# [3] 停止进程（运行终端按 Ctrl+C 不删容器，可 docker exec 进容器带 --start 秒级复拉）与彻底清理",
+        "docker rm -f motor-single"
+      ].join("\n")
+    },
+    docker_multi: {
+      scene:
+        "<strong>无 K8s 裸金属多机（或单机多容器分卡）PD 分离环境</strong>：按角色在多台物理机分别启动管理容器（<code>coordinator,controller</code>）、可选 <code>kv_store</code>、<code>prefill</code> 与 <code>decode</code> 容器。",
+      deps:
+        "各节点安装 <strong>Docker + 昇腾驱动 + RoCE/HCCS 互通网络</strong>，各机相同路径挂载模型权重与同一份配置目录；<code>deploy_mode</code> 保持多容器值（如 <code>\"infer_service_set\"</code>），切勿写成 <code>\"single_container\"</code>。",
+      artifacts:
+        "每台服务器各自生成 <code>examples/motor_workspace/&lt;container&gt;/&lt;ctrl|p0|d0|kvs|kvc&gt;/{configmap/, start_motor.sh, log/}</code>；未显式指定时自动将 Controller 迁至 <code>2026/2027</code> 防冲突。",
+      json: JSON.stringify(
+        {
+          version: "v2.0",
+          motor_deploy_config: {
+            job_id: "mindie-motor",
+            deploy_mode: "infer_service_set",
+            hardware_type: "800I_A2",
+            image_name: "mindie-motor:3.3.0",
+            weight_mount_path: "/mnt/weight",
+            dshm_size: "32Gi",
+            p_instances_num: 1,
+            single_p_instance_pod_num: 1,
+            p_pod_npu_num: 4,
+            d_instances_num: 1,
+            single_d_instance_pod_num: 1,
+            d_pod_npu_num: 4
+          },
+          motor_coordinator_config: {
+            scheduler_config: {
+              deploy_mode: "pd_separate",
+              prefill_scheduler_type: "load_balance",
+              decode_scheduler_type: "load_balance"
+            }
+          }
+        },
+        null,
+        2
+      ),
+      cmds: [
+        "# [1] 先自动打印全集群各机器分步命令清单（不实际建容器）",
+        "cd MindIE-Motor/examples/deployer",
+        "python3 docker_deploy.py --config_dir ./my_multi_cfg --show-commands",
+        "",
+        "# Server 1 (192.168.1.101): 先启控制面，再启 Prefill 实例 p0",
+        "python3 docker_deploy.py --config_dir ./my_multi_cfg --role coordinator,controller \\",
+        "  --container-name motor-ctrl --pod-ip 192.168.1.101 --nic-name enp189s0f0",
+        "python3 docker_deploy.py --config_dir ./my_multi_cfg --role prefill --instance-name p0 \\",
+        "  --container-name motor-p0 --devices 0,1,2,3 --pod-ip 192.168.1.101 --nic-name enp189s0f0 \\",
+        "  --coordinator-ip 192.168.1.101 --controller-ip 192.168.1.101",
+        "",
+        "# Server 2 (192.168.1.102): 启动 Decode 实例 d0",
+        "python3 docker_deploy.py --config_dir ./my_multi_cfg --role decode --instance-name d0 \\",
+        "  --container-name motor-d0 --devices 0,1,2,3 --pod-ip 192.168.1.102 --nic-name enp189s0f0 \\",
+        "  --coordinator-ip 192.168.1.101 --controller-ip 192.168.1.101",
+        "",
+        "# [2] 跨机探活验证",
+        "curl -i http://192.168.1.101:1026/readiness",
+        "",
+        "# [3] 清理各台机器上的容器（若启用了伴生容器一并清理 motor-kvc / motor-ctrl-vllm-render）",
+        "docker rm -f motor-p0 motor-ctrl   # 在 Server 1 执行",
+        "docker rm -f motor-d0              # 在 Server 2 执行"
+      ].join("\n")
+    },
+    k8s_multi: {
+      scene:
+        "<strong>通用标准 K8s 集群生产/测试首选</strong>：集群未安装华为 MindCluster <code>InferServiceSet</code> 或 <code>RBG</code> CRD 时，使用纯原生 K8s <code>Deployment + Service + ConfigMap</code> 编排多机 PD 分离。",
+      deps:
+        "标准 K8s 集群 + <strong>Ascend Device Plugin</strong>（上报 <code>huawei.com/Ascend910</code> 或 <code>huawei.com/npu</code>）+ 节点标签（如 <code>accelerator=huawei-Ascend910</code>）；<strong>零额外 CRD 依赖</strong>。注意：<code>v3.3.0</code> 值为 <code>\"multi_deployment\"</code>（旧版 <code>3.2.0</code> 为 <code>\"multi_deployment_yaml\"</code>）。",
+      artifacts:
+        "<code>examples/deployer/output_yamls/</code> 下生成 <code>mindie_motor_controller.yaml</code>、<code>mindie_motor_coordinator.yaml</code>、<code>vllm_p0.yaml</code>、<code>vllm_d0.yaml</code> 及可选组件 YAML，并直接下发 <code>ConfigMap/motor-config</code>。",
+      json: JSON.stringify(
+        {
+          version: "v2.0",
+          motor_deploy_config: {
+            job_id: "mindie-motor",
+            deploy_mode: "multi_deployment",
+            hardware_type: "800I_A2",
+            image_name: "mindie-motor:3.3.0",
+            weight_mount_path: "/mnt/share/weights",
+            dshm_size: "32Gi",
+            p_instances_num: 1,
+            single_p_instance_pod_num: 1,
+            p_pod_npu_num: 8,
+            d_instances_num: 1,
+            single_d_instance_pod_num: 2,
+            d_pod_npu_num: 8,
+            coordinator_infer_node_port: 31015,
+            coordinator_obs_node_port: 31017
+          },
+          motor_coordinator_config: {
+            scheduler_config: {
+              deploy_mode: "pd_separate",
+              prefill_scheduler_type: "load_balance",
+              decode_scheduler_type: "load_balance"
+            }
+          }
+        },
+        null,
+        2
+      ),
+      cmds: [
+        "# [1] 先 --dry-run 预检渲染 output_yamls/，确认无误后正式部署（内网无 TLS 加 --skip-check）",
+        "cd MindIE-Motor/examples/deployer",
+        "python3 deploy.py --config_dir ./my_k8s_cfg --dry-run --skip-check",
+        "python3 deploy.py --config_dir ./my_k8s_cfg --skip-check",
+        "",
+        "# [2] 盯 Pod 就绪状态、查实例拓扑与 NodePort 31015 推理验证",
+        "kubectl get cm,svc,pods -n mindie-motor -o wide",
+        "curl http://<任意K8s节点IP>:31017/instances",
+        "curl http://<任意K8s节点IP>:31015/v1/models",
+        "",
+        "# [3] 标准卸载清理（注意：deploy.py 没有 --delete 参数，必须用 delete.sh！）",
+        "bash ./delete.sh mindie-motor"
+      ].join("\n")
+    },
+    k8s_iss: {
+      scene:
+        "<strong>昇腾智算集群生产主力推荐（默认模式）</strong>：已部署华为 MindCluster 套件的 A2 / A3 超节点 / A5 集群，需要超节点拓扑亲和（<code>sp-block</code>）、Volcano 成组调度、硬件故障感知重调度与同 Namespace 多服务隔离。",
+      deps:
+        "K8s + <strong>MindCluster Infer Operator</strong>（<code>mindcluster.huawei.com/v1</code> <code>InferServiceSet</code> CRD）+ <strong>Volcano</strong>（Gang Scheduling）+ <strong>Ascend Device Plugin / ClusterD</strong>。",
+      artifacts:
+        "单服务生成 <code>output_yamls/infer_service.yaml</code>（开启 <code>enable_multi_service: true</code> 时生成在 <code>output_yamls/&lt;job_id&gt;/&lt;service_id&gt;/infer_service.yaml</code>）+ 集群内 <code>ConfigMap/motor-config</code>。",
+      json: JSON.stringify(
+        {
+          version: "v2.0",
+          motor_deploy_config: {
+            job_id: "mindie-motor",
+            deploy_mode: "infer_service_set",
+            hardware_type: "800I_A3",
+            image_name: "mindie-motor:3.3.0",
+            weight_mount_path: "/mnt/share/weights",
+            dshm_size: "64Gi",
+            p_instances_num: 2,
+            single_p_instance_pod_num: 1,
+            p_pod_npu_num: 16,
+            d_instances_num: 1,
+            single_d_instance_pod_num: 2,
+            d_pod_npu_num: 16
+          },
+          motor_coordinator_config: {
+            scheduler_config: {
+              deploy_mode: "pd_separate",
+              prefill_scheduler_type: "load_balance",
+              decode_scheduler_type: "load_balance"
+            }
+          }
+        },
+        null,
+        2
+      ),
+      cmds: [
+        "# [1] 干跑校验渲染单文件 infer_service.yaml，随后一键下发并监控进度",
+        "cd MindIE-Motor/examples/deployer",
+        "python3 deploy.py --config_dir ./my_iss_cfg --dry-run --skip-check",
+        "python3 deploy.py --config_dir ./my_iss_cfg --skip-check",
+        "",
+        "# [2] 查看 InferServiceSet CRD 与全集群 Pod 就绪情况",
+        "kubectl get inferserviceset,pods,svc -n mindie-motor -o wide",
+        "curl http://<任意K8s节点IP>:31017/instances",
+        "",
+        "# [3] 白名单 10s 免重启热更（严禁与 --dry-run 同时传！）与标准卸载",
+        "# python3 deploy.py --config_dir ./my_iss_cfg --update_config --skip-check",
+        "bash ./delete.sh mindie-motor"
+      ].join("\n")
+    },
+    k8s_rbg: {
+      scene:
+        "<strong>云原生 RoleBasedGroup (RBG) 生态生产集群</strong>：采用社区/云厂商 <code>workloads.x-k8s.io/v1alpha2</code> <code>RoleBasedGroup</code> 统一编排最多 9 类角色槽位，并配合 K8s HPA 实现角色级自动弹性伸缩。",
+      deps:
+        "K8s + <strong>RBG Operator</strong>（<code>RoleBasedGroup</code> 与 <code>RoleBasedGroupScalingAdapter</code> CRD）+ <strong>Ascend Device Plugin</strong> + 可选 Volcano。",
+      artifacts:
+        "<code>output_yamls/&lt;job_id&gt;/&lt;rbg_name&gt;/</code> 下生成 5 份分层清单：<code>prerequisites.yaml</code>、<code>services.yaml</code>、<code>policy.yaml</code>、<code>rbg.yaml</code>、<code>hpas.yaml</code>（环境变量直写 Pod Spec）。",
+      json: JSON.stringify(
+        {
+          version: "v2.0",
+          motor_deploy_config: {
+            job_id: "mindie-motor",
+            deploy_mode: "rbg",
+            hardware_type: "800I_A2",
+            image_name: "mindie-motor:3.3.0",
+            weight_mount_path: "/mnt/share/weights",
+            dshm_size: "32Gi",
+            p_instances_num: 1,
+            single_p_instance_pod_num: 1,
+            p_pod_npu_num: 8,
+            d_instances_num: 1,
+            single_d_instance_pod_num: 1,
+            d_pod_npu_num: 8
+          },
+          motor_coordinator_config: {
+            scheduler_config: {
+              deploy_mode: "pd_separate",
+              prefill_scheduler_type: "load_balance",
+              decode_scheduler_type: "load_balance"
+            }
+          }
+        },
+        null,
+        2
+      ),
+      cmds: [
+        "# [1] 预渲染 5 份 RBG YAML 清单并正式原子提交（自动绑定 OwnerReference 与 ScalingAdapter）",
+        "cd MindIE-Motor/examples/deployer",
+        "python3 deploy.py --config_dir ./my_rbg_cfg --dry-run --skip-check",
+        "python3 deploy.py --config_dir ./my_rbg_cfg --skip-check",
+        "",
+        "# [2] 检查 RoleBasedGroup 资源及下属角色 Pod 状态",
+        "kubectl get rbg,pods,svc -n mindie-motor -o wide",
+        "curl http://<任意K8s节点IP>:31015/v1/models",
+        "",
+        "# [3] RBG 模式专用清理命令（或 bash ./delete.sh mindie-motor）",
+        "MOTOR_DEPLOY_MODE=rbg bash ../cloud_native_deploy/cleanup.sh \"mindie-motor\""
+      ].join("\n")
+    }
+  };
+
+  function renderDeployWorkbench(modeKey) {
+    var m = DEPLOY_WB_MODES[modeKey];
+    if (!m || !wbScene || !wbDeps || !wbArtifacts || !wbConfigCode || !wbCmdCode) return;
+    wbScene.innerHTML = m.scene;
+    wbDeps.innerHTML = m.deps;
+    wbArtifacts.innerHTML = m.artifacts;
+    wbConfigCode.textContent = m.json;
+    wbCmdCode.textContent = m.cmds;
+  }
+
+  if (wbScene && wbConfigCode && wbCmdCode) {
+    renderDeployWorkbench("docker_single");
+    document.querySelectorAll("[data-wb-mode]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var key = btn.getAttribute("data-wb-mode");
+        if (!DEPLOY_WB_MODES[key]) return;
+        document.querySelectorAll("[data-wb-mode]").forEach(function (b) {
+          b.classList.remove("active");
+        });
+        btn.classList.add("active");
+        renderDeployWorkbench(key);
+      });
+    });
+  }
 })();

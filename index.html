@@ -23,8 +23,9 @@
       </a>
       <div class="site-nav-links">
         <a href="index.html" class="site-nav-pill current">案例总览</a>
-        <a href="kv-affinity.html" class="site-nav-pill">案例 01 · HBM KV 亲和无收益全解析</a>
-        <a href="aom-metrics.html" class="site-nav-pill">案例 02 · AOM 监控重复 HELP 解析失败</a>
+        <a href="motor-deploy.html" class="site-nav-pill">基础必修 · Motor 部署全链路</a>
+        <a href="kv-affinity.html" class="site-nav-pill">案例 01 · HBM KV 亲和无收益</a>
+        <a href="aom-metrics.html" class="site-nav-pill">案例 02 · AOM 监控重复 HELP</a>
       </div>
     </div>
   </nav>
@@ -45,6 +46,40 @@
     </header>
 
     <section class="portal-grid" aria-label="排障案例列表">
+      <!-- 基础必修篇：跨全宽精选基础卡片 -->
+      <article class="case-card case-card-featured">
+        <div class="featured-card-grid">
+          <div>
+            <div class="case-meta-row">
+              <span class="case-index-badge case-index-badge-warm">基础必修篇 · 新人第一课 &amp; 生产部署字典</span>
+              <span class="case-date">共 8 章 · 含 5 形态交互式命令工作台</span>
+            </div>
+            <h3>MindIE-Motor 部署全链路、<code>examples/deployer</code> 逐文件作用与 Docker/K8s 从零入门教程</h3>
+            <div class="case-env-pills">
+              <span class="env-pill">MindIE-Motor v3.3.0 源码核准</span>
+              <span class="env-pill">Docker 单容器 &amp; 裸金属多机</span>
+              <span class="env-pill">Kubernetes (multi_deployment / InferServiceSet / RBG)</span>
+              <span class="env-pill">vLLM-Ascend &amp; SGLang</span>
+            </div>
+            <p class="case-summary" style="margin-bottom: 0;">
+              专为第一次接触昇腾推理集群的工程师打造：从零讲透 Docker 与 Kubernetes 核心概念在 Motor 脚本和 YAML 中的真实映射、16 条全组件网络端口通信矩阵、<code>examples/deployer/</code> 全部脚本与 10 份模板职责、动态 Rendezvous 替代静态 <code>hccl.json</code> 机制，以及 <code>user_config.json / env.json</code> 全字段字典与三条开箱即用分步部署教程。
+            </p>
+          </div>
+          <div class="featured-card-right">
+            <div class="featured-card-right-title">核心章节与交互工具一览</div>
+            <ul class="case-highlights">
+              <li><strong>零基础容器与 K8s 补课：</strong>纯 HTML/CSS 解剖单机 Docker 硬件透传（<code>--net=host</code>、<code>--shm-size</code>、<code>/dev/davinci*</code>）与 K8s 多机编排拓扑。</li>
+              <li><strong>配置防坑与交互工作台：</strong>梳理 7 大高频配置红线（如 <code>motor_nodemanger_config</code> 拼写、<code>v3.3.0</code> <code>"multi_deployment"</code> 变更），一键切换生成 5 种部署形态标准命令。</li>
+              <li><strong>三路线零跳步 SOP：</strong>覆盖单机单容器 5 分钟练手、<code>--show-commands</code> 多机 Docker 以及生产 K8s 双备份、热更（禁混用 <code>--dry-run</code>）与 <code>delete.sh</code> 卸载。</li>
+            </ul>
+          </div>
+        </div>
+        <div class="case-card-footer">
+          <span class="case-chapters-count">含全量端口矩阵 · 逐文件职责表 · 10 大部署故障速查</span>
+          <a href="motor-deploy.html" class="case-enter-btn">进入基础必修部署手册 →</a>
+        </div>
+      </article>
+
       <!-- 案例 01：原来的 KV 亲和案例 -->
       <article class="case-card case-card-accent">
         <div>
