@@ -338,10 +338,15 @@
     a.addEventListener("click", closeMenu);
   });
 
-  var chIds = ["ch-1", "ch-2", "ch-3", "ch-4", "ch-5", "ch-6", "ch-7", "ch-8"];
   var navLinks = document.querySelectorAll(".nav-link");
+  var chIds = [];
+  navLinks.forEach(function (link) {
+    var t = link.getAttribute("data-target");
+    if (t) chIds.push(t);
+  });
 
   function onScroll() {
+    if (!chIds.length) return;
     var y = window.scrollY + 140;
     var active = chIds[0];
     chIds.forEach(function (id) {
@@ -353,6 +358,295 @@
     });
   }
 
-  window.addEventListener("scroll", onScroll, { passive: true });
-  onScroll();
+  if (chIds.length) {
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+  }
+
+  // --------------------------------------------------------------------------
+  // 5. 案例 02 专属：Prometheus expfmt 严格解析校验与 awk 同名族归并模拟器
+  // --------------------------------------------------------------------------
+  var promInput = document.getElementById("promInput");
+  var promResult = document.getElementById("promResult");
+  var btnValidateProm = document.getElementById("btnValidateProm");
+  var btnFixProm = document.getElementById("btnFixProm");
+
+  var PROM_PRESETS = {
+    instance_bug: [
+      "# --- Prefill 实例块 (instance_id=\"1\", role=\"prefill\", 真实环境约 459 行) ---",
+      "# HELP http_request_duration_highr_seconds Latency with many buckets but no API specific labels.",
+      "# TYPE http_request_duration_highr_seconds histogram",
+      "http_request_duration_highr_seconds_bucket{instance_id=\"1\",role=\"prefill\",le=\"0.05\"} 12.0",
+      "http_request_duration_highr_seconds_bucket{instance_id=\"1\",role=\"prefill\",le=\"+Inf\"} 18.0",
+      "http_request_duration_highr_seconds_count{instance_id=\"1\",role=\"prefill\"} 18.0",
+      "http_request_duration_highr_seconds_sum{instance_id=\"1\",role=\"prefill\"} 4.31",
+      "# HELP vllm:num_requests_running Number of requests in model execution batches.",
+      "# TYPE vllm:num_requests_running gauge",
+      "vllm:num_requests_running{instance_id=\"1\",role=\"prefill\",model_name=\"glm5\"} 3.0",
+      "# --- Decode 实例块直接拼接在下方 (在四机 A3 真实环境中此处正好为第 460 行!) ---",
+      "# HELP http_request_duration_highr_seconds Latency with many buckets but no API specific labels.",
+      "# TYPE http_request_duration_highr_seconds histogram",
+      "http_request_duration_highr_seconds_bucket{instance_id=\"2\",role=\"decode\",le=\"0.05\"} 85.0",
+      "http_request_duration_highr_seconds_bucket{instance_id=\"2\",role=\"decode\",le=\"+Inf\"} 120.0",
+      "http_request_duration_highr_seconds_count{instance_id=\"2\",role=\"decode\"} 120.0",
+      "http_request_duration_highr_seconds_sum{instance_id=\"2\",role=\"decode\"} 61.8",
+      "# HELP vllm:num_requests_running Number of requests in model execution batches.",
+      "# TYPE vllm:num_requests_running gauge",
+      "vllm:num_requests_running{instance_id=\"2\",role=\"decode\",model_name=\"glm5\"} 29.0"
+    ].join("\n"),
+    naive_strip_bug: [
+      "# --- 错误做法演示：仅用 grep/awk 删掉了第二条 # HELP / # TYPE，但样本行与其它指标交错 ---",
+      "# HELP http_request_duration_highr_seconds Latency with many buckets but no API specific labels.",
+      "# TYPE http_request_duration_highr_seconds histogram",
+      "http_request_duration_highr_seconds_bucket{role=\"prefill\",le=\"+Inf\"} 18.0",
+      "http_request_duration_highr_seconds_count{role=\"prefill\"} 18.0",
+      "http_request_duration_highr_seconds_sum{role=\"prefill\"} 4.31",
+      "# HELP vllm:num_requests_running Number of requests in model execution batches.",
+      "# TYPE vllm:num_requests_running gauge",
+      "vllm:num_requests_running{role=\"prefill\",model_name=\"glm5\"} 3.0",
+      "http_request_duration_highr_seconds_bucket{role=\"decode\",le=\"+Inf\"} 120.0",
+      "http_request_duration_highr_seconds_count{role=\"decode\"} 120.0",
+      "http_request_duration_highr_seconds_sum{role=\"decode\"} 61.8"
+    ].join("\n"),
+    coordinator_dp_ok: [
+      "# --- 单次直调 Coordinator GET /metrics?type=dp (name_to_meta 字典自动归并 P + D 所有 DP) ---",
+      "# HELP http_request_duration_highr_seconds Latency with many buckets but no API specific labels.",
+      "# TYPE http_request_duration_highr_seconds histogram",
+      "http_request_duration_highr_seconds_bucket{dp_rank=\"0\",role=\"prefill\",instance_id=\"1\",pod_ip=\"10.0.0.1\",le=\"0.05\"} 12.0",
+      "http_request_duration_highr_seconds_bucket{dp_rank=\"0\",role=\"prefill\",instance_id=\"1\",pod_ip=\"10.0.0.1\",le=\"+Inf\"} 18.0",
+      "http_request_duration_highr_seconds_count{dp_rank=\"0\",role=\"prefill\",instance_id=\"1\",pod_ip=\"10.0.0.1\"} 18.0",
+      "http_request_duration_highr_seconds_sum{dp_rank=\"0\",role=\"prefill\",instance_id=\"1\",pod_ip=\"10.0.0.1\"} 4.31",
+      "http_request_duration_highr_seconds_bucket{dp_rank=\"0\",role=\"decode\",instance_id=\"2\",pod_ip=\"10.0.0.2\",le=\"0.05\"} 85.0",
+      "http_request_duration_highr_seconds_bucket{dp_rank=\"0\",role=\"decode\",instance_id=\"2\",pod_ip=\"10.0.0.2\",le=\"+Inf\"} 120.0",
+      "http_request_duration_highr_seconds_count{dp_rank=\"0\",role=\"decode\",instance_id=\"2\",pod_ip=\"10.0.0.2\"} 120.0",
+      "http_request_duration_highr_seconds_sum{dp_rank=\"0\",role=\"decode\",instance_id=\"2\",pod_ip=\"10.0.0.2\"} 61.8",
+      "# HELP vllm:num_requests_running Number of requests in model execution batches.",
+      "# TYPE vllm:num_requests_running gauge",
+      "vllm:num_requests_running{dp_rank=\"0\",role=\"prefill\",instance_id=\"1\",pod_ip=\"10.0.0.1\",model_name=\"glm5\"} 3.0",
+      "vllm:num_requests_running{dp_rank=\"0\",role=\"decode\",instance_id=\"2\",pod_ip=\"10.0.0.2\",model_name=\"glm5\"} 29.0"
+    ].join("\n")
+  };
+
+  function inferBaseFamily(sampleName, knownTypes) {
+    if (knownTypes[sampleName]) return sampleName;
+    var suffixes = ["_bucket", "_count", "_sum"];
+    for (var i = 0; i < suffixes.length; i++) {
+      var sfx = suffixes[i];
+      if (sampleName.length > sfx.length && sampleName.slice(-sfx.length) === sfx) {
+        var base = sampleName.slice(0, -sfx.length);
+        if (knownTypes[base] === "histogram" || knownTypes[base] === "summary") {
+          return base;
+        }
+      }
+    }
+    return sampleName;
+  }
+
+  function validatePrometheusText(raw) {
+    var lines = raw.split(/\r?\n/);
+    var seenHelp = {};
+    var seenType = {};
+    var closedFamilies = {};
+    var currentFamily = null;
+    var sampleCount = 0;
+
+    for (var i = 0; i < lines.length; i++) {
+      var lineNo = i + 1;
+      var line = lines[i].trim();
+      if (!line) continue;
+
+      if (line.indexOf("# HELP ") === 0) {
+        var hp = line.split(/\s+/);
+        var hName = hp[2] || "";
+        if (!hName) {
+          return { ok: false, line: lineNo, err: "HELP 行缺少指标名" };
+        }
+        if (seenHelp[hName]) {
+          return {
+            ok: false,
+            line: lineNo,
+            firstLine: seenHelp[hName],
+            metric: hName,
+            err: 'text format parsing error in line ' + lineNo + ': second HELP line for metric name "' + hName + '"'
+          };
+        }
+        if (currentFamily && currentFamily !== hName) {
+          closedFamilies[currentFamily] = true;
+        }
+        seenHelp[hName] = lineNo;
+        currentFamily = hName;
+        continue;
+      }
+
+      if (line.indexOf("# TYPE ") === 0) {
+        var tp = line.split(/\s+/);
+        var tName = tp[2] || "";
+        var tKind = (tp[3] || "").toLowerCase();
+        if (!tName || !tKind) {
+          return { ok: false, line: lineNo, err: "TYPE 行格式非法" };
+        }
+        if (seenType[tName]) {
+          return {
+            ok: false,
+            line: lineNo,
+            firstLine: seenType[tName].line,
+            metric: tName,
+            err: 'text format parsing error in line ' + lineNo + ': second TYPE line for metric name "' + tName + '"'
+          };
+        }
+        if (currentFamily && currentFamily !== tName) {
+          closedFamilies[currentFamily] = true;
+        }
+        seenType[tName] = { line: lineNo, kind: tKind };
+        currentFamily = tName;
+        continue;
+      }
+
+      if (line.charAt(0) === "#") continue;
+
+      var m = line.match(/^([a-zA-Z_:][a-zA-Z0-9_:]*)(?:\{.*\})?\s+\S+/);
+      if (!m) {
+        return { ok: false, line: lineNo, err: "第 " + lineNo + " 行样本格式无法解析" };
+      }
+      var sName = m[1];
+      var typeMap = {};
+      Object.keys(seenType).forEach(function (k) {
+        typeMap[k] = seenType[k].kind;
+      });
+      var fam = inferBaseFamily(sName, typeMap);
+      if (closedFamilies[fam] && fam !== currentFamily) {
+        return {
+          ok: false,
+          line: lineNo,
+          metric: fam,
+          err:
+            'text format parsing error in line ' +
+            lineNo +
+            ': metric family "' +
+            fam +
+            '" Samples 与其它指标族交错出现（不能只删 # HELP/# TYPE，必须把同名族样本归并到一起！）'
+        };
+      }
+      if (currentFamily && currentFamily !== fam) {
+        closedFamilies[currentFamily] = true;
+      }
+      currentFamily = fam;
+      sampleCount++;
+    }
+
+    var famCount = Object.keys(seenType).length || Object.keys(seenHelp).length;
+    return { ok: true, families: famCount, samples: sampleCount };
+  }
+
+  function mergePrometheusFamilies(raw) {
+    var lines = raw.split(/\r?\n/);
+    var order = [];
+    var seen = {};
+    var help = {};
+    var type = {};
+    var body = {};
+    var cur = "";
+
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i].trim();
+      if (!line) continue;
+      if (line.indexOf("# HELP ") === 0) {
+        cur = line.split(/\s+/)[2] || "";
+        if (cur && !seen[cur]) {
+          seen[cur] = true;
+          order.push(cur);
+        }
+        if (cur && !help[cur]) help[cur] = line;
+        continue;
+      }
+      if (line.indexOf("# TYPE ") === 0) {
+        cur = line.split(/\s+/)[2] || "";
+        if (cur && !seen[cur]) {
+          seen[cur] = true;
+          order.push(cur);
+        }
+        if (cur && !type[cur]) type[cur] = line;
+        continue;
+      }
+      if (line.charAt(0) === "#") continue;
+      if (cur) {
+        if (!body[cur]) body[cur] = [];
+        body[cur].push(line);
+      }
+    }
+
+    var out = [];
+    order.forEach(function (k) {
+      if (help[k]) out.push(help[k]);
+      if (type[k]) out.push(type[k]);
+      if (body[k] && body[k].length) {
+        Array.prototype.push.apply(out, body[k]);
+      }
+    });
+    return out.join("\n") + (out.length ? "\n" : "");
+  }
+
+  function renderPromValidation() {
+    if (!promInput || !promResult) return;
+    var res = validatePrometheusText(promInput.value);
+    if (res.ok) {
+      promResult.className = "sim-plain-conclusion conclusion-good";
+      promResult.innerHTML =
+        "<strong>✅ expfmt.TextParser 校验通过（AOM 可正常入库）</strong><br />" +
+        "共解析出 <strong>" +
+        res.families +
+        "</strong> 个唯一指标族、<strong>" +
+        res.samples +
+        "</strong> 条样本行，无重复 <code># HELP</code> / <code># TYPE</code> 且无样本交错，<code>modelarts-metric-collector</code> 将完整上报全部指标。";
+    } else {
+      promResult.className = "sim-plain-conclusion conclusion-bad";
+      promResult.innerHTML =
+        "<strong>❌ modelarts-metric-collector 解析失败（本轮采集指标数将直接归 0！）</strong><br />" +
+        "报错原文：<code>Failed to parse open metrics text, '" +
+        res.err +
+        "'</code>" +
+        (res.firstLine
+          ? "<br />定位说明：指标族 <code>" +
+            res.metric +
+            "</code> 已在第 <strong>" +
+            res.firstLine +
+            "</strong> 行声明过一次，第 <strong>" +
+            res.line +
+            "</strong> 行再次出现重复声明，触发 <code>user_defined_command.go:57] The number of metrics obtained using the command is 0</code>。"
+          : "");
+    }
+  }
+
+  if (promInput) {
+    promInput.value = PROM_PRESETS.instance_bug;
+    renderPromValidation();
+
+    promInput.addEventListener("input", renderPromValidation);
+
+    document.querySelectorAll("[data-prom-preset]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        document.querySelectorAll("[data-prom-preset]").forEach(function (b) {
+          b.classList.remove("active");
+        });
+        btn.classList.add("active");
+        var key = btn.getAttribute("data-prom-preset");
+        if (PROM_PRESETS[key]) {
+          promInput.value = PROM_PRESETS[key];
+          renderPromValidation();
+        }
+      });
+    });
+
+    if (btnValidateProm) {
+      btnValidateProm.addEventListener("click", renderPromValidation);
+    }
+
+    if (btnFixProm) {
+      btnFixProm.addEventListener("click", function () {
+        promInput.value = mergePrometheusFamilies(promInput.value);
+        renderPromValidation();
+        showToast("✅ 已执行 awk 同名指标族归并");
+      });
+    }
+  }
 })();

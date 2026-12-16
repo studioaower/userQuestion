@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ModelArts AOM 自定义监控第 460 行 second HELP line 解析失败与 Motor 3.1.0/3.2.0/3.2.1 源码排查指南</title>
+  <meta name="description" content="深度剖析四机 A3 GLM-5.2-W8A8 + MindIE-Motor 3.2.0 开启自定义监控指标采集后 AOM 无数据、http_request_duration_highr_seconds 第 460 行重复输出 HELP/TYPE 的 PD 分离根因、跨版本源码核查与免升镜像修复方案。" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- 跨案例全局顶部切换导航 -->
+  <nav class="site-topbar" aria-label="案例总导航">
+    <div class="site-topbar-inner">
+      <a href="index.html" class="site-brand">
+        <span class="site-brand-dot"></span>
+        <span>MindIE-Motor 实战排障与源码剖析手册库</span>
+      </a>
+      <div class="site-nav-links">
+        <a href="index.html" class="site-nav-pill">案例总览</a>
+        <a href="kv-affinity.html" class="site-nav-pill">案例 01 · HBM KV 亲和无收益全解析</a>
+        <a href="aom-metrics.html" class="site-nav-pill current">案例 02 · AOM 监控重复 HELP 解析失败</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- 移动端顶部栏 -->
+  <header class="mobile-topbar">
+    <button id="menuBtn" class="icon-btn" type="button" aria-label="打开章节导航">☰ 章节目录</button>
+    <span class="mobile-topbar-title">AOM 监控重复 HELP 解析失败指南</span>
+    <button id="themeBtnMobile" class="icon-btn" type="button" aria-label="切换深浅色主题">🌙</button>
+  </header>
+
+  <div class="page-container">
+    <!-- 左侧固定章节目录 -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <span class="doc-badge">案例 02 · 可观测性与 AOM 排障</span>
+        <h1 class="sidebar-title">AOM 自定义监控<br />重复 HELP 整包丢弃全解</h1>
+        <p class="sidebar-meta">GLM-5.2-W8A8 · 四机 A3 · Motor 3.2.0</p>
+      </div>
+
+      <nav class="nav-steps" aria-label="文档章节导航">
+        <a href="#ch-1" class="nav-link active" data-target="ch-1">
+          <span class="step-num">第一章</span>
+          <span class="step-label">前置背景：AOM 采集器与 Prometheus 规范</span>
+        </a>
+        <a href="#ch-2" class="nav-link" data-target="ch-2">
+          <span class="step-num">第二章</span>
+          <span class="step-label">问题与日志：群截图 OCR 1:1 还原与算账</span>
+        </a>
+        <a href="#ch-3" class="nav-link" data-target="ch-3">
+          <span class="step-num">第三章</span>
+          <span class="step-label">根因剖析：PD 分离五种视图与 /dp 真相</span>
+        </a>
+        <a href="#ch-4" class="nav-link" data-target="ch-4">
+          <span class="step-num">第四章</span>
+          <span class="step-label">跨版本核查：Motor 3.1.0 与 3.2.1 有问题吗</span>
+        </a>
+        <a href="#ch-5" class="nav-link" data-target="ch-5">
+          <span class="step-num">第五章</span>
+          <span class="step-label">现场实操：免升镜像修复 &amp; 在线格式校验器</span>
+        </a>
+        <a href="#ch-6" class="nav-link" data-target="ch-6">
+          <span class="step-num">第六章</span>
+          <span class="step-label">沟通模板：内部汇报摘要 &amp; 客户回复话术</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <button id="themeBtn" class="theme-switch-btn" type="button">
+          <span id="themeIcon">🌙</span>
+          <span id="themeText">切换深色模式</span>
+        </button>
+      </div>
+    </aside>
+
+    <div id="sidebarMask" class="sidebar-mask"></div>
+
+    <!-- 右侧主文档 -->
+    <main class="doc-main">
+      <header class="doc-hero">
+        <div class="doc-hero-top">
+          <span class="scene-pill">技术复盘与排障指南 · GLM-5.2-W8A8 × 四机 Atlas 800I A3 × MindIE-Motor 3.2.0</span>
+        </div>
+        <h2 class="doc-title">开启自定义监控指标采集后 AOM 查不到数据：为什么 PD 分离会在第 460 行报 <code>second HELP line</code>？</h2>
+        <p class="doc-intro">
+          本文面向负责推理服务可观测性与现网运维的工程师。我们<strong>先在第一章补齐 ModelArts 节点采集器架构、Prometheus 文本格式硬性规范以及 vLLM 多进程指标顺序的前置工程背景</strong>，随后 1:1 还原客户群截图中的 <code>modelarts-metric-collector</code> 日志，从源码层面讲透 PD 分离下两套 <code>HELP/TYPE</code> 的产生路径，明确回答 <strong>现网 Motor <code>3.1.0</code> 与 <code>3.2.1</code> 是否存在同样问题</strong>，最后给出带配置备份规范的秒级修复命令、在线格式校验器与客户答复话术。
+        </p>
+      </header>
+
+      <!-- ================================================================= -->
+      <!-- 第一章：前置工程背景知识 -->
+      <!-- ================================================================= -->
+      <section id="ch-1" class="doc-section">
+        <div class="step-heading">
+          <span class="step-tag">第一章 · 前置工程背景知识</span>
+          <h3>先建立完整的监控采集概念体系（看懂报错所需的 3 块基石）</h3>
+        </div>
+
+        <!-- 1.1 -->
+        <div class="context-card">
+          <div class="context-kicker">前置知识 1 / 3</div>
+          <h4>1.1 ModelArts 推理监控链路：AOM 与 <code>modelarts-metric-collector</code> 三路采集器</h4>
+          <p>
+            在华为云 ModelArts 新版推理服务中，推理业务指标并非由推理引擎直接推送到云端控制台，而是由运行在计算节点上的 Go 语言守护进程 <strong><code>modelarts-metric-collector</code></strong> 统一采集，再批量异步发送到华为云 <strong>AOM（应用运维管理服务）</strong> 进行存储、查询与告警展示。
+          </p>
+          <p>
+            每到一个采集周期（默认 <code>intervalSeconds: 30</code> 秒），<code>modelarts-metric-collector</code> 内部并行运行以下三路独立的采集器（Collector）：
+          </p>
+
+          <div class="tier-grid">
+            <div class="tier-box tier-l1">
+              <div class="tier-tag">基础采集器 1 &amp; 2（平台内置 · 硬件与主机层）</div>
+              <h5><code>Accelerator</code> + <code>Node</code> Collector</h5>
+              <ul>
+                <li><strong><code>Accelerator collector</code>：</strong>直接通过驱动/设备接口采集本机 NPU 芯片利用率、HBM 显存占用、HCCS 链路带宽等硬件指标（客户截图中本轮正常采集 <code>624</code> 条）。</li>
+                <li><strong><code>Node collector</code>：</strong>采集宿主机 CPU、内存、磁盘挂载与网络接口流量等系统级指标（客户截图中本轮正常采集 <code>44</code> 条）。</li>
+                <li><strong>独立性：</strong>这两路采集不经过用户的自定义命令，因此即便业务指标解析报错，硬件和主机指标依然会正常写入发送缓存（<code>aom_client.go</code>）上报 AOM。</li>
+              </ul>
+            </div>
+
+            <div class="tier-box tier-l2">
+              <div class="tier-tag">业务采集器 3（用户开启 · 推理服务层）</div>
+              <h5><code>CommandExecutor</code>（<code>user_defined_command.go</code>）</h5>
+              <ul>
+                <li><strong>对应功能：</strong>即客户在控制台开启的<strong>“自定义监控指标采集”</strong>。</li>
+                <li><strong>执行机制：</strong>采集器按周期执行配置的自定义拉取命令（通常为 <code>curl</code> 请求推理服务的 HTTP 指标端口），读取命令输出到标准输出（<code>stdout</code>）的整段文本。</li>
+                <li><strong>入库条件：</strong>采集器调用 Go 官方 Prometheus 文本解析库 <code>github.com/prometheus/common/expfmt</code>（<code>TextParser.TextToMetricFamilies</code>）对整段 <code>stdout</code> 进行语法解析，解析成功后才会将 <code>vllm:*</code>、<code>motor:*</code> 等业务指标推入 AOM 发送缓存。</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- 1.2 -->
+        <div class="context-card">
+          <div class="context-kicker">前置知识 2 / 3</div>
+          <h4>1.2 Prometheus 文本格式硬性规范：为什么第 460 行错一行，前 459 行指标也会全丢？</h4>
+          <p>
+            Prometheus 文本暴露格式（Text Exposition Format <code>0.0.4</code>）与 OpenMetrics 规范采用<strong>按指标族（Metric Family）分组</strong>的结构。每一份单次 HTTP 响应或单次命令标准输出，必须同时满足以下两条硬性语法约束：
+          </p>
+          <ul class="eng-list">
+            <li>
+              <strong>约束一：每个指标名全局只能声明一次 <code># HELP</code> 和一次 <code># TYPE</code>。</strong><br />
+              无论集群中有多少个 Prefill 实例、多少个 Decode 实例、多少个 DP 进程，只要它们的指标名相同（例如都叫 <code>http_request_duration_highr_seconds</code>），整份输出文本中<mark>只允许在该指标第一次出现的最顶部输出唯一的一行 <code># HELP</code> 和唯一的一行 <code># TYPE</code></mark>，不同角色或实例的数据通过花括号内的维度标签（如 <code>role="prefill"</code>、<code>role="decode"</code>）区分。
+            </li>
+            <li>
+              <strong>约束二：同一指标族的所有样本行必须连续排列，不能与其它指标族交错（Non-interleaved）。</strong><br />
+              一旦解析器开始读取下一个指标（例如读到了 <code>vllm:num_requests_running</code>），前一个指标族即被标记为“已封口关闭”。如果后文再次出现前一个指标的 <code># HELP</code>（甚至只删掉 <code># HELP</code> 而保留后文的同名样本行），严格解析器都会直接判定格式非法。
+            </li>
+            <li>
+              <strong><code>expfmt.TextParser</code> 的整包原子丢弃行为：</strong><br />
+              <code>modelarts-metric-collector</code> 调用的 Go 标准解析函数签名是 <code>TextToMetricFamilies(in io.Reader) (map[string]*dto.MetricFamily, error)</code>。当它在第 460 行遇到第二个同名 <code># HELP</code> 时会立即中止并返回非空 <code>error</code>；外层 <code>user_defined_command.go</code> 捕获到 <code>error != nil</code> 后直接放弃本次返回对象，记录 <code>The number of metrics obtained using the command is 0</code>——<strong>哪怕前 459 行语法完全正确，本轮采集到的自定义业务指标数量也是 0，AOM 上自然查不到任何一条推理指标</strong>。
+            </li>
+          </ul>
+        </div>
+
+        <!-- 1.3 -->
+        <div class="context-card">
+          <div class="context-kicker">前置知识 3 / 3</div>
+          <h4>1.3 <code>http_request_duration_highr_seconds</code> 是什么？为什么偏偏是它在第 460 行第一个报错？</h4>
+          <p>
+            很多工程师初看报错会有两个疑问：① 我们监控的是 <code>vllm:*</code> 和 <code>motor:*</code> 推理指标，这个 <code>http_request_duration_highr_seconds</code> 是哪来的？② 为什么不是其它指标报错，偏偏每次都卡在第 460 行的它身上？
+          </p>
+          <ul class="eng-list">
+            <li>
+              <strong>指标来源：</strong>vLLM 的 OpenAI 兼容 API Server 基于 FastAPI 构建，启动时默认挂载了 <code>prometheus-fastapi-instrumentator</code> 中间件用于统计 HTTP 接口耗时。该中间件会自动注册一个无路由标签的高精度直方图指标族 <strong><code>http_request_duration_highr_seconds</code></strong>（包含从 <code>0.01s</code> 到 <code>60s</code> + <code>+Inf</code> 共 22 个分桶 <code>_bucket</code>、外加 <code>_count</code> 和 <code>_sum</code>，单个端点共 24 行样本；参见 Motor 仓库测试基线文件 <code>tests/coordinator/core/metrics_example.txt:456-481</code>）。
+            </li>
+            <li>
+              <strong>为什么它排在整份指标的第 1 位：</strong>在多进程 / 多 DP 推理架构下，vLLM 使用 <code>prometheus_client.multiprocess.MultiProcessCollector</code>（通过 <code>PROMETHEUS_MULTIPROC_DIR</code> 共享目录汇总多进程指标；同时 Motor 的 <code>_emit_metric_groups</code> 也会按指标名字母序 <code>sorted()</code> 排序）。开启多进程收集器后，单进程默认的 <code>python_gc_*</code> 与 <code>process_*</code> 不再输出；在所有剩余指标族（<code>http_*</code>、<code>motor:*</code>、<code>vllm:*</code>）中，<strong>按 ASCII 字母表排序（<code>h &lt; m &lt; v</code>），<code>http_request_duration_highr_seconds</code> 恰好是整份指标文本的第 1 个指标族（第 1 行）</strong>！
+            </li>
+          </ul>
+
+          <div class="flow-strip">
+            <div class="flow-strip-title">📐 第 460 行报错的精确行数还原（四机 A3 PD 分离场景）：</div>
+            <div class="flow-steps">
+              <div class="flow-step">
+                <span class="flow-idx">第 1 ~ 459 行</span>
+                <strong>第一段：Prefill 完整指标块</strong>
+                <p>第 1 行输出首次 <code># HELP http_request_duration_highr_seconds</code>，随后依次输出 Prefill 的全部 ~40~60 个指标族（共 459 行），内部无任何重复，解析器一路放行。</p>
+              </div>
+              <div class="flow-arrow">→</div>
+              <div class="flow-step">
+                <span class="flow-idx">第 460 行（撞车点）</span>
+                <strong>第二段首行：Decode 指标块开头</strong>
+                <p>两个角色的指标文本被直接上下拼接，第 460 行进入 Decode 块的第 1 行——再次输出排在字典序首位的 <code># HELP http_request_duration_highr_seconds</code>！</p>
+              </div>
+              <div class="flow-arrow">→</div>
+              <div class="flow-step">
+                <span class="flow-idx">解析立即熔断</span>
+                <strong>整轮自定义指标归零</strong>
+                <p><code>expfmt.TextParser</code> 抛出 <code>line 460: second HELP line</code>，<code>user_defined_command.go</code> 记录采集数为 <code>0</code>，AOM 查询为空。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- 第二章：客户问题还原与群截图 OCR 逐行精准破译 -->
+      <!-- ================================================================= -->
+      <section id="ch-2" class="doc-section">
+        <div class="step-heading">
+          <span class="step-tag">第二章 · 客户环境与群截图日志破译</span>
+          <h3>客户诉求整理 &amp; <code>modelarts-metric-collector</code> 截图 OCR 1:1 还原</h3>
+        </div>
+
+        <div class="compare-table-wrap">
+          <table class="clean-table">
+            <thead>
+              <tr>
+                <th style="width: 18%;">环境维度</th>
+                <th style="width: 34%;">客户上报信息</th>
+                <th>源码与官方镜像配套核对说明</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>部署模型</strong></td>
+                <td><code>glm5.2-w8a8</code></td>
+                <td>对应 Motor 官方典配目录 <code>model_configs/vllm/models/glm_5.2/A3/user_config.json</code>。</td>
+              </tr>
+              <tr>
+                <td><strong>硬件拓扑</strong></td>
+                <td>四机 Atlas 800I A3（每机 16 卡，共 64 卡）</td>
+                <td>四机 A3 典配为标准 <strong>PD 分离</strong>：<code>1</code> 个 Prefill 实例（2 机 32 卡，<code>PP=2, PCP=16, DP=1</code>）+ <code>1</code> 个 Decode 实例（2 机 32 卡，<code>TP=2, DP=16</code>）。</td>
+              </tr>
+              <tr>
+                <td><strong>软件配套</strong></td>
+                <td><code>vllm 0.23</code>；<code>mindie-motor 3.2.0</code></td>
+                <td>
+                  查 <code>docker/supported_tags.md</code>：官方 <code>Motor 3.1.0</code> 配套 <code>vllm-ascend 0.23.0</code>，官方 <code>Motor 3.2.0</code> 配套 <code>vllm-ascend 0.30.0</code>。客户环境可能为单独替换过 Motor <code>3.2.0</code> 包的混合配套或版本号记录简写（不影响下述指标序列化结论）。
+                </td>
+              </tr>
+              <tr class="highlight-tr">
+                <td><strong>客户核心疑问</strong></td>
+                <td colspan="2">
+                  ① 开启自定义监控指标采集后 AOM 查不到，<code>/dp</code> 把 <code>http_request_duration_highr_seconds</code> 输出了两套 <code>HELP/TYPE</code> 导致整轮指标被丢弃；<br />
+                  ② <strong>现网 <code>MindIE-Motor 3.1.0</code> 和 <code>3.2.1</code> 是否也存在这个问题？</strong>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h4>2.1 社区交流群截图 OCR 逐行勘误与 1:1 原生日志还原</h4>
+        <p>
+          客户截图经过群聊压缩后，OCR 将行首日志级别 <code>I1216 / W1216 / E1216</code>（Google <code>glog</code> 格式：级别 + 月日）误识为 <code>11216 / V1216 / £1216</code>，将 <code>metrics</code> 误识为 <code>notrics / netrics</code>，且第 8 行报错原文因红框标注/高压缩被识别为西里尔乱码。校准 Go 源码文件名与行号后，<strong>100% 还原的真实终端日志</strong>如下：
+        </p>
+
+        <div class="code-box">
+          <div class="code-box-head">
+            <span>还原后的真实 <code>modelarts-metric-collector</code> 运行日志（PID <code>78607</code>）</span>
+            <button class="copy-btn" type="button" data-copy-target="restoredOcrLog">复制还原日志</button>
+          </div>
+          <pre id="restoredOcrLog"><code>I1216 15:32:19.953434 78607 init.go:175] Node collector starts to collect metrics
+I1216 15:32:19.953490 78607 aom_client.go:219] There are 0 metrics in send cache
+I1216 15:32:19.953496 78607 init.go:177] CommandExecutor collector collect 0 metrics
+I1216 15:32:19.953503 78607 aom_client.go:219] There are 0 metrics in send cache
+I1216 15:32:19.953509 78607 aom_client.go:219] There are 3 metrics in send cache
+I1216 15:32:19.956021 78607 manager.go:38] Accelerator write 624 metrics to exporter
+I1216 15:32:19.956058 78607 api.go:41] Accelerator collect 624 metrics
+E1216 15:32:19.962848 78607 user_defined_command.go:...] Failed to parse open metrics text, 'text format parsing error in line 460: second HELP line for metric name "http_request_duration_highr_seconds"'
+W1216 15:32:19.962885 78607 user_defined_command.go:57] The number of metrics obtained using the command is 0
+E1216 15:32:20.430132 78607 net.go:140] open /sys/class/net/bonding_masters/statistics/rx_bytes: not a directory
+E1216 15:32:20.939382 78607 mount.go:43] failed to execute command mountstats with err=exit status 1
+I1216 15:32:20.939574 78607 manager.go:38] Node write 44 metrics to exporter
+I1216 15:32:20.939596 78607 init.go:177] Node collector collect 44 metrics
+I1216 15:32:20.939607 78607 aom_client.go:219] There are 671 metrics in send cache
+I1216 15:32:23.260120 78607 hccs_info.go:144] Finished appendHccsBw (1.71309337s)
+I1216 15:32:28.493791 78607 kubelet_client.go:249] Got 14 pods from kubelet successfully
+I1216 15:32:47.741152 78607 maos_node_metric.go:100] There are 45 goroutines running, intervalSeconds: 30
+I1216 15:32:47.741... 78607 container_process.go:42] The length of container list is 0 and no need to collect container process metrics</code></pre>
+        </div>
+
+        <h4>2.2 截图日志中的三组关键数字与噪音排除</h4>
+        <div class="compare-table-wrap">
+          <table class="clean-table">
+            <thead>
+              <tr>
+                <th style="width: 28%;">日志位置与代码文件</th>
+                <th style="width: 16%;">状态定性</th>
+                <th>工程含义解读</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <code>aom_client.go:219</code><br />
+                  <code>3 + 624 + 44 = 671 metrics</code>
+                </td>
+                <td><span class="badge-inline badge-ok">AOM 链路正常</span></td>
+                <td>
+                  发送缓存原有 <code>3</code> 条 + <code>Accelerator</code> NPU 硬件指标 <code>624</code> 条 + <code>Node</code> 主机指标 <code>44</code> 条 = <strong><code>671</code> 条全部正常入队</strong>。这直接排除了“AOM 网络不通、鉴权失败或 collector 进程卡死”的可能性。
+                </td>
+              </tr>
+              <tr class="highlight-tr">
+                <td>
+                  <code>user_defined_command.go:57</code><br />
+                  <code>obtained using the command is 0</code>
+                </td>
+                <td><span class="badge-inline badge-err">故障直接根因</span></td>
+                <td>
+                  <code>15:32:19.962848</code> 自定义采集命令返回的文本在第 460 行触发 <code>second HELP line</code> 语法错误，<code>37 微秒</code>后第 57 行打印本次命令获取到的有效指标数为 <strong><code>0</code></strong>（上方 <code>init.go:177] CommandExecutor collector collect 0 metrics</code> 同步印证）。
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <code>net.go:140</code> (<code>bonding_masters</code>)<br />
+                  <code>mount.go:43</code> (<code>mountstats</code>)
+                </td>
+                <td><span class="badge-inline badge-warn">无关系统噪音</span></td>
+                <td>
+                  Linux 内核在开启网卡绑定驱动后会在 <code>/sys/class/net/</code> 目录下创建一个普通控制文件 <code>bonding_masters</code>，采集器遍历目录拼出 <code>.../statistics/rx_bytes</code> 时必然报 <code>not a directory</code>；<code>mountstats</code> 在未挂载 NFS 时固定退出码为 <code>1</code>。<strong>两者均不影响业务指标采集，排查时无需理会。</strong>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- 第三章：源码级根因剖析 -->
+      <!-- ================================================================= -->
+      <section id="ch-3" class="doc-section">
+        <div class="step-heading">
+          <span class="step-tag">第三章 · 源码级根因剖析</span>
+          <h3>为什么与 PD 分离强相关？Motor 五种指标视图与 <code>/dp</code> 接口全链路核查</h3>
+        </div>
+
+        <div class="truth-card truth-card-important">
+          <div class="truth-header">
+            <span class="truth-badge badge-amber">路由澄清 · 先对齐接口真实路径</span>
+            <h4>3.1 MindIE-Motor 原生有 <code>GET /dp</code> 这个路由吗？</h4>
+          </div>
+          <p>
+            检索 MindIE-Motor 全分支（<code>v3.0.0</code>、<code>v3.1.0</code>、<code>v3.2.0</code>、<code>v3.3.0</code>、<code>master</code>）的所有 FastAPI 路由注册点（<code>observability_server.py</code>、<code>management_server.py</code>、<code>inference_server.py</code>、<code>controller_api.py</code>）可以确认：
+          </p>
+          <ul class="eng-list" style="margin-bottom: 0;">
+            <li>
+              <strong>Motor 源码中不存在路径直接叫 <code>GET /dp</code> 的原生接口。</strong>Coordinator 独立可观测进程（默认端口 <code>1027</code>，K8s NodePort 默认 <code>31017</code>）对外暴露的唯一指标接口是 <strong><code>GET /metrics</code></strong>，通过查询参数 <code>?type=full | instance | role | dp | node</code> 切换五种聚合视图（Controller 侧已弃用的 <code>GET /observability/metrics?type=...</code> 同样透传到该接口）。
+            </li>
+            <li>
+              客户描述中的 <code>/dp</code>，对应现场两种实际配置之一：① 对 Coordinator <strong><code>/metrics?type=dp</code></strong>（或早期设计文档中的 <code>/dp/metrics</code>）的口头简称；② <strong>ModelArts 新版推理平台容器内置代理 / 自定义监控脚本封装的 <code>/dp</code> 采集入口</strong>。
+            </li>
+          </ul>
+        </div>
+
+        <h4>3.2 <code>metrics_collector.py</code> 五种视图在 PD 分离下的源码级审计对比</h4>
+        <p>
+          打开 <code>motor/coordinator/metrics/metrics_collector.py</code> 可以发现一个极其关键的源码事实：<strong>五种视图在单实例混部（只有 1 个实例、1 种角色）时都不会输出重复 <code>HELP</code>；但一旦部署为 PD 分离（同时存在 Prefill 实例与 Decode 实例），五种视图内部采用了两套完全不同的序列化实现，直接决定了是否会输出两套 <code>HELP/TYPE</code>！</strong>
+        </p>
+
+        <div class="compare-table-wrap">
+          <table class="clean-table">
+            <thead>
+              <tr>
+                <th style="width: 24%;">Coordinator 接口请求参数</th>
+                <th style="width: 22%;">对应源码函数</th>
+                <th style="width: 18%;">PD 分离下是否重复输出 <code>HELP/TYPE</code>？</th>
+                <th>底层实现逻辑与实测验证结论</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>GET /metrics</code><br /><span class="inline-note">（默认 <code>type=full</code>）</span></td>
+                <td><code>_generate_full_metrics</code></td>
+                <td><span class="badge-inline badge-ok">不会（严格合规）</span></td>
+                <td>在 <code>_aggregate_metrics</code> 中用字典 <code>aggr_input[metric.name]</code> 将 P、D 所有实例的同名指标聚合为单一 <code>Metric</code> 对象后输出，每个指标族仅 1 套 <code>HELP/TYPE</code>。</td>
+              </tr>
+              <tr>
+                <td><code>GET /metrics?type=dp</code><br /><span class="inline-note">（<strong>单次直调 Coordinator</strong>）</span></td>
+                <td><code>_generate_dp_metrics</code><br />→ <code>_emit_metric_groups</code></td>
+                <td><span class="badge-inline badge-ok">单次直调不会（合规）</span></td>
+                <td>
+                  使用字典 <strong><code>name_to_meta.setdefault(metric.name, ...)</code></strong> 将 P 实例（<code>DP=1</code>）和 D 实例（<code>DP=16</code>）共 17 个端点的样本全部归并到同一个 <code>metric.name</code> 键下，按字母序输出（第 1 行即为 <code># HELP http_request_duration_highr_seconds</code>），<strong>全篇 6000+ 行中每个指标名严格只输出 1 次 <code>HELP/TYPE</code></strong>。
+                </td>
+              </tr>
+              <tr>
+                <td><code>GET /metrics?type=node</code></td>
+                <td><code>_generate_node_metrics</code><br />→ <code>_emit_metric_groups</code></td>
+                <td><span class="badge-inline badge-ok">不会（严格合规）</span></td>
+                <td>同样通过 <code>name_to_meta.setdefault(metric.name, ...)</code> 全局字典归并所有物理节点的 P/D 样本，每个指标族仅 1 套 <code>HELP/TYPE</code>。</td>
+              </tr>
+              <tr>
+                <td><code>GET /metrics?type=role&amp;role=prefill</code><br /><span class="inline-note">（显式过滤单个角色）</span></td>
+                <td><code>_generate_role_metrics</code></td>
+                <td><span class="badge-inline badge-ok">单角色不会（合规）</span></td>
+                <td>仅返回 <code>result["prefill"]</code>（或 <code>decode</code>）单角色文本，每个指标族仅出现 1 次。</td>
+              </tr>
+              <tr class="highlight-tr">
+                <td><strong><code>GET /metrics?type=instance</code></strong></td>
+                <td><code>_generate_instance_metrics</code></td>
+                <td><span class="badge-inline badge-err">必现两套 HELP/TYPE！</span></td>
+                <td>
+                  <strong>Motor 源码级缺陷：</strong>按 <code>ins_id</code> 循环遍历 Prefill 实例（<code>ins_id=1</code>）和 Decode 实例（<code>ins_id=2</code>），直接将所有 <code>Metric</code> 追加进列表 <code>all_metrics.append(...)</code> 后调用 <code>_format_prometheus(all_metrics)</code>，<strong>漏掉了同名指标族归并</strong>！Prefill 输出完约 459 行后，第 ~460 行 Decode 实例从首指标 <code>http_request_duration_highr_seconds</code> 再次输出第二套 <code>HELP/TYPE</code>！
+                </td>
+              </tr>
+              <tr class="highlight-tr">
+                <td><strong><code>GET /metrics?type=role</code></strong><br /><span class="inline-note">（未传 <code>&amp;role=</code> 过滤参数）</span></td>
+                <td><code>_generate_role_metrics</code><br />+ <code>"\n".join(parts)</code></td>
+                <td><span class="badge-inline badge-err">必现两套 HELP/TYPE！</span></td>
+                <td>
+                  <strong>Motor 源码级缺陷：</strong>先分别为 <code>prefill</code> 和 <code>decode</code> 调用 <code>_format_prometheus</code> 生成两份各自带完整 <code># HELP/# TYPE</code> 的字符串，再在 <code>_get_prometheus_metrics</code> 中用 <code>"\n".join(parts)</code> 直接上下拼接（文档 <code>metrics_interfaces.md:90</code> 误称“同一指标名出现多次属正常现象”，实则违反 Prometheus 规范导致 AOM 整包丢弃）！
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="truth-card">
+          <div class="truth-header">
+            <span class="truth-badge badge-rose">两条触发路径锁定</span>
+            <h4>3.3 结合客户“请求 <code>/dp</code> 查到两个 <code>HELP</code> 且报错在第 460 行”，现场必属以下两种情况之一</h4>
+          </div>
+          <ol class="num-sublist" style="margin-bottom: 0;">
+            <li>
+              <strong>路径一（平台侧 <code>/dp</code> 代理或自定义采集脚本对 P、D 做了双端拉取后直接文本拼接）：</strong><br />
+              在四机 A3 <code>GLM-5.2</code> PD 分离部署中，Prefill 侧 <code>DP=1</code> 全量指标正好约 <strong>459 行</strong>（首行为 <code># HELP http_request_duration_highr_seconds</code>）。如果 ModelArts 平台内置的 <code>/dp</code> 聚合脚本（或自定义监控命令里写了两条 <code>curl</code> 分别拉取 Prefill 与 Decode 节点指标）将两段文本直接拼接输出到 <code>stdout</code>，那么前 459 行无重复，<strong>第 460 行（Decode 段第 1 行）必然输出第二个 <code># HELP http_request_duration_highr_seconds</code></strong>。
+            </li>
+            <li>
+              <strong>路径二（平台侧 <code>/dp</code> 路由底层转发到了 Coordinator 的 <code>/metrics?type=instance</code> 或 <code>/metrics?type=role</code>）：</strong><br />
+              如上表审计所示，这两个视图在 1P + 1D 拓扑下会由 Coordinator 自身直接拼接出 Prefill 全量块 + Decode 全量块，同样在约第 460 行（开启 <code>MultiProcessCollector</code> 后的第二块首行）爆出完全相同的错误。
+            </li>
+          </ol>
+        </div>
+
+        <details class="deep-drawer">
+          <summary>🔍 展开查看 <code>metrics_collector.py</code> 真实源码对比与 Motor 研发侧一行修复方案（备查）</summary>
+          <div class="drawer-body">
+            <p>
+              在 <code>motor/coordinator/metrics/metrics_collector.py</code> 中，其实第 645 行<strong>已经写好了专门用于防止重复 <code>HELP/TYPE</code> 的静态工具函数 <code>_merge_same_name_metrics</code></strong>，但只用在了 <code>extra_metrics</code> 上，<code>_generate_instance_metrics</code> 和 <code>_generate_role_metrics</code> 并未调用：
+            </p>
+            <div class="code-box">
+              <div class="code-box-head">
+                <span><code>motor/coordinator/metrics/metrics_collector.py</code> 关键代码对照</span>
+              </div>
+              <pre><code># 1. 同文件第 645 行已有的同名族归并函数（注释明确写着：避免 Prometheus 文本重复 HELP/TYPE）：
+@staticmethod
+def _merge_same_name_metrics(metrics_list: list[Metric]) -> list[Metric]:
+    """合并同名 Metric 族（label/value 拼接），避免 Prometheus 文本重复 HELP/TYPE。"""
+    merged: dict[str, Metric] = {}
+    order: list[str] = []
+    for item in metrics_list:
+        if item.name not in merged:
+            merged[item.name] = Metric(name=item.name, help=item.help, type=item.type,
+                                       label=list(item.label or []), value=list(item.value or []))
+            order.append(item.name)
+        else:
+            merged[item.name].label.extend(item.label or [])
+            merged[item.name].value.extend(item.value or [])
+    return [merged[name] for name in order]
+
+# 2. 第 1014 行 _generate_instance_metrics 当前缺陷写法（多实例/PD分离下未归并直接格式化）：
+def _generate_instance_metrics(self, collects: dict[int, dict[str, Any]]) -> str:
+    instance_metrics = self._aggregate_collects_by_instance(collects)
+    all_metrics: list[Metric] = []
+    for ins_id, metrics_list in instance_metrics.items():
+        role = collects.get(ins_id, {}).get("role", "unknown")
+        for m in metrics_list:
+            all_metrics.append(self._inject_labels(m, instance_id=str(ins_id), role=role))
+    # [BUG] 此处直接调用 _format_prometheus(all_metrics)，导致每个实例各自输出一套 # HELP / # TYPE！
+    # [研发侧修复] 改为：return self._format_prometheus(self._merge_same_name_metrics(all_metrics))
+    return self._format_prometheus(all_metrics)
+
+# 3. 第 1633 行 _generate_dp_metrics 当前合规写法（通过 name_to_meta 字典天然去重归并）：
+def _generate_dp_metrics(self, collects: dict[int, dict[str, Any]]) -> str:
+    name_to_meta: dict[str, dict[str, Any]] = {}
+    for instance_id, ins_collect in collects.items():
+        ...
+        for ep_id, pod_info in ins_collect["endpoints"].items():
+            for metric in pod_info[self.METRICS_KEY]:
+                meta = name_to_meta.setdefault(
+                    metric.name, {"help": metric.help, "type": metric.type, "lines": []}
+                )
+                ...
+    return self._emit_metric_groups(name_to_meta)  # 按 sorted(name_to_meta.keys()) 每个指标只输出 1 次 HELP/TYPE</code></pre>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- 第四章：跨版本源码核查结论 -->
+      <!-- ================================================================= -->
+      <section id="ch-4" class="doc-section">
+        <div class="step-heading">
+          <span class="step-tag">第四章 · 跨版本源码核查（直接回答客户追问）</span>
+          <h3>现网 <code>MindIE-Motor 3.1.0</code> 和 <code>3.2.1</code> 是否存在这个问题？</h3>
+        </div>
+
+        <p>
+          我们对照仓库镜像发布清单（<code>docker/supported_tags.md</code> 及版本公告提交 <code>0e0fa9b0</code>），逐一检出了 AscendHub 已发布各版本的精确构建 Commit，对 <code>metrics_collector.py</code> 进行了跨版本 Diff 核对：
+        </p>
+
+        <div class="compare-table-wrap">
+          <table class="clean-table">
+            <thead>
+              <tr>
+                <th style="width: 17%;">Motor 发布版本</th>
+                <th style="width: 23%;">源码分支与构建 Commit</th>
+                <th style="width: 18%;">官方配套引擎</th>
+                <th style="width: 21%;">单次直调 Coordinator<br /><code>/metrics?type=dp</code> 或 <code>full</code></th>
+                <th style="width: 21%;">调 <code>type=instance</code> / <code>type=role</code><br />或脚本双端拼接 P+D</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong><code>3.1.0</code></strong><br /><span class="inline-note">(2026-08-18)</span></td>
+                <td><code>v3.1.0</code> 分支<br /><code>34e8335241c7</code></td>
+                <td><code>vllm-ascend 0.23.0</code></td>
+                <td><span class="badge-inline badge-ok">不存在问题（合规）</span></td>
+                <td><span class="badge-inline badge-err">同样存在双 HELP 报错</span></td>
+              </tr>
+              <tr>
+                <td><strong><code>3.1.1</code></strong></td>
+                <td><code>master</code> 分支<br /><code>af4b7f755b99</code></td>
+                <td><code>vllm-ascend 0.23.0.post1</code></td>
+                <td><span class="badge-inline badge-ok">不存在问题（合规）</span></td>
+                <td><span class="badge-inline badge-err">同样存在双 HELP 报错</span></td>
+              </tr>
+              <tr class="highlight-tr">
+                <td><strong><code>3.2.0</code></strong><br /><span class="inline-note">（客户当前版本）</span></td>
+                <td><code>v3.2.0</code> 分支<br /><code>8dc4d50ba2a5</code></td>
+                <td><code>vllm-ascend 0.30.0</code></td>
+                <td><span class="badge-inline badge-ok">不存在问题（合规）</span></td>
+                <td><span class="badge-inline badge-err">存在双 HELP 报错</span></td>
+              </tr>
+              <tr>
+                <td><strong><code>3.2.1</code></strong><br /><span class="inline-note">(2026-12-09)</span></td>
+                <td><code>master</code> 分支<br /><code>48588906c6c3</code></td>
+                <td><code>vllm-ascend 0.30.0.post2</code></td>
+                <td><span class="badge-inline badge-ok">不存在问题（合规）</span></td>
+                <td><span class="badge-inline badge-err">同样存在双 HELP 报错</span></td>
+              </tr>
+              <tr>
+                <td><strong><code>3.3.0 / master</code></strong><br /><span class="inline-note">（当前最新主干）</span></td>
+                <td><code>v3.3.0</code> / <code>master</code></td>
+                <td><code>vllm-ascend 0.34.0rc1</code></td>
+                <td><span class="badge-inline badge-ok">不存在问题（合规）</span></td>
+                <td><span class="badge-inline badge-err">同样存在双 HELP 报错</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="question-callout">
+          <h4>📌 给客户与一线支持工程师的明确版本结论</h4>
+          <ul class="eng-list" style="margin-bottom: 0;">
+            <li>
+              <strong>不要让客户为了这个问题去重拉 <code>3.1.0</code> 或升级 <code>3.2.1</code> 镜像：</strong>自 <code>2026-06-01</code>（Commit <code>cdb97bf0</code>）引入多级视图以来，<code>3.1.0</code>、<code>3.2.0</code>、<code>3.2.1</code> 三个版本的五视图序列化结构完全一致（<code>3.2.0 → 3.2.1</code> 在 <code>metrics_collector.py</code> 上仅新增了 Mooncake 指标透传与精度检测钩子，未改动视图拼接逻辑）。<strong>单纯切换 <code>3.1.0</code> 或 <code>3.2.1</code> 不会让当前的报错自动消失。</strong>
+            </li>
+            <li>
+              <strong>顺带防误判提醒（<code>__version__</code> 硬编码现象）：</strong>在 <code>34e83352</code>（<code>3.1.0</code>）、<code>8dc4d50b</code>（<code>3.2.0</code> 构建点）与 <code>48588906</code>（<code>3.2.1</code> 构建点）中，<code>motor/__init__.py</code> 里的 <code>__version__</code> 均写为 <code>"3.1.0"</code>（仅 <code>v3.2.0</code> 分支后续提交 <code>e2e262af</code> 改为了 <code>"3.2.0"</code>），现场若执行 <code>pip show motor</code> 看到 <code>3.1.0</code> 属于正常现象，请以镜像 Tag 为准。
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- 第五章：现场运维实操与交互式 Prometheus 格式校验器 -->
+      <!-- ================================================================= -->
+      <section id="ch-5" class="doc-section">
+        <div class="step-heading">
+          <span class="step-tag">第五章 · 现场运维实操与在线校验工具</span>
+          <h3>10 秒确认来源、两种免升镜像秒级修复方案 &amp; 在线格式校验器</h3>
+        </div>
+
+        <div class="question-callout" style="margin-top: 0; margin-bottom: 1.35rem;">
+          <h4>🛡️ 生产变更铁律：修改采集配置或脚本前，必须先备份！</h4>
+          <p style="margin-bottom: 0;">
+            在修改 ModelArts 控制台的自定义监控采集命令、采集侧车配置或容器内脚本前，<strong>请务必先完整复制/备份原有的采集命令字符串与配置文件</strong>（如 <code>cp -a metric_cmd.sh metric_cmd.sh.bak.$(date +%Y%m%d_%H%M%S)</code>）。一旦新命令书写有误，可在 30 秒内原样粘贴回滚。
+          </p>
+        </div>
+
+        <div class="config-list">
+          <!-- 步骤 1 -->
+          <div class="config-card">
+            <span class="config-num">现场第 1 步 · 10 秒定位两套 HELP 的来源</span>
+            <h4>查看第 1 行与第 460 行附近样本的维度标签，一眼区分触发路径</h4>
+            <p>
+              登录推理容器或节点，对自定义监控实际请求的接口地址执行以下只读检查命令：
+            </p>
+            <div class="code-box">
+              <div class="code-box-head">
+                <span>只读诊断命令：带行号提取重复的 <code>http_request_duration_highr_seconds</code> 头部与首条样本</span>
+                <button class="copy-btn" type="button" data-copy-target="cmdDiagnose">复制命令</button>
+              </div>
+              <pre id="cmdDiagnose"><code># 将 &lt;原采集URL&gt; 替换为自定义监控配置中的实际地址（例如 http://127.0.0.1:1027/metrics?... 或 .../dp）
+curl -s "&lt;原采集URL&gt;" | nl -ba | grep -C 2 "HELP http_request_duration_highr_seconds"</code></pre>
+            </div>
+            <ul class="eng-list compact-eng-list">
+              <li>若第一处样本带 <code>instance_id="1",role="prefill"</code>、第二处带 <code>instance_id="2",role="decode"</code> → 实锤底层请求到了 Coordinator 的 <code>/metrics?type=instance</code>（若仅带 <code>role=...</code> 无 <code>instance_id</code> 则是 <code>/metrics?type=role</code>）。</li>
+              <li>若两处样本分别来自 P 节点和 D 节点的 <code>dp_rank=...</code>（或无 Motor 注入标签的原生引擎指标） → 实锤平台 <code>/dp</code> 代理或采集脚本把 P、D 两次采集结果直接上下拼接了。</li>
+            </ul>
+          </div>
+
+          <!-- 方案 A -->
+          <div class="config-card">
+            <span class="config-num">修复方案 A（最推荐 · 零脚本维护）</span>
+            <h4>将采集地址改为单次直调 Coordinator 观测端口（<code>1027</code>）的合规聚合视图</h4>
+            <p>
+              如果平台允许自定义填写采集 URL 或 <code>curl</code> 目标地址，直接改为<strong>单次请求</strong> Coordinator 的以下任一合规接口（在 <code>3.1.0 / 3.2.0 / 3.2.1</code> 全版本下均保证每个指标族只有唯一一套 <code>HELP/TYPE</code>）：
+            </p>
+            <div class="code-box">
+              <div class="code-box-head">
+                <span>Coordinator 合规 Prometheus 指标采集地址（二选一）</span>
+                <button class="copy-btn" type="button" data-copy-target="cmdOptionA">复制命令</button>
+              </div>
+              <pre id="cmdOptionA"><code># 选项 1（推荐常规 AOM 监控使用，体积小、含分位数与全局吞吐）：全集群聚合视图 (type=full)
+curl -fsS "http://&lt;Coordinator_IP&gt;:1027/metrics"
+
+# 选项 2（需要细看每个 P/D DP 进程明细时使用）：单次直调 DP 视图（Coordinator 内部已按字典去重合并 P+D 全部 DP）
+curl -fsS "http://&lt;Coordinator_IP&gt;:1027/metrics?type=dp"</code></pre>
+            </div>
+            <p class="inline-note" style="margin-bottom: 0; margin-top: 0.55rem;">
+              注：K8s 集群外部通过 NodePort 访问时，默认端口为 <code>31017</code>（以 <code>user_config.json</code> 中 <code>coordinator_obs_node_port</code> 或 <code>kubectl get svc</code> 实际查询结果为准）；若开启了管理面 TLS（<code>mgmt_tls_config.enable_tls: true</code>），请将 <code>http://</code> 改为 <code>https://</code> 并附带证书参数。
+            </p>
+          </div>
+
+          <!-- 方案 B -->
+          <div class="config-card">
+            <span class="config-num">修复方案 B（万能兜底 · 不改后端接口，兼容任何 <code>/dp</code> / <code>instance</code> / <code>role</code>）</span>
+            <h4>在自定义监控采集命令末尾追加纯原生 <code>awk</code> 同名指标族流式归并管道</h4>
+            <p>
+              如果 ModelArts 平台侧固定请求 <code>/dp</code> 接口，或者业务确实需要采集 <code>/metrics?type=instance</code> / <code>/metrics?type=role</code> 视图，可以在自定义采集 <code>curl</code> 命令后直接通过管道接上一段标准 <code>awk</code> 脚本。
+            </p>
+            <p>
+              <strong>⚠️ 防踩坑重点：为什么不能只用 <code>grep</code> 或简单删掉第二行 <code># HELP / # TYPE</code>？</strong><br />
+              因为在上下拼接的文本中，第一段 <code>http_request_duration_highr_seconds</code>（第 1 行）和第二段同名样本（第 462 行）中间隔着 400 多行其它指标！如果只删掉第 460~461 行的 <code># HELP</code> 和 <code># TYPE</code>，第 462 行的样本会与前面的指标族<strong>发生样本交错（Interleaved）</strong>，同样不符合 Prometheus 规范。下面的 <code>awk</code> 脚本会在内存中<strong>将所有同名指标族的样本行自动归并到唯一一组 <code># HELP / # TYPE</code> 下方连续输出</strong>，100% 符合 <code>expfmt.TextParser</code> 严格校验，且零 Python 依赖（任何 Linux 容器自带 <code>awk</code> 均可毫秒级运行）：
+            </p>
+            <div class="code-box">
+              <div class="code-box-head">
+                <span>万能归并采集命令（单行版与可读多行版等价，可直接粘贴到自定义采集命令）</span>
+                <button class="copy-btn" type="button" data-copy-target="cmdOptionB">复制单行命令</button>
+              </div>
+              <pre id="cmdOptionB"><code>curl -s "&lt;原采集URL&gt;" | awk '/^# HELP /{cur=$3;if(!(cur in seen)){seen[cur]=1;order[++n]=cur};if(!(cur in help))help[cur]=$0;next} /^# TYPE /{cur=$3;if(!(cur in seen)){seen[cur]=1;order[++n]=cur};if(!(cur in type))type[cur]=$0;next} /^#/||NF==0{next} {if(cur!="")body[cur]=(cur in body?body[cur] ORS $0:$0)} END{for(i=1;i&lt;=n;i++){k=order[i];if(k in help)print help[k];if(k in type)print type[k];if(k in body)print body[k]}}'</code></pre>
+            </div>
+            <div class="code-box" style="margin-top: 0.75rem;">
+              <div class="code-box-head">
+                <span>生效验证命令：30 秒后检查 <code>modelarts-metric-collector</code> 日志采集条数恢复非 0</span>
+                <button class="copy-btn" type="button" data-copy-target="cmdVerifyFix">复制验证命令</button>
+              </div>
+              <pre id="cmdVerifyFix"><code># 1. 先在本地确认每个指标名的 # HELP 计数全部变为 1（不再有 >1 的重复项）：
+curl -s "&lt;原采集URL&gt;" | awk '/^# HELP /{cur=$3;if(!(cur in seen)){seen[cur]=1;order[++n]=cur};if(!(cur in help))help[cur]=$0;next} /^# TYPE /{cur=$3;if(!(cur in seen)){seen[cur]=1;order[++n]=cur};if(!(cur in type))type[cur]=$0;next} /^#/||NF==0{next} {if(cur!="")body[cur]=(cur in body?body[cur] ORS $0:$0)} END{for(i=1;i&lt;=n;i++){k=order[i];if(k in help)print help[k];if(k in type)print type[k];if(k in body)print body[k]}}' | awk '/^# HELP /{c[$3]++} END{for(k in c) if(c[k]>1) print "DUP:", k, c[k]; print "Check finished."}'
+
+# 2. 等待 1 个采集周期（30 秒），观察 modelarts-metric-collector 日志中 user_defined_command.go 采集数已大于 0，且无 E1216 解析报错</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5.3 在线交互式 Prometheus expfmt 校验与归并模拟器 -->
+        <div class="mini-sim-box">
+          <div class="mini-sim-header">
+            <h4>🧪 在线交互式 <code>expfmt.TextParser</code> 严格校验与 <code>awk</code> 归并模拟器</h4>
+            <p>
+              点击下方预设场景直观对比<strong>“PD 分离双块拼接报错”</strong>、<strong>“只删 HELP 导致样本交错报错”</strong>与<strong>“Coordinator 单次 <code>type=dp</code> 合规输出”</strong>，也可以直接把客户现场 <code>curl</code> 出来的指标文本粘贴进输入框实时检测报错行号，并点击<strong>「一键执行 awk 同名族归并」</strong>体验修复效果：
+            </p>
+          </div>
+
+          <div class="preset-switch-row">
+            <button type="button" class="scene-btn active" data-prom-preset="instance_bug">
+              预设 1：PD 分离双块拼接（复现 second HELP 报错）
+            </button>
+            <button type="button" class="scene-btn" data-prom-preset="naive_strip_bug">
+              预设 2：错误修法（只删 HELP 导致样本交错报错）
+            </button>
+            <button type="button" class="scene-btn" data-prom-preset="coordinator_dp_ok">
+              预设 3：单次直调 Coordinator ?type=dp（天然合规）
+            </button>
+          </div>
+
+          <label for="promInput" class="inline-note" style="display: block; margin-bottom: 0.35rem; font-weight: 700;">
+            待校验的 Prometheus 指标文本（可直接编辑或粘贴现场 <code>curl</code> 结果）：
+          </label>
+          <textarea id="promInput" class="prom-textarea" spellcheck="false"></textarea>
+
+          <div class="prom-toolbar">
+            <div class="prom-btn-row">
+              <button id="btnValidateProm" type="button" class="sim-qbtn">🔍 重新执行 expfmt 校验</button>
+              <button id="btnFixProm" type="button" class="copy-btn copy-btn-primary">✨ 一键执行 awk 同名族归并修复</button>
+            </div>
+            <span class="inline-note">所有校验与归并均在浏览器本地完成，不上传任何客户数据</span>
+          </div>
+
+          <div id="promResult" class="sim-plain-conclusion conclusion-bad" role="status" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- 第六章：内部汇报摘要与客户直接回复话术模板 -->
+      <!-- ================================================================= -->
+      <section id="ch-6" class="doc-section">
+        <div class="step-heading">
+          <span class="step-tag">第六章 · 汇报摘要与客户答复模板</span>
+          <h3>可直接复制的 3 句话技术摘要 &amp; 客户群/工单标准回复话术</h3>
+        </div>
+
+        <!-- 6.1 内部汇报摘要 -->
+        <div class="action-card" style="margin-top: 0;">
+          <div class="action-card-head">
+            <div>
+              <span class="action-label">内部同步 / 导师汇报速查（3 句话讲清全貌）</span>
+              <h4>6.1 核心结论一句话速查卡</h4>
+            </div>
+            <button class="copy-btn copy-btn-primary" type="button" data-copy-target="mentorSummary">一键复制汇报摘要</button>
+          </div>
+          <div id="mentorSummary" class="script-area">1. 【报错与丢指标根因】：客户四机 A3 部署 GLM-5.2-W8A8 采用 PD 分离（1P + 1D）。在多进程指标模式下 http_request_duration_highr_seconds 位于字典序第 1 个指标族；当采集接口将 Prefill 完整块（459 行）与 Decode 完整块直接上下拼接时（例如调用了 Coordinator 的 type=instance、未传单角色的 type=role，或平台 /dp 代理对 P、D 双端拉取后拼接），第 460 行（Decode 首行）再次声明 # HELP http_request_duration_highr_seconds，触发 modelarts-metric-collector（Go expfmt.TextParser）整包原子丢弃，导致自定义命令采集指标数为 0（NPU 624 条与主机 44 条上报 AOM 正常）。
+2. 【跨版本源码核查结论】：核查 Motor 3.1.0（34e83352）、3.2.0（8dc4d50b）、3.2.1（48588906）及 3.3.0 的 metrics_collector.py 确认，三个版本的五视图序列化代码结构完全一致——type=instance 与不带 role 过滤的 type=role 在所有版本均存在双 HELP 拼接缺陷；而单次直调 Coordinator :1027/metrics（full）或 :1027/metrics?type=dp 在所有版本均已通过字典归并保证唯一 HELP/TYPE。单纯切换 3.1.0 或 3.2.1 镜像不会自动消除拼接报错。
+3. 【现网秒级解决与后续根治】：现网无需更换镜像，先备份原采集配置后，① 直接改为单次请求 Coordinator :1027/metrics 或 :1027/metrics?type=dp；或 ② 在原采集 curl 命令末尾加上 awk 同名指标族流式归并管道，30 秒内即可恢复 AOM 入库。研发侧后续可在 _generate_instance_metrics / _generate_role_metrics 中复用同文件已有的 _merge_same_name_metrics 彻底收口。</div>
+        </div>
+
+        <!-- 6.2 客户直接回复话术 -->
+        <div class="action-card">
+          <div class="action-card-head">
+            <div>
+              <span class="action-label">客户群 / 工单直接发送模板</span>
+              <h4>6.2 面向客户的完整专业答复话术（含原因解释、<code>3.1.0 / 3.2.1</code> 结论与规避命令）</h4>
+            </div>
+            <button class="copy-btn copy-btn-primary" type="button" data-copy-target="customerReply">一键复制客户答复话术</button>
+          </div>
+          <div id="customerReply" class="script-area">您好，该问题我们已结合截图中的 modelarts-metric-collector 日志以及 MindIE-Motor 3.1.0 / 3.2.0 / 3.2.1 源码核查确认清楚，具体原因、版本结论与现网立即可用的规避方案如下：
+
+一、报错与丢指标根因（与 PD 分离直接相关）
+1. 从截图日志可以看到，节点 NPU 指标（624 条）和主机指标（44 条）上报 AOM 通道本身是完全正常的（aom_client.go 发送缓存共 671 条），仅自定义监控命令采集器（CommandExecutor / user_defined_command.go:57）因第 460 行格式解析报错，导致该命令本轮采集条数归 0（日志中的 bonding_masters 和 mountstats 属于主机采集常规忽略项，与本问题无关）。
+2. 在四机 A3 GLM-5.2 的 PD 分离架构（Prefill 实例 + Decode 实例）下，http_request_duration_highr_seconds 是按字典序排在第 1 位的指标族。当采集接口将 Prefill 的完整指标文本（约 459 行）与 Decode 的完整指标文本直接上下拼接输出时（例如底层调用了 Coordinator 的 /metrics?type=instance、未指定单角色的 /metrics?type=role，或 /dp 聚合脚本分别拉取 P、D 两端后直接文本拼接），第 460 行（即第二段开头第 1 行）会再次输出第二个 # HELP http_request_duration_highr_seconds，违反 Prometheus 同一指标族全局只能有一组 HELP/TYPE 的硬性规范，触发采集器整包丢弃。
+
+二、关于现网 Motor 3.1.0 和 3.2.1 是否存在该问题
+经核查 3.1.0、3.2.0、3.2.1 源码确认，这三个版本的指标视图序列化逻辑完全一致：
+- 如果采集链路调用的是 type=instance、不带 role 过滤参数的 type=role，或是脚本/代理层对 P、D 做了双端文本拼接，那么 Motor 3.1.0 和 3.2.1 同样存在该问题，单纯回退 3.1.0 或升级 3.2.1 镜像不会自动解决；
+- 但如果是单次直接请求 Coordinator 观测端口（默认 1027）的 GET /metrics（默认 full 全局聚合视图）或 GET /metrics?type=dp（Coordinator 内部已通过字典按指标名将 P、D 所有 DP 样本合并到了唯一一套 HELP/TYPE 下），3.1.0、3.2.0、3.2.1 均不会输出重复的 HELP/TYPE。
+
+三、现网免换镜像、立即可用的解决方案（⚠️ 修改前请先备份原有的自定义监控采集配置/命令）
+【方案一（优先推荐）】：若采集地址可配置，建议直接改为单次请求 Coordinator 观测端口（默认 1027）的合规接口：
+  - 全局聚合指标：http://&lt;Coordinator_IP&gt;:1027/metrics
+  - 全集群 P+D 各 DP 明细指标（已去重合并 HELP/TYPE）：http://&lt;Coordinator_IP&gt;:1027/metrics?type=dp
+
+【方案二（无需改采集地址，万能兜底）】：若平台固定请求当前 /dp 接口，只需在自定义监控的 curl 命令末尾加上以下 awk 同名指标族归并管道（将同一指标名下的所有 P/D 样本归并到唯一一组 HELP/TYPE 下输出，30 秒内下一轮采集即可在 AOM 查到指标）：
+curl -s "&lt;原采集URL&gt;" | awk '/^# HELP /{cur=$3;if(!(cur in seen)){seen[cur]=1;order[++n]=cur};if(!(cur in help))help[cur]=$0;next} /^# TYPE /{cur=$3;if(!(cur in seen)){seen[cur]=1;order[++n]=cur};if(!(cur in type))type[cur]=$0;next} /^#/||NF==0{next} {if(cur!="")body[cur]=(cur in body?body[cur] ORS $0:$0)} END{for(i=1;i&lt;=n;i++){k=order[i];if(k in help)print help[k];if(k in type)print type[k];if(k in body)print body[k]}}'</div>
+        </div>
+      </section>
+
+      <footer class="doc-footer">
+        <span><a href="index.html">← 返回案例总导航</a> · <a href="kv-affinity.html">查看案例 01（HBM KV 亲和无收益全解析）</a></span>
+        <a href="#ch-1">回到顶部 ↑</a>
+      </footer>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite">已复制到剪贴板</div>
+
+  <script src="app.js"></script>
+</body>
+</html>
