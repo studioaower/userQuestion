@@ -728,7 +728,7 @@
 
         <!-- 5.1 第一步 -->
         <div class="context-card">
-          <div class="context-kicker">实操第一步 / 3</div>
+          <div class="context-kicker">实操第一步 / 4</div>
           <h4>5.1 先定位命名空间、Pod 名称与部署形态（不靠猜）</h4>
           <p>
             <code>MindIE-Motor</code> 支持 K8s、Docker 和裸机独立进程三种部署形态。上机第一件事是用下面命令确认服务跑在哪种形态、叫什么名字（K8s 部署下 <code>user_config.json</code> 中的 <code>job_id</code> 即为对应的 K8s Namespace）：
@@ -757,7 +757,7 @@ ps -ef | grep -E "motor.coordinator|kv_conductor"</code></pre>
 
         <!-- 5.2 第二步 -->
         <div class="context-card">
-          <div class="context-kicker">实操第二步 / 3</div>
+          <div class="context-kicker">实操第二步 / 4</div>
           <h4>5.2 抓取日志与容器内查询接口的 4 种标准方法（按现场条件选用）</h4>
 
           <h5>方法 A：K8s 最快在线查看与按时间段导出完整日志（最常用）</h5>
@@ -845,17 +845,16 @@ kubectl -n $NS exec &lt;prefill-pod&gt; -- env | grep -E "PYTHONHASHSEED|VLLM|AS
 
         <!-- 5.3 第三步 -->
         <div class="context-card">
-          <div class="context-kicker">实操第三步 / 3 · 防翻车必读</div>
-          <h4>5.3 怎么动态开启 Debug 日志 &amp; 改完配置后怎么让它真正生效？</h4>
+          <div class="context-kicker">实操第三步 / 4 · 防翻车必读</div>
+          <h4>5.3 怎么在线热开启 Coordinator Debug 日志 &amp; 改完配置后怎么让它真正生效？</h4>
 
           <ul class="eng-list">
             <li>
-              <strong>1. 在线热开启 Coordinator <code>DEBUG</code> 日志（无需重启 Pod，10 秒生效）：</strong><br />
+              <strong>在线热开启 Coordinator <code>DEBUG</code> 日志（无需重启 Pod，约 10 秒生效）：</strong><br />
               <code>motor_coordinator_config.logging_config.log_level</code> 位于 <code>--update_config</code> 热更新白名单内。将其从 <code>"INFO"</code> 改为 <code>"DEBUG"</code> 后执行热更新命令（隔离测试环境未配 TLS/API Key 预检时可追加 <code>--skip-check</code>），无需中断业务即可在日志中看到每次 <code>conductor query response</code> 返回的各 DP 命中详情与评分过程。<mark>注意：抓到几条样本后务必立刻改回 <code>"INFO"</code> 再执行一次 <code>--update_config</code>，防止高并发下 DEBUG 日志打满磁盘！</mark>
             </li>
             <li>
-              <strong>2. 短时开启 KV Conductor <code>trace</code> 级事件日志（仅在核对混合模型主注意力组 <code>block_size</code> 时使用）：</strong><br />
-              KV Conductor 是 Rust 进程，不支持通过 <code>--update_config</code> 热改日志级别。仅当遇到第三章情况 4（怀疑主注意力组 <code>block_size</code> 非 128）需要看 <code>event_parsed</code> 明细时，给 <code>kv-conductor</code> 容器设置环境变量 <code>RUST_LOG=info,kv_conductor=trace</code> 并重启该 Pod，核对完毕后恢复为 <code>RUST_LOG=info</code>。
+              <strong>需要看 KV Conductor 侧的块写入与分词哈希明细时：</strong><code>kv-conductor</code> 是独立 Rust 服务，不支持 <code>--update_config</code> 热改日志级别，请直接按下方 <strong>5.4 节</strong>的 5 步标准流程通过 <code>RUST_LOG</code> 开启与恢复。
             </li>
           </ul>
 
@@ -888,6 +887,113 @@ python3 deploy.py --config_dir &lt;配置目录&gt;
 
 # 附：若曾单独重启过 kv-conductor Pod 且未配 re_register_interval_sec，顺手重启 Coordinator 触发重注册：
 kubectl -n $NS rollout restart deployment &lt;coordinator-deployment名&gt;</code></pre>
+          </div>
+        </div>
+
+        <!-- 5.4 第四步：KV Conductor 开启 debug/trace 深度定位完整步骤 -->
+        <div class="context-card">
+          <div class="context-kicker">实操第四步 / 4 · 深度抓包定位</div>
+          <h4>5.4 专项实操：KV Conductor 怎么开启 <code>debug</code> / <code>trace</code> 等级日志定位？（完整 5 步闭环）</h4>
+          <p>
+            当怀疑“引擎存入的 token 与 Coordinator 查询的 token 分词不一致”或“混合注意力模型主组 <code>block_size</code> 不匹配”时，需要临时提高 <code>kv-conductor</code> 的日志等级。操作前必须掌握两个关键前提：
+          </p>
+          <ul class="eng-list">
+            <li>
+              <strong>前提 1（严禁裸写 <code>RUST_LOG=trace</code>，必须限定 <code>kv_conductor=</code> 模块名）：</strong>直接写全局 <code>RUST_LOG=trace</code> 会把底层 <code>axum / hyper / tokio</code> 网络框架的收发包全部打印出来瞬间刷爆日志！必须按目标二选一：
+              <ul>
+                <li><strong><code>RUST_LOG=info,kv_conductor=debug</code>（推荐优先使用，日志量适中）：</strong>专门打印引擎存入的首块前 16 个 token 与哈希（<code>kv_event stored tokens</code>）、Coordinator 查询的前 16 个 token 与哈希（<code>conductor query tokens</code>）以及每次查询的耗时与命中统计（<code>query profile</code>），足以 100% 判定分词/模型名是否一致。</li>
+                <li><strong><code>RUST_LOG=info,kv_conductor=trace</code>（最高级别，仅短时开几十秒抓包即关）：</strong>在 <code>debug</code> 基础上额外输出每帧 ZMQ 消息接收 <code>kv_event received</code>、每条事件解析明细 <code>kv_event event_parsed</code>（含注意力组 <code>spec_kind</code> 与真实事件 <code>block_size</code>）、<code>kv_event applied</code> 入树确认及 <code>tree miss at root</code>。</li>
+              </ul>
+            </li>
+            <li>
+              <strong>前提 2（修改环境变量会重启 <code>kv-conductor</code> Pod，必须核查重注册！）：</strong>K8s 模板中 <code>kv-conductor</code> 是独立 Deployment（默认名为 <code>mindie-motor-kv-conductor</code>，容器默认 <code>RUST_LOG=info</code>；注意若客户曾在 <code>env.json</code> 的 <code>motor_kv_conductor_env</code> 中显式硬编码过 <code>RUST_LOG</code>，启动脚本 <code>set_kv_conductor_env</code> 会优先取 <code>env.json</code> 的值，此时需同步改 <code>env.json</code>）。
+            </li>
+          </ul>
+
+          <h5>方式一：K8s 现场最快 5 步在线开启、补注册、抓包与恢复闭环（推荐）</h5>
+          <div class="code-box">
+            <div class="code-box-head">
+              <span>K8s 在线开启 <code>kv_conductor=trace</code>（或 <code>debug</code>）抓包并安全恢复完整 5 步命令</span>
+              <button class="copy-btn" type="button" data-copy-target="opsCmdCondTrace">一键复制 5 步命令</button>
+            </div>
+            <pre id="opsCmdCondTrace"><code>export NS=&lt;实际namespace&gt;
+
+# 第 ① 步：确认 kv-conductor 与 coordinator 的 Deployment 名称（默认一般为 mindie-motor-kv-conductor）
+kubectl -n "$NS" get deploy | grep -E "conductor|coordinator"
+
+# 第 ② 步：设置模块级 trace（若仅对比首块分词 token/Hash，可将 trace 换为 debug）并等待新 Pod 就绪
+kubectl -n "$NS" set env deployment/mindie-motor-kv-conductor RUST_LOG=info,kv_conductor=trace
+kubectl -n "$NS" rollout status deployment/mindie-motor-kv-conductor
+COND_POD=$(kubectl -n "$NS" get pod -l app=mindie-motor-kv-conductor -o jsonpath='{.items[0].metadata.name}')
+echo "New Conductor Pod: $COND_POD"
+
+# 第 ③ 步：【极易踩坑必做！】检查重启后 /workers 注册表是否为空；若为空必须重启一次 coordinator 触发补注册！
+kubectl -n "$NS" exec "$COND_POD" -- curl -sS http://127.0.0.1:13333/workers | python3 -m json.tool
+# ⚠️ 若上面输出 "workers": []（未配 re_register_interval_sec: 30 时必空），执行下行重启 coordinator 并在就绪后复查 /workers 非空：
+# kubectl -n "$NS" rollout restart deployment/&lt;coordinator-deployment名&gt;
+
+# 第 ④ 步：发送 1~2 条长度 &gt; 128 tokens 的测试请求，立即过滤抓取核心 trace 诊断日志落盘
+kubectl -n "$NS" logs "$COND_POD" --tail=5000 | \
+  grep -E "event_parsed|stored tokens|conductor query tokens|query profile|tree miss|block_size_mismatch|applied" \
+  &gt; conductor_trace.log
+
+# 第 ⑤ 步：【定位完立即恢复 info！】避免高并发刷屏，恢复后同样确认一次 /workers 非空（为空则顺手重启 coordinator）
+kubectl -n "$NS" set env deployment/mindie-motor-kv-conductor RUST_LOG=info
+kubectl -n "$NS" rollout status deployment/mindie-motor-kv-conductor
+COND_POD=$(kubectl -n "$NS" get pod -l app=mindie-motor-kv-conductor -o jsonpath='{.items[0].metadata.name}')
+kubectl -n "$NS" exec "$COND_POD" -- curl -sS http://127.0.0.1:13333/workers | python3 -m json.tool</code></pre>
+          </div>
+
+          <h4 style="margin-top: 1.25rem">方式二：通过 <code>env.json</code> 配置文件下发，或裸机 / 独立进程模式开启</h4>
+          <div class="code-box">
+            <div class="code-box-head">
+              <span><code>env.json</code> 配置方式与裸机独立部署（<code>coordinator-only.sh</code>）开启方式</span>
+              <button class="copy-btn" type="button" data-copy-target="opsCmdCondEnv">一键复制配置与命令</button>
+            </div>
+            <pre id="opsCmdCondEnv"><code># A. 通过 env.json 配置（注意：--update_config 不会生效 env.json，修改后需在 examples/deployer 下执行 python3 deploy.py --config_dir &lt;配置目录&gt;）
+{
+  "motor_kv_conductor_env": {
+    "RUST_LOG": "info,kv_conductor=trace"
+  }
+}
+
+# B. 裸机 / 独立进程前台调试（standalone 模式）
+RUST_LOG=info,kv_conductor=trace ./examples/deployer/coordinator-only.sh --config ./coordinator.json</code></pre>
+          </div>
+
+          <h4 style="margin-top: 1.25rem">抓出 <code>conductor_trace.log</code> 后，怎么读懂这 4 类关键日志？</h4>
+          <div class="compare-table-wrap">
+            <table class="clean-table">
+              <thead>
+                <tr>
+                  <th style="width: 28%">抓到的日志关键字（最低所需级别）</th>
+                  <th style="width: 34%">重点核对的日志字段</th>
+                  <th style="width: 38%">现场判读结论与处理动作</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>kv_event stored tokens</code><br />对比<br /><code>conductor query tokens</code><br /><span class="badge-inline badge-ok">debug 即可见</span></td>
+                  <td>逐项对比两条日志打印的：<br />• <code>model</code>（模型标识）<br />• <code>block_size</code><br />• <code>head16=[...]</code>（前 16 个 token ID）<br />• <code>first_hash</code>（首块哈希）</td>
+                  <td><strong>核验分词一致性的终极手段：</strong>同一条请求在存入和查询时，上述 4 个字段必须<strong>一字不差</strong>。只要 <code>head16</code> 差了 1 个 token 或 <code>model</code> 名不一致，<code>first_hash</code> 就会完全不同，直接证实是 Render 分词回退或模板/模型路径不一致。</td>
+                </tr>
+                <tr>
+                  <td><code>kv_event event_parsed backend=vllm</code><br /><span class="badge-inline badge-warn">需 trace 级别</span></td>
+                  <td>• <code>spec_kind</code>（如 <code>mla_attention</code> / <code>full_attention</code> 主注意力组）<br />• <code>group_idx</code><br />• <code>block_size</code>（引擎实际发出的块粒度）</td>
+                  <td>用于混合注意力模型或开启 DCP / <code>mxfp8</code> 场景：找出主注意力组（<code>mla_attention</code> 或 <code>full_attention</code>）实际发出的 <code>block_size</code> 数值，将其填入 <code>kv_conductor_config.block_size</code> 即可消除主组 <code>block_size_mismatch</code>。</td>
+                </tr>
+                <tr>
+                  <td><code>query profile</code><br /><span class="badge-inline badge-ok">debug 即可见</span></td>
+                  <td>• <code>npu_blocks</code>（本次命中的最佳 HBM 块数）<br />• <code>total_us</code>（查询总耗时，单位微秒）</td>
+                  <td><code>npu_blocks &gt; 0</code> 说明前缀树已成功返回 HBM 命中（乘以 <code>block_size</code> 即为 Coordinator 的 <code>matched</code>）；若 <code>total_us</code> 动辄达数百万微秒（数秒），说明 Conductor 容器 CPU 核数不足被订阅线程争抢。</td>
+                </tr>
+                <tr>
+                  <td><code>tree miss at root</code><br /><span class="badge-inline badge-warn">需 trace 级别</span></td>
+                  <td>• <code>seq_len</code>（查询的块序列长度）</td>
+                  <td>代表查询请求的第 0 块（开头前 128 tokens）在 HBM 前缀树根节点就未找到：要么是首次出现的冷前缀/已被大请求 LRU 淘汰出 HBM（属正常回退 <code>load_balance</code>），要么是第一行的 <code>first_hash</code> 分词不一致。</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
       </section>

@@ -21,7 +21,8 @@
 5. **第五章：现场运维实操手册（找容器、抓日志、查接口、改配置生效）**
    - K8s / Docker / 裸机独立部署快速定位；
    - 4 种抓日志与容器内查接口方法（`kubectl logs --since=1h` 导出、`examples/deployer/show_log.sh` 与 `log_config.ini` `name_space` 防坑、`/root/ascend/log` 落盘目录树、`kubectl exec` 直查 `127.0.0.1:13333/workers` 与 `/metrics`）；
-   - `--update_config` 热更新白名单边界（在线热开 Coordinator `DEBUG` 日志 vs `load_weight` / `PYTHONHASHSEED=0` / `--update_instance_num` 生效方式与 `kv-conductor` 重启联动规则）。
+   - `--update_config` 热更新白名单边界（在线热开 Coordinator `DEBUG` 日志 vs `load_weight` / `PYTHONHASHSEED=0` / `--update_instance_num` 生效方式与 `kv-conductor` 重启联动规则）；
+   - **KV Conductor 开启 `RUST_LOG=info,kv_conductor=debug/trace` 深度抓包定位完整 5 步闭环**（含模块限定防刷屏、重启后 `/workers` 补注册检查、`env.json` 与独立部署写法、以及 `stored tokens` vs `conductor query tokens` / `event_parsed` / `query profile` / `tree miss at root` 判读表）。
 6. **第六章：四大配置排查清单（附标准 JSON）& 导师汇报 / 客户答复模板**
 
 ## 本地预览
