@@ -370,6 +370,77 @@
           </table>
         </div>
 
+        <!-- 模块 1：图解专框 —— 为什么 policy 在 load_balance 与 kv_cache_affinity 之间来回切换 -->
+        <div class="kva-viz-box">
+          <span class="kva-viz-kicker">核心疑惑图解 · 彻底消除“开关时灵时不灵”的误解</span>
+          <h4 class="kva-viz-title">明明全局配了 <code>kv_cache_affinity</code>，为什么日志里的 <code>policy=</code> 一会儿是 <code>load_balance</code>、一会儿又是 <code>kv_cache_affinity</code>？</h4>
+
+          <div class="kva-lead-note">
+            <strong>两句话先破除误区：</strong><code>user_config.json</code> 里配置的 <code>"prefill_scheduler_type": "kv_cache_affinity"</code> 是<strong>全局调度总模式</strong>（始终开启，绝没有发生配置跳变）；而每行日志打印的 <code>policy=</code> 记录的是<strong>“当前这一条请求在查询完 HBM 前缀索引树后，最终走了哪个处理分支”</strong>。
+          </div>
+
+          <h5>图解 1A：单条请求进入 Coordinator 后的策略分流流程图</h5>
+          <div class="kva-flow-chain">
+            <div class="kva-flow-node">
+              <strong>1. 新请求到达 Coordinator</strong>
+              将输入文本分词为 Token ID 序列
+            </div>
+            <div class="kva-flow-join">→</div>
+            <div class="kva-flow-node">
+              <strong>2. 取出最开头的第 0 块</strong>
+              按 <code>128 tokens</code> 切块，先看最开头第 0 块（<code>token 0 ~ 127</code>）的哈希值
+            </div>
+            <div class="kva-flow-join">→</div>
+            <div class="kva-flow-node">
+              <strong>3. 向 KV Conductor 查询全集群 HBM</strong>
+              此刻 <code>DP 2-0</code> 或 <code>DP 2-1</code> 的 NPU HBM 显存里，有没有存着这第 0 块？
+            </div>
+          </div>
+          <div class="kva-flow-hint">
+            （注：前缀缓存必须从第 0 块起连续向后匹配；只要第 0 块未命中，整条请求在本地 HBM 的连续前缀命中长度必为 <code>0</code>）<br />
+            <strong>↓ 根据查询结果，单条请求自动分流至以下两个分支之一 ↓</strong>
+          </div>
+
+          <div class="kva-branch-grid">
+            <div class="kva-branch-card kva-branch-hit">
+              <div class="kva-branch-head">✅ 分支一：至少有 1 个 DP 的 HBM 命中了第 0 块</div>
+              <p style="margin: 0">
+                进入亲和综合代价打分公式（同时比较各卡 HBM 命中长度与当前排队负载）→ 日志打印 <strong><code>policy=kv_cache_affinity</code></strong>。<br />
+                <span class="inline-note"><strong>特别注意：</strong>哪怕进入打分公式后，因为另一张无缓存的卡排队更少而最终选了 <code>matched=0</code> 的卡（例如截图<strong>第 10 行</strong>），只要进入过亲和打分分支，日志依然打印 <code>policy=kv_cache_affinity</code>！</span>
+              </p>
+            </div>
+
+            <div class="kva-branch-card kva-branch-miss">
+              <div class="kva-branch-head">🔄 分支二：所有 DP 的 HBM 里都没有第 0 块（全集群 0 命中）</div>
+              <p style="margin: 0">
+                既然所有显卡的本地 HBM 里都没有这段开头缓存，亲和选卡无从谈起，系统<strong>仅将当前这一条请求</strong>自动回退给负载均衡挑最空闲的卡 → 日志打印 <strong><code>policy=load_balance, matched=None</code></strong>。<br />
+                <span class="inline-note"><strong>关键事实：</strong>全局亲和模式并未关闭！下一毫秒有新请求到来时，照常继续查 HBM 前缀索引树！</span>
+              </p>
+            </div>
+          </div>
+
+          <h5 style="margin-top: 1.15rem">图解 1B：客户截图 14 条请求（短短 4 秒钟内）的真实分流时间轴色块图</h5>
+          <div class="kva-timeline-grid">
+            <div class="kva-req-chip"><div class="kva-req-top"><span>#1</span><code>LB</code></div><div class="kva-req-sub">2,059 词 · 首块未中 → 2-0</div></div>
+            <div class="kva-req-chip"><div class="kva-req-top"><span>#2</span><code>LB</code></div><div class="kva-req-sub">17,993 词 · 首块未中 → 2-0</div></div>
+            <div class="kva-req-chip"><div class="kva-req-top"><span>#3</span><code>LB</code></div><div class="kva-req-sub">790 词 · 首块未中 → 2-0</div></div>
+            <div class="kva-req-chip is-aff"><div class="kva-req-top"><span>#4</span><code>Affinity</code></div><div class="kva-req-sub">1,818 词 · <strong>中 1,408</strong> → 2-0</div></div>
+            <div class="kva-req-chip is-aff"><div class="kva-req-top"><span>#5</span><code>Affinity</code></div><div class="kva-req-sub">1,855 词 · <strong>中 1,408</strong> → 2-0</div></div>
+            <div class="kva-req-chip is-aff"><div class="kva-req-top"><span>#6</span><code>Affinity</code></div><div class="kva-req-sub">1,906 词 · <strong>中 1,408</strong> → 2-0</div></div>
+            <div class="kva-req-chip is-aff"><div class="kva-req-top"><span>#7</span><code>Affinity</code></div><div class="kva-req-sub">1,866 词 · <strong>中 1,408</strong> → 2-0</div></div>
+            <div class="kva-req-chip is-aff"><div class="kva-req-top"><span>#8</span><code>Affinity</code></div><div class="kva-req-sub">6,316 词 · <strong>中 5,632</strong> → 2-0</div></div>
+            <div class="kva-req-chip is-aff"><div class="kva-req-top"><span>#9</span><code>Affinity</code></div><div class="kva-req-sub">1,862 词 · <strong>中 1,408</strong> → 2-0</div></div>
+            <div class="kva-req-chip is-divert"><div class="kva-req-top"><span>#10</span><code>Affinity</code></div><div class="kva-req-sub">30,531 词 · <strong>弃 2-0 缓存去 2-1!</strong></div></div>
+            <div class="kva-req-chip"><div class="kva-req-top"><span>#11</span><code>LB</code></div><div class="kva-req-sub">10,713 词 · 首块未中 → 2-0</div></div>
+            <div class="kva-req-chip"><div class="kva-req-top"><span>#12</span><code>LB</code></div><div class="kva-req-sub">33,269 词 · 首块未中 → 2-0</div></div>
+            <div class="kva-req-chip is-aff"><div class="kva-req-top"><span>#13</span><code>Affinity</code></div><div class="kva-req-sub">59,174 词 · <strong>中 1,024</strong> → 2-0</div></div>
+            <div class="kva-req-chip"><div class="kva-req-top"><span>#14</span><code>LB</code></div><div class="kva-req-sub">422 词 · 首块未中 → 2-0</div></div>
+          </div>
+          <ul class="eng-list compact-eng-list">
+            <li><strong>为什么 <code>#1~#3</code>、<code>#11~#12</code>、<code>#14</code> 这 6 条请求连开头的第 0 块都没在 HBM 里命中？</strong>① 高峰期回放流量混有不同业务入口、不同开头提示词的请求（并非 100% 请求都带那段 <code>1,408</code> 词公共提示词）；② 客户单卡仅剩约 <code>5 GB</code> 可用 HBM（如第七章 <code>7.5</code> 所算，缓存存活周期仅 <code>8 ~ 10 秒</code>），低频出现的开头在几秒前刚被 <code>#2 (1.8 万词)</code>、<code>#10 (3.05 万词)</code>、<code>#12 (3.33 万词)</code> 等长请求从 HBM 淘汰，再次到达时自然走分支二回退 <code>load_balance</code>。</li>
+          </ul>
+        </div>
+
         <!-- 3.2 导师提醒看日志：Coordinator vs KV Conductor 双日志对比表 -->
         <div class="dual-log-box">
           <h4>3.2 导师建议“去查一下日志”——<code>Coordinator</code> 日志与 <code>KV Conductor</code> 日志分别看什么？</h4>
@@ -562,36 +633,109 @@
             <h4>Coordinator 在途负载记账未扣减 MemCache 池化命中，在默认 <code>load_weight = 1.0</code> 下 100% 退化为 <code>load_balance</code></h4>
           </div>
 
-          <p>
-            回顾第一章 1.3 节的默认 <code>unified</code> 综合评分公式（<code>load_weight</code> 默认为 <code>1.0</code>）：
-          </p>
-          <div class="formula-banner">
-            <code>综合代价(DP) = (input_tokens - matched_HBM) + 1.0 × load_账面在途</code>
-          </div>
-          <p>
-            要想让亲和调度真正产生不同于 <code>load_balance</code> 的路由决策——即<strong>把请求发给当前负载更高（<code>load_A &gt; load_B</code>）、但本地 HBM 命中更多（<code>matched_A &gt; matched_B</code>）的 DP A</strong>，数学上必须满足：
-          </p>
-          <div class="formula-banner">
-            <code>load_A - load_B &lt; matched_A - matched_B</code>
-            <span>（即：两卡的账面在途负载差，必须小于两卡的本地 HBM 命中 token 差）</span>
+          <div class="kva-lead-note">
+            <strong>先建立直觉（不用背公式，一秒看懂什么是“综合代价”）：</strong><br />
+            Coordinator 选卡的目标只有一个——<strong>选出最快能吐出第一个字（TTFT 最短）的那张 DP 卡</strong>。一条新请求发往某张卡需要等待的总工作量，等于两段工作量相加：<br />
+            <strong>① 这张卡前面已经在排队的词数（<code>load</code>） + ② 轮到本请求时，这张卡还需要新计算的词数（<code>请求总词数 - 本卡 HBM 已命中的词数</code>）</strong>。<br />
+            因为两边单位都是 <code>token</code>（词），系统把它们加在一起叫做<strong>“综合代价”——总数字越小，代表干的活越少、等得越短，调度器就选谁！</strong>
           </div>
 
-          <p>
-            但在客户的<strong>“开启 MemCache 池化（73% 命中）+ 纯 HBM 亲和（20% 命中）+ 高峰期 3万~5.9万长请求并发”</strong>场景下，这个不等式几乎永远无法成立：
-          </p>
-          <ul class="eng-list">
-            <li>
-              <strong>在途账本存在“MemCache 免算盲区”，账面负载差被放大了 3~4 倍：</strong>Coordinator 在计算请求新增负载 <code>committed = input_tokens - matched_HBM</code> 时，只扣除了本地 HBM 命中的 token，<strong>并不知道未命中 HBM 的部分里还有约 73% 会在引擎侧直接从 MemCache 池命中免算</strong>。例如截图第 13 行一条 <code>59,174</code> tokens 的长请求（HBM 命中 <code>1,024</code>），即使引擎实际在 MemCache 命中了 4 万多 tokens、真正只需计算 1 万多 tokens，Coordinator 依然向 <code>2-0</code> 的在途账本一次性记入 <strong><code>+58,150</code> tokens</strong>（第 10 行记入 <code>+30,531</code>，第 12 行记入 <code>+33,269</code>）。任意一条在途长请求就会在两个 DP 之间拉开 <strong><code>10,000 ~ 62,000</code> tokens</strong> 的虚高账面负载差。
-            </li>
-            <li>
-              <strong>14 行截图日志的惊人实证——14/14 条（100%）选点与纯 <code>load_balance</code> 完全重合：</strong>
-              <ul>
-                <li>第 4~9 行和第 13 行（7 条 <code>kv_cache_affinity</code> 选 <code>2-0</code>）：当时 <code>2-0</code> 的在途负载本来就比 <code>2-1</code> 低 <strong>1.1 万 ~ 6.2 万 tokens</strong>，不开亲和走纯 <code>load_balance</code> 同样 100% 会选 <code>2-0</code>；</li>
-                <li><strong>第 10 行（决定性铁证，<code>input_tokens=30531</code>）：</strong>该行 <code>policy=kv_cache_affinity</code>，说明 <strong><code>2-0</code> 的 HBM 中明确存在前缀命中</strong>（否则 KV Conductor 返回空映射会回退 <code>load_balance</code>），而 <code>2-1</code> 完全无 HBM 命中（<code>matched=0</code>）。仅仅因为前一刻 <code>2-1</code> 刚算完释放了一批请求，使 <code>2-1</code> 的账面负载（<code>97,134</code>）比 <code>2-0</code>（<code>106,791</code>）低了 <strong><code>9,657</code> tokens</strong>，默认 <code>load_weight=1.0</code> 算得 <code>2-1</code> 综合代价（<code>127,665</code>）低于 <code>2-0</code>（<code>135,914</code>），<strong>直接放弃了 <code>2-0</code> 的 HBM 缓存命中，将请求分流到了 0 命中的 <code>2-1</code></strong>——选出的节点依然与纯 <code>load_balance</code> 一模一样！</li>
-              </ul>
-              <mark>在全部 14 条真实高峰日志中，开启 HBM 亲和没有改变任何 1 条请求的实际落点，因此最终测出的命中率与 TTFT 自然与对照组完全一致。</mark>
-            </li>
-          </ul>
+          <!-- 图解 2A：MemCache 记账盲区对比条 -->
+          <div class="kva-viz-box">
+            <span class="kva-viz-kicker">图解 2A · 虚高排队账本是怎么来的？</span>
+            <h5 class="kva-viz-title">为什么开启 MemCache 池化后，Coordinator 的排队账本 <code>load</code> 会严重虚高 3~4 倍？</h5>
+            <p style="font-size: 0.9rem; margin-bottom: 0.7rem;">
+              假设刚有一条 <strong><code>30,000</code> 词</strong>的长请求发到了 <code>DP 2-0</code>（本地 HBM 仅命中开头 <code>1,000</code> 词，随后在全局 MemCache 内存池命中了 <code>22,000</code> 词）：对比<strong>“NPU 引擎真实要干的活”</strong>与<strong>“Coordinator 记下的排队账本”</strong>：
+            </p>
+
+            <div class="kva-bar-group">
+              <div class="kva-bar-row">
+                <div class="kva-bar-caption">
+                  <span>① NPU 推理引擎的真实耗时工作量（总长 30,000 词）</span>
+                  <span style="color: var(--ok)">实际只需 NPU 硬算 7,000 词！</span>
+                </div>
+                <div class="kva-seg-track">
+                  <div class="kva-seg kva-seg-hbm" style="width: 11%" title="HBM 命中 1,000 词">HBM 1k</div>
+                  <div class="kva-seg kva-seg-pool" style="width: 66%" title="MemCache 命中 22,000 词，毫秒级拉回免算">MemCache 池命中 22,000 词（毫秒级拉回免算！）</div>
+                  <div class="kva-seg kva-seg-compute" style="width: 23%" title="真正需 NPU 硬算仅 7,000 词">NPU 硬算 7k</div>
+                </div>
+              </div>
+
+              <div class="kva-bar-row">
+                <div class="kva-bar-caption">
+                  <span>② Coordinator 调度器看到的排队账本（存在 MemCache 盲区！）</span>
+                  <span style="color: var(--err)">往账本虚记了 +29,000 词排队欠账！</span>
+                </div>
+                <div class="kva-seg-track">
+                  <div class="kva-seg kva-seg-hbm" style="width: 11%">只扣 HBM 1k</div>
+                  <div class="kva-seg kva-seg-blind" style="width: 89%">Coordinator 看不见 MemCache！误以为剩下 29,000 词全要 NPU 慢算，记入 +29,000！</div>
+                </div>
+              </div>
+            </div>
+
+            <p style="font-size: 0.89rem; margin: 0.4rem 0 0;">
+              <strong>一句话点破核心矛盾：</strong>只要某张卡刚接了 1 条三五万词的请求（如截图第 13 行记入 <code>+58,150</code>、第 10 行记入 <code>+30,531</code>），哪怕引擎很快就能从 MemCache 免算拉完，它在 Coordinator 账本上的排队数字 <code>load</code> 也会<strong>瞬间虚高出几万词</strong>！
+            </p>
+          </div>
+
+          <!-- 图解 2B：第 10 行三步加减法并排图解卡 -->
+          <div class="kva-viz-box">
+            <span class="kva-viz-kicker">图解 2B · 截图第 10 行真实数据手把手验算</span>
+            <h5 class="kva-viz-title">拿客户截图第 10 行（<code>input_tokens = 30,531</code> 词）做三步加减法：看默认 <code>load_weight = 1.0</code> 怎么把亲和废掉，调成 <code>0.1</code> 怎么修好！</h5>
+            <p style="font-size: 0.89rem; margin-bottom: 0.7rem;">
+              第 10 行到达瞬间：<code>Endpoint 2-0</code> 的 HBM 里<strong>已有 <code>1,408</code> 词缓存</strong>（账面排队 <code>106,791</code> 词）；而 <code>Endpoint 2-1</code> 的 HBM 是 <strong><code>0</code> 缓存</strong>（刚释放了一单，账面排队 <code>97,134</code> 词，比左卡少排 <code>9,657</code> 词）。我们并排算两张卡的总分（<strong>总分越小越赢</strong>）：
+            </p>
+
+            <div class="kva-math-compare">
+              <!-- 左卡 2-0 -->
+              <div class="kva-math-card">
+                <div class="kva-math-card-head">
+                  <strong>候选左卡：<code>Endpoint 2-0</code>（有 1,408 词 HBM 缓存）</strong>
+                  <span class="inline-note">账面在途排队 <code>load = 106,791</code> 词</span>
+                </div>
+                <div class="kva-math-step">
+                  <strong>第 1 步（算本单还需算多少词）：</strong><br />
+                  <code>30,531 - 1,408 (HBM命中) = <strong>29,123</strong> 词</code>（比右卡省算 1,408 词）
+                </div>
+                <div class="kva-math-result-bad">
+                  <strong>🔴 默认 <code>load_weight = 1.0</code> 时（第 2~3 步求和）：</strong><br />
+                  <code>29,123 + 1.0 × 106,791 = <strong>135,914</strong></code><br />
+                  <span>❌ 总分比右卡高了 8,249 分 → <strong>落败（缓存被白白丢弃！）</strong></span>
+                </div>
+                <div class="kva-math-result-good">
+                  <strong>🟢 调优 <code>load_weight = 0.1</code> 时（把虚高账本打 1 折）：</strong><br />
+                  <code>29,123 + 0.1 × 106,791 (10,679.1) = <strong>39,802.1</strong></code><br />
+                  <span>✅ 总分更小，反超右卡 442.3 分 → <strong>胜出（稳稳保住 HBM 命中！）</strong></span>
+                </div>
+              </div>
+
+              <!-- 右卡 2-1 -->
+              <div class="kva-math-card">
+                <div class="kva-math-card-head">
+                  <strong>候选右卡：<code>Endpoint 2-1</code>（HBM 0 缓存，账面略闲）</strong>
+                  <span class="inline-note">账面在途排队 <code>load = 97,134</code> 词（比左卡少 9,657 词）</span>
+                </div>
+                <div class="kva-math-step">
+                  <strong>第 1 步（算本单还需算多少词）：</strong><br />
+                  <code>30,531 - 0 (无HBM命中) = <strong>30,531</strong> 词</code>（一词未省）
+                </div>
+                <div class="kva-math-result-bad">
+                  <strong>🔴 默认 <code>load_weight = 1.0</code> 时（第 2~3 步求和）：</strong><br />
+                  <code>30,531 + 1.0 × 97,134 = <strong>127,665</strong>（更小，被选中！）</code><br />
+                  <span>⚠️ 因账面少排 <code>9,657 &gt; 1,408</code>，调度器放弃左卡缓存选了 <code>2-1</code>！</span>
+                </div>
+                <div class="kva-math-result-good">
+                  <strong>🟢 调优 <code>load_weight = 0.1</code> 时（把虚高账本打 1 折）：</strong><br />
+                  <code>30,531 + 0.1 × 97,134 (9,713.4) = <strong>40,244.4</strong></code><br />
+                  <span>折算后虚高排队差仅 <code>965.7 &lt; 1,408</code>，不再抢走左卡的亲和请求</span>
+                </div>
+              </div>
+            </div>
+
+            <p style="font-size: 0.9rem; margin: 0.45rem 0 0;">
+              <strong>震撼实证结论：</strong>我们对客户截图中全部 14 条请求逐一做了同样的验算——第 4~9 行和第 13 行选 <code>2-0</code> 时，<code>2-0</code> 账面排队本来就比 <code>2-1</code> 低 1.1 万~6.2 万词（不开亲和也会选 <code>2-0</code>）；而唯一一次 <code>2-0</code> 更忙的第 10 行，默认 <code>load_weight = 1.0</code> 立刻放弃缓存选了 <code>2-1</code>！<mark>整张截图 14/14 条（100%）请求的最终落点与纯 <code>load_balance</code> 一模一样——选卡去向一单都没变，测出来的命中率和 TTFT 自然分毫不差！</mark>
+            </p>
+          </div>
 
           <!-- 交互式 load_weight 评分计算器 -->
           <div class="mini-sim-box" id="simulator">
@@ -687,16 +831,22 @@
 
         <!-- 折叠备查抽屉：14 行完整账本精算表 + OCR 勘误 -->
         <details class="deep-drawer">
-          <summary>🔍 展开查看客户 14 行日志双端在途负载账本零误差推演表、评分公式细节与 8 处截图 OCR 识别误差勘误（备查）</summary>
+          <summary>🔍 【源码逆向验算备查 · 日常排障可跳过】展开查看客户 14 行日志双端账本零误差推演表、日志 <code>score=</code> 浮点公式与 8 处 OCR 勘误</summary>
           <div class="drawer-body">
-            <h4>1. 日志 <code>score=</code> 的两条精确源码公式 &amp; <code>DP=2</code> 拓扑证明</h4>
+            <div class="kva-lead-note" style="margin-top: 0.6rem">
+              <strong>💡 阅读提示（日常理解故障根因无需研读本折叠区）：</strong><br />
+              上面正文的加减法已经完整讲清了选卡退化的核心逻辑。本折叠区内的 <code>1.025 × L_e + 0.025 × L_other</code> 是源码在单卡在途负载 <code>L_e</code> 之上额外加了 <code>5%</code> 的<strong>“同实例多卡平均负载微调项”</strong>（即 <code>L_e + 0.05 × (L_0 + L_1) / 2</code>），专门供需要把客户截图里的 <code>score=109373.4</code> 等日志数字核对到小数点后 3 位、或向导师做源码级复盘时备查。
+            </div>
+            <h4>1. 日志打印字段 <code>score=</code> 的两条精确源码公式 &amp; <code>DP=2</code> 拓扑证明</h4>
             <ul class="eng-list">
               <li>
-                <strong>公式 A（快路径 <code>fast_path=True</code> 或 <code>policy=load_balance</code>，对应第 1~4、6~14 行）：</strong>日志打印的 <code>score</code> 在原子累加 <code>committed</code> <strong>之前</strong>由 <code>LoadBalancePolicy.calculate_endpoint_score</code>（<code>load_balance.py:24,84</code>，实例均值权重 <code>0.05</code>）算出：<br />
-                <code>score(2, e) = L_e + 0.05 × (L_0 + L_1) / N_ep</code>。由第 1→2 行（<code>(91227.5 - 89117.025) / 2059 = 1.025</code>）、第 6→7 行（<code>510.45 / 498 = 1.025</code>）、第 11→12 行三次独立解出 <code>1 + 0.05 / N_ep = 1.025 ⇒ N_ep = 2</code>，严格证明 <code>instance=2</code> 仅有 <code>2-0</code> 和 <code>2-1</code> 两个 DP，公式化简为 <code>1.025 × L_e + 0.025 × L_other</code>。
+                <strong>公式 A（无冲突快路径 <code>fast_path=True</code> 或 <code>policy=load_balance</code>，对应第 1~4、6~14 行）：</strong><br />
+                其中 <code>L_0</code>、<code>L_1</code> 分别代表调度前 <code>2-0</code>、<code>2-1</code> 的账面在途词数，<code>L_e</code> 代表当前被选中那张卡的在途词数，<code>L_other</code> 代表同实例另一张卡的在途词数，<code>N_ep</code> 代表 <code>instance=2</code> 拥有的总 DP 卡组数。日志打印的 <code>score</code> 在累加本单 <code>committed</code> 之前由 <code>LoadBalancePolicy.calculate_endpoint_score</code>（<code>load_balance.py:24,84</code>）算出：<br />
+                <code>score(2, e) = L_e + 0.05 × (L_0 + L_1) / N_ep</code>。由第 1→2 行（<code>(91227.5 - 89117.025) / 2059 = 1.025</code>）、第 6→7 行（<code>510.45 / 498 = 1.025</code>）、第 11→12 行三次独立解出 <code>1 + 0.05 / N_ep = 1.025 ⇒ N_ep = 2</code>，严格证明 <code>instance=2</code> 仅有 <code>2-0</code> 和 <code>2-1</code> 两个 DP，因此公式化简为 <code>1.025 × L_e + 0.025 × L_other</code>。
               </li>
               <li>
-                <strong>公式 B（并发 CAS 冲突重试权威路径 <code>fast_path=False</code>，仅第 5 行）：</strong>Worker-3 与第 4 行 Worker-0 同一毫秒读取到旧负载快照 <code>103840.0</code>（缓存在调试字段中，故第 5 行日志 <code>load=</code> 仍打印 <code>103840.0</code>）。第 4 行抢先 CAS 提交 <code>+410.0</code> 使共享内存变为 <code>104250.0</code>，第 5 行首次 CAS 返回 <code>STATUS_CHANGED</code> 后刷新最新负载走 <code>select_affinity_global</code>，输出综合分 <code>(1855 - 1408) + (1.025 × 104250.0 + 0.025 × 117496.0) = 447.0 + 109793.65 = 110240.65</code>，随后提交 <code>+447.0</code> 使第 6 行 <code>load0 = 104697.0</code>，全表误差 <code>&lt; 1e-9</code>。
+                <strong>公式 B（并发 CAS 冲突重试权威路径 <code>fast_path=False</code>，仅第 5 行）：</strong><br />
+                Worker-3 与第 4 行 Worker-0 在同一毫秒读到旧负载快照 <code>103840.0</code>（缓存在调试字段中，故第 5 行日志 <code>load=</code> 仍打印旧快照 <code>103840.0</code>）。第 4 行抢先提交 <code>+410.0</code> 使共享内存最新值变为 <code>L_0_fresh = 104250.0</code>，第 5 行首次原子提交发现数值已变后刷新最新负载走 <code>select_affinity_global</code>，输出“本单剩余需算词数 + 最新端点负载分”：<code>(1855 - 1408) + (1.025 × 104250.0 + 0.025 × 117496.0) = 447.0 + 109793.65 = 110240.65</code>，随后提交 <code>+447.0</code> 使第 6 行 <code>load0 = 104697.0</code>，全表 14 行误差 <code>&lt; 1e-9</code>。
               </li>
             </ul>
 
@@ -1480,48 +1630,99 @@ kubectl -n "$NS" get configmap motor-config -o yaml</code></pre>
           </ol>
         </div>
 
-        <!-- 7.4 AISBench 压测表破译 + AgentX 数据集 -->
+        <!-- 7.4 流量结构对比图解 + AgentX 数据集 -->
         <div class="context-card">
-          <div class="context-kicker">结案模块 4 / 5 · AISBench 指标破译与 AgentX 评测集</div>
-          <h4>7.4 <code>AISBench</code> 压测表深度破译（揭开“73.47% 命中率”分母真相）&amp; 测多轮 Agent 该用什么数据集？</h4>
-
-          <h5>一、破译 <code>AISBench</code> 两行命中率分母之谜：为什么外部连接器命中率是 <code>11,377,333 / 15,486,875 (73.47%)</code>？</h5>
+          <div class="context-kicker">结案模块 4 / 5 · 流量特征诊断与 AgentX 标准评测集</div>
+          <h4>7.4 什么样的业务流量才能跑出 HBM KV 亲和收益？&amp; 测试多轮 Agent 该用什么标准数据集？</h4>
           <p>
-            客户发来的 <code>AISBench</code> 61.9 分钟压测汇总表记录：总请求 <code>12,696</code> 条，总输入 <code>86,055,927</code> tokens（吞吐 <code>23,179.43 tok/s</code>），<code>TTFT avg = 2,974.6 ms</code>，输入分位数 <code>P50 = 2,076 / P75 = 6,802 / P90 = 19,894.5 / P99 = 52,436.5 / Max = 147,119</code>，输出 <code>P50 = 78.0</code>。最令人迷惑的是最后两行命中率指标，对照 <code>MindIE-Motor</code> 指标聚合器与 <code>vllm-ascend</code> 源码精算后，8 位有效数字完全闭合：
+            导师在看过客户的压测表现后一针见血地指出：<strong>“客户当前回放的这套数据集结构更像单轮对话/批处理，而不是连续多轮 Agent！”</strong> 为什么单轮流量在 <code>1P × 2DP</code> 下绝对跑不出 HBM 亲和收益？先看下面这张直观的请求结构对比图：
           </p>
-          <ul class="eng-list">
-            <li>
-              <strong>第 1 项：本地 HBM 命中率 <code>20.03%</code>（<code>17,238,046 / 86,063,261</code>）——纯 Prefill 真实本地 HBM 命中率</strong><br />
-              仅 Prefill 实例开启了前缀缓存（<code>enable-prefix-caching</code>），共查询 <code>86,063,261</code> tokens，本地 HBM 命中 <code>17,238,046</code> tokens（<code>20.03%</code>），<strong>HBM 未命中剩余 <code>86,063,261 - 17,238,046 = 68,825,215</code> tokens</strong>。
-            </li>
-            <li>
-              <strong>第 2 项：外部连接器命中率 <code>73.47%</code>（终端表格缩写显示 <code>11,377,333 / 15,486,875</code>，底部原始日志完整 9 位数为 <code>113,774,931 / 154,868,755 = 73.4654%</code>！）——分母混入了 Decode 侧 100% 的 Mooncake P→D 跨网传输！</strong><br />
-              在 <code>vllm-ascend</code> 中，Prefill 的 MemCache 连接器与 Decode 的 Mooncake P→D 连接器都会累加到同一个 Prometheus 指标 <code>vllm:external_prefix_cache_{queries,hits}_total</code>，并被 Coordinator 直接求和：<br />
-              • <strong>Prefill 侧查 MemCache：</strong>对本地 HBM 未命中的 <strong><code>68,825,215</code></strong> tokens 发起查询；<br />
-              • <strong>Decode 侧 P→D 拉取 KV：</strong>每条请求从 Prefill 拉取 <code>prompt_len - 1</code> 个 KV tokens，12,696 条请求合计 <strong><code>86,043,540</code></strong> tokens，且在 Decode 侧记为 <strong>100% 命中（<code>queries += 86,043,540, hits += 86,043,540</code>）</strong>！<br />
-              • <strong>两者相加：</strong><code>68,825,215 + 86,043,540 = <strong>154,868,755</strong></code>（前 8 位数字恰好就是 <code>15,486,875</code>）！
-            </li>
-            <li>
-              <strong>剥离 Decode P→D 传输后，Prefill 侧真实的 MemCache 命中率与数据集复用上限：</strong><br />
-              Prefill 侧在 MemCache 的真实命中量 <code>= 113,774,931 - 86,043,540 = <strong>27,731,391</strong></code> tokens（占 HBM 未命中 <code>68.83M</code> 的条件命中率为 <strong><code>40.29%</code></strong>，占总输入 <code>86.06M</code> 的绝对增量命中率为 <strong><code>32.22%</code></strong>）。<br />
-              <mark>关键结论：客户这份 1 小时流量集的总前缀缓存复用上限仅为 <code>20.03% (HBM) + 32.22% (MemCache) = 52.25%</code>！剩下高达 <code>47.75%</code>（约 4,109 万 tokens，折合每秒 <code>11,068 tokens/s</code>）是连百 GB 全局 MemCache 池都没见过的全新文本，必须由单个 <code>1P × 2DP</code> 实例实打实做 NPU 计算，直接导致严重排队（TTFT 2.97s）！</mark>
-            </li>
-          </ul>
 
-          <div class="sub-box" style="margin-bottom: 1rem">
-            <strong>🎯 导师一眼看穿的真相得到 100% 数学验证：“这份数据集是带公共模板的单轮/弱连续请求，不像连续多轮 Agent！”</strong>
-            <ul class="eng-list compact-eng-list">
-              <li><strong>铁证 1：</strong>平均每条请求本地 HBM 命中 <code>17,238,046 / 12,696 = 1,357.8 tokens/req ≈ 96.4% × 1,408</code>，且 <code>1,408 / 6,778.19 (Input avg) = 20.77% ≈ 20.03%</code>——证明本地 HBM 命中的 20.03% 几乎 100% 来自那份仅占 <code>5.95 MB</code>、压测第 1 秒起就同时常驻在 <code>2-0</code> 和 <code>2-1</code> 两卡 HBM 里的 <code>1,408</code> tokens 公共系统提示词！</li>
-              <li><strong>铁证 2：</strong>中位数 <code>InputTokens P50 = 2,076</code>（扣掉 <code>1,408</code> 公共模板后用户提问仅 <code>~668</code> tokens）、<code>OutputTokens P50 = 78</code>，且近一半（<code>47.74%</code>）为不重复新文本，并非“同一会话连续推进几十轮、前缀阶梯增长且重合度 &gt;90%”的多轮 Agent 轨迹。</li>
-              <li><strong>铁证 3：</strong>以 <code>Max Concurrency = 1000</code> 宽并发回放，那 <code>32.23%</code> 次热前缀的前后重访间隔在分钟级，远超单卡 5GB HBM 仅数秒至数十秒的 LRU 存活周期，必然落入跨卡全局共享的 MemCache。</li>
-            </ul>
+          <!-- 图解 3A：两类流量结构直观对比 -->
+          <div class="kva-viz-box">
+            <span class="kva-viz-kicker">图解 3A · 核心流量结构对比</span>
+            <h5 class="kva-viz-title">客户当前 1 小时重放流量 vs 真正需要 KV 亲和的多轮 <code>AgentX</code> 连续会话流量</h5>
+
+            <div class="kva-workload-grid">
+              <!-- 左栏：客户当前流量 -->
+              <div class="kva-workload-col">
+                <strong style="display:block; margin-bottom:0.55rem; color:var(--err);">① 客户当前回放流量：“固定公共头 + 单次独立提问”结构</strong>
+                <div class="kva-prompt-row">
+                  <span class="kva-prompt-label">请求 A：</span>
+                  <span class="kva-tok-pill pill-sys">公共提示词 1,408 词</span>
+                  <span class="kva-tok-pill pill-uniq">独立提问 A (~668 词)</span>
+                  <span class="kva-tok-pill pill-out">→ 回复 ~78 词结束</span>
+                </div>
+                <div class="kva-prompt-row">
+                  <span class="kva-prompt-label">请求 B：</span>
+                  <span class="kva-tok-pill pill-sys">公共提示词 1,408 词</span>
+                  <span class="kva-tok-pill pill-uniq">独立提问 B (~668 词)</span>
+                  <span class="kva-tok-pill pill-out">→ 回复 ~78 词结束</span>
+                </div>
+                <div class="kva-prompt-row">
+                  <span class="kva-prompt-label">请求 C：</span>
+                  <span class="kva-tok-pill pill-sys">公共提示词 1,408 词</span>
+                  <span class="kva-tok-pill pill-uniq">独立提问 C (~668 词)</span>
+                  <span class="kva-tok-pill pill-out">→ 回复 ~78 词结束</span>
+                </div>
+
+                <div class="kva-dp-pair">
+                  <div class="kva-dp-slot">
+                    <strong><code>DP 2-0</code> 本地 HBM：</strong><br />
+                    已常驻 <code>公共提示词 1,408 词</code>（仅占 5.95 MB）
+                  </div>
+                  <div class="kva-dp-slot">
+                    <strong><code>DP 2-1</code> 本地 HBM：</strong><br />
+                    已常驻 <code>公共提示词 1,408 词</code>（仅占 5.95 MB）
+                  </div>
+                </div>
+                <p style="font-size: 0.85rem; margin: 0.65rem 0 0;">
+                  <strong>为什么开不开亲和都一样：</strong>前面的公共头两张卡早都存好了（随便发给谁都 100% 命中这 ~20%）；后面的单次独立提问两张卡都没有（发给谁都是 0% 命中）。亲和调度根本没有可创造增量的空间！
+                </p>
+              </div>
+
+              <!-- 右栏：多轮 AgentX 流量 -->
+              <div class="kva-workload-col is-agentx">
+                <strong style="display:block; margin-bottom:0.55rem; color:var(--ok);">② 多轮 Agent 流量（如 <code>AgentX</code> 连续写代码/调工具）：阶梯累加独有上下文</strong>
+                <div class="kva-prompt-row">
+                  <span class="kva-prompt-label">第 1 轮 (4k)：</span>
+                  <span class="kva-tok-pill pill-sys">公共头 1.4k</span>
+                  <span class="kva-tok-pill pill-sess">会话 #1 独有代码 2.6k</span>
+                  <span class="kva-tok-pill pill-out">→ 落在 DP 2-0</span>
+                </div>
+                <div class="kva-prompt-row">
+                  <span class="kva-prompt-label">第 2 轮 (8k)：</span>
+                  <span class="kva-tok-pill pill-sess">第 1 轮完整 4,000 词（仅在 2-0 HBM!）</span>
+                  <span class="kva-tok-pill pill-uniq">+ 工具返回 4k</span>
+                </div>
+                <div class="kva-prompt-row">
+                  <span class="kva-prompt-label">第 10 轮 (40k)：</span>
+                  <span class="kva-tok-pill pill-sess">前 9 轮累积 36,000+ 词（钉在 2-0 直接命中!）</span>
+                  <span class="kva-tok-pill pill-uniq">+ 新结果</span>
+                </div>
+
+                <div class="kva-dp-pair">
+                  <div class="kva-dp-slot" style="border-color: var(--ok-border);">
+                    <strong><code>kv_cache_affinity</code> 钉回 <code>2-0</code>：</strong><br />
+                    第 2~10 轮直接命中卡上独有历史，HBM 命中率冲上 <strong>85%~90%+</strong>！
+                  </div>
+                  <div class="kva-dp-slot">
+                    <strong><code>load_balance</code> 随机发去 <code>2-1</code>：</strong><br />
+                    <code>2-1</code> 没有该会话独有历史，错失本地 HBM 命中！
+                  </div>
+                </div>
+                <p style="font-size: 0.85rem; margin: 0.65rem 0 0;">
+                  <strong>能跑出亲和收益的 3 个必备特征：</strong>① 单会话连续多轮累加<strong>独有历史前缀</strong>；② 相邻两轮间隔在<strong>秒级</strong>（未被挤出 HBM）；③ 多并发活跃会话总缓存量大于单卡 HBM、小于全集群多 DP 聚合 HBM。
+                </p>
+              </div>
+            </div>
           </div>
 
-          <h5>二、回答客户问题 ①：测试多轮 Agent 与 KV 亲和真实收益，应该用什么标准数据集？</h5>
+          <h5>一、回答客户问题 ①：测试多轮 Agent 与 KV 亲和真实收益，应该用什么标准数据集？</h5>
           <p>
             导师印象中的 <strong><code>agentX</code> 完全准确</strong>——行业标准名称即为 <strong><code>AgentX</code></strong>（由 SemiAnalysis / InferenceX 推出的多轮 Agent 推理基准，核心采用公开的 <em>Weka Agentic-Coding Trace</em> 真实 Claude Code 多轮工具调用轨迹：单个 Session 连续发起 15~50+ 轮 Tool Call 与环境返回，相邻两轮间隔在秒级、前缀重合度高达 <strong>90% ~ 97%</strong>，是检验 HBM KV 亲和调度的黄金标准场景）。
           </p>
-          <ul class="eng-list" style="margin-bottom: 0">
+          <ul class="eng-list">
             <li><strong>1. <code>AISBench</code> 原生内置的多轮 Agent / 前缀评测模式（推荐客户直接使用）：</strong>
               <ul>
                 <li><strong><code>AgentX</code> 真实多轮轨迹模式：</strong><code>AISBench</code> 原生支持 <code>--mode agentx</code> / <code>--mode agentx_raw</code> 有状态多轮回放；</li>
@@ -1530,12 +1731,60 @@ kubectl -n "$NS" get configmap motor-config -o yaml</code></pre>
             </li>
             <li><strong>2. 其他业界常用多轮 Agent 与长会话基准集：</strong>工具调用与软件工程 Agent 类的 <strong><code>BFCL</code>（Berkeley Function-Calling Leaderboard，v3 多轮模式）</strong>、<strong><code>TAU-bench</code>（τ-bench）</strong>、<strong><code>SWE-bench</code></strong>、<strong><code>AgentBench</code></strong>；真实多轮对话回放类的 <strong><code>Mooncake Trace</code></strong>（带真实到达时间戳与前缀哈希 ID）及 <strong><code>ShareGPT</code> / <code>WildChat</code>（多轮逐轮回放模式）</strong>。</li>
           </ul>
+
+          <div class="kva-lead-note" style="margin-bottom: 0">
+            <strong>📊 客户发来的 <code>AISBench</code> 压测表里，具体哪些数字证明了他当前跑的是左边这种单轮流量？为什么表上写的外部命中率 <code>73.47%</code> 实际只有 <code>32.22%</code> 的真实 MemCache 命中？</strong><br />
+            为了避免你在没看到原始表格前直接看九位数除法产生阅读跳跃，我们把客户 <code>AISBench</code> 原生双表的 1:1 完整还原与<strong>三步可视化算术拆解</strong>统一放在了紧接着的 <a href="#ch-8" style="color: var(--primary); font-weight: 800;">第八章 8.1 节（点击直达查看表格与漏斗图解 ↓）</a>。
+          </div>
         </div>
 
         <!-- 7.5 5GB HBM 容量核算与 2026 热门开源模型单 Token KV Cache 显存速查表 -->
         <div class="context-card">
           <div class="context-kicker">结案模块 5 / 5 · 单 Token 显存精算与 2026 模型对比表</div>
           <h4>7.5 单卡剩余 <code>5GB HBM</code> 到底能装多少 Tokens？附《2026 热门开源模型单 Token KV Cache 显存占用速查表》</h4>
+
+          <!-- 图解 3B：64GiB 显存切分与 TP=8 全卡复制图解 -->
+          <div class="kva-viz-box">
+            <span class="kva-viz-kicker">图解 3B · 64 GiB 显存去向与 TP=8 复制真相</span>
+            <h5 class="kva-viz-title">单张 800I A2（<code>64 GiB</code>）显存去哪了？为什么 1 个 DP 八张卡加起来有效缓存还是 <code>5 GiB</code> 且 8 秒就淘汰一轮？</h5>
+
+            <div class="kva-bar-row" style="margin-bottom: 0.85rem">
+              <div class="kva-bar-caption">
+                <span>① 单张昇腾 800I A2 NPU 卡（64.0 GiB 总显存）切分比例</span>
+                <span style="color: var(--err)">仅剩 7.8%（约 5.0 GiB）可用于 KV Cache！</span>
+              </div>
+              <div class="kva-seg-track">
+                <div class="kva-seg kva-seg-weight" style="width: 78%">模型权重 + 16k batch / 256 并发激活工作区 ≈ 52.6 GiB (82.2%)</div>
+                <div class="kva-seg kva-seg-reserve" style="width: 12%">util=0.9 留空 6.4G</div>
+                <div class="kva-seg kva-seg-hbm" style="width: 10%">KV 5G</div>
+              </div>
+              <div class="kva-bar-legend">
+                <span>• 权重与激活预留：<code>~52.6 GiB (82.2%)</code></span>
+                <span>• <code>gpu_memory_utilization=0.9</code> 强制留空不用：<code>6.4 GiB (10.0%)</code></span>
+                <span>• <strong>实际留给 KV Cache 仅：<code>~5.0 GiB (7.8%)</code></strong></span>
+              </div>
+            </div>
+
+            <div class="kva-bar-row">
+              <div class="kva-bar-caption">
+                <span>② 1 个 DP 内部（<code>TP=8</code>，共 8 张 NPU 卡）的 KV 显存分布：8 份完全相同的副本！</span>
+                <span style="color: var(--primary)">8 张卡物理共 40 GiB，去重后唯一有效容量仍 = 5.0 GiB！</span>
+              </div>
+              <div class="kva-tp8-grid">
+                <div class="kva-npu-chip"><strong>NPU 卡 0</strong>5.0 GiB 完整副本</div>
+                <div class="kva-npu-chip"><strong>NPU 卡 1</strong>5.0 GiB 相同副本</div>
+                <div class="kva-npu-chip"><strong>NPU 卡 2</strong>5.0 GiB 相同副本</div>
+                <div class="kva-npu-chip"><strong>NPU 卡 3</strong>5.0 GiB 相同副本</div>
+                <div class="kva-npu-chip"><strong>NPU 卡 4</strong>5.0 GiB 相同副本</div>
+                <div class="kva-npu-chip"><strong>NPU 卡 5</strong>5.0 GiB 相同副本</div>
+                <div class="kva-npu-chip"><strong>NPU 卡 6</strong>5.0 GiB 相同副本</div>
+                <div class="kva-npu-chip"><strong>NPU 卡 7</strong>5.0 GiB 相同副本</div>
+              </div>
+              <p style="font-size: 0.85rem; margin: 0.45rem 0 0;">
+                <strong>为什么 8 张卡不平摊？</strong>因为 <code>DeepSeek-V4.1-Flash</code> 的 MLA 注意力只有 <code>1</code> 个 KV 头（<code>num_kv_heads=1</code>），<code>TP=8</code> 下每张卡必须保存一模一样的完整 KV 副本。静态最多装约 <code>127 万</code> 词；扣除正在运行的请求占用并叠加当前 <code>v0.30.0</code> 版本 11 组滑窗块的 12 倍冲刷后，<strong>超过 <code>7.9 ~ 9.6 秒</code> 未被再次访问的旧对话就会被新请求挤出 HBM！</strong>
+              </p>
+            </div>
+          </div>
 
           <h5>一、客户现网 <code>DeepSeek-V4.1-Flash</code>（<code>1017</code> 与 <code>1214</code> 缓存几何完全一致）在 <code>800I_A2 + TP=8</code> 下的 5GB HBM 精确账单</h5>
           <ul class="eng-list">
@@ -1788,17 +2037,150 @@ kubectl -n "$NS" get configmap motor-config -o yaml</code></pre>
             </table>
           </div>
 
-          <div class="sub-box">
-            <strong>📖 逐列与逐行核心指标工程导读（看表不再困惑）：</strong>
+          <!-- 模块 4：紧贴两张 AISBench 原生表下方的三大渐进式可视化拆解板块 -->
+
+          <!-- 板块一：读表基础 + 投机解码 TPOT vs ITL 图解 -->
+          <div class="kva-viz-box">
+            <span class="kva-viz-kicker">读表拆解板块 1 / 3 · 基础统计列与投机解码时延图解</span>
+            <h5 class="kva-viz-title">怎么正确读表 1 的分位数？为什么 <code>TPOT = 28.5 ms</code> 而 <code>ITL = 117.8 ms</code> 相差 4.13 倍？</h5>
             <ul class="eng-list compact-eng-list">
-              <li><strong><code>Average</code>（均值）vs <code>Median</code>（中位数 P50）vs <code>P75 / P90 / P99</code>：</strong>看 <code>InputTokens</code>，中位数 <code>Median = 2,076.0</code>（代表一半请求不超过 2,076 tokens），但平均值却高达 <code>6,778.19</code>（是中位数的 <strong>3.26 倍</strong>）！这是因为尾部 <code>P99 = 52,436.5</code>、<code>Max = 147,119</code> 的少数超长请求严重拉高了算术均值。看线上真实体验必须同时看中位数和 P90/P99 长尾。</li>
-              <li><strong><code>E2EL</code> 与 <code>TTFT</code> 校验细节：</strong><code>E2EL</code> 是请求发出到最后一个字返回的总耗时，<code>TTFT</code> 是首字返回耗时。注意最短请求（<code>OutputTokens Min = 1.0</code> 或 2 tokens）下，<code>TTFT Min = 1,170.1 ms &lt;= E2EL Min = 1,224.0 ms</code>，两者仅相差 1 步解码（<code>53.9 ms</code>），完全自洽。</li>
-              <li><strong>为什么 <code>TPOT = 28.5 ms</code>，而 <code>ITL = 117.8 ms</code> 相差 4.13 倍？</strong><br />
-                因为客户在配置中开启了 <strong><code>dspark</code> 投机解码（<code>num_speculative_tokens: 5</code>）</strong>！<code>ITL</code>（Inter-Token Latency）测量的是客户端连续两次收到流式网络数据块的时间间隔（即 Decode 每跑完 1 步草稿生成+主模型并行验证的迭代耗时 <code>~117.8 ms</code>）；但在投机解码下，每 1 步迭代平均一次性验收吐出约 <strong><code>4.13</code> 个 token</strong>，因此分摊到单个生成 token 的平均耗时 <code>TPOT = (E2EL - TTFT) / (OutputTokens - 1)</code> 仅需 <strong><code>28.5 ms</code></strong>（<code>117.8 / 4.13 ≈ 28.5 ms</code>）！</li>
-              <li><strong>利特尔法则（Little's Law）完美闭合：</strong>系统平均在途并发数 <code>Concurrency (51.7999) = Request Throughput (3.4197 req/s) × Average E2EL (15.1475 s)</code>。虽然客户端设置了 <code>Max Concurrency = 1000</code>，但因全量 12,696 条请求按真实时间跨度在 61.88 分钟内发送，系统稳态在途并发维持在约 51.8 条（均摊到 2 个 Prefill DP 加上 Decode 在途）。</li>
-              <li><strong><code>Prefill Token Throughput (2,278.69 tok/s)</code> 与 <code>Input Token Throughput (23,179.43 tok/s)</code> 的区别：</strong>前者是<strong>单请求视角</strong>的 <code>InputTokens / TTFT</code> 平均值（分母包含了该请求在队列里的等待时间，反映单用户感知的预填充速度）；后者是<strong>系统全局视角</strong>的 <code>Total Input Tokens / Benchmark Duration</code>（整个集群每秒实际处理完的输入 token 总吞吐）。</li>
-              <li><strong>两行 Prefix Cache 命中率联动解读：</strong>如 7.4 节所证，外部连接器分母 <code>154,868,755 = 68,825,215 (Prefill HBM Miss) + 86,043,540 (Decode Mooncake P→D 100% 拉取)</code>，剥离 Decode P→D 后，Prefill 真实 MemCache 命中为 <code>27,731,391</code> tokens（占总输入 <code>32.22%</code>），全集总前缀复用上限为 <code>52.25%</code>。</li>
+              <li>
+                <strong>表 1 列头 <code>Average</code>（算术均值）vs <code>Median (P50)</code>（中位数）vs <code>P90 / P99</code>（长尾）：</strong><br />
+                看表 1 第 5 行 <code>InputTokens</code>：排在正中间的最典型请求长度 <code>Median = 2,076.0</code> 词（一半请求不超过 2,076 词），但算术平均值 <code>Average</code> 却高达 <code>6,778.19</code> 词（是中位数的 <strong>3.26 倍</strong>），仅仅因为最右侧 <code>P99 = 52,436.5</code>、<code>Max = 147,119.0</code> 的极少数超长请求把平均值拉高了。此外看第 1~2 行最短耗时：<code>TTFT Min (1,170.1 ms) &lt;= E2EL Min (1,224.0 ms)</code>，仅相差 1 步生成（<code>53.9 ms</code>），数据完全自洽。
+              </li>
             </ul>
+
+            <div class="kva-spec-timeline">
+              <div class="kva-spec-pkt">上一流式包发出</div>
+              <div class="kva-spec-wait">
+                ⏱️ 客户端等待 <strong><code>ITL = 117.8 ms</code></strong>（表 1 第 4 行）<br />
+                <span class="inline-note">Decode 执行 1 步 <code>dspark</code>（1 主词 + 5 草稿词）并行前向验证</span>
+              </div>
+              <div class="kva-spec-pkt" style="border-color: var(--ok-border); color: var(--ok);">当前流式包一次性吐出约 4.13 个词！</div>
+            </div>
+            <p style="font-size: 0.88rem; margin: 0.35rem 0 0.7rem;">
+              <strong>一眼秒懂 <code>ITL</code> 与 <code>TPOT</code> 的 4.13 倍关系：</strong><code>ITL (117.8 ms)</code> 是客户端相邻两次收到网络包的时间间隔；因为开启了 <code>num_speculative_tokens: 5</code> 投机解码，每收到 1 次包平均一次性跳出约 <code>4.13</code> 个词，所以均摊到每个生成词的平均耗时 <strong><code>TPOT = 117.8 ms ÷ 4.13 ≈ 28.5 ms</code>（表 1 第 3 行）</strong>！
+            </p>
+
+            <div class="kva-eq-box">
+              • <strong>表 2 第 5 行平均在途并发（利特尔法则）：</strong>Concurrency (51.7999 条) = 每秒完成请求数 Request Throughput (3.4197 req/s) × 每条平均总耗时 E2EL (15.1475 s)<br />
+              • <strong>表 2 第 9 行 vs 第 11 行两个输入吞吐的区别：</strong>Prefill Token Throughput (2,278.69 tok/s) 是「单条请求输入词数 ÷ 含排队 TTFT」的单用户感知速率；Input Token Throughput (23,179.43 tok/s) 是「总输入 86,055,927 ÷ 总时长 3,712.6 s」的集群全局每秒实际消化吞吐。
+            </div>
+          </div>
+
+          <!-- 板块二：三站式流量漏斗图 + 双桶混加示意图（攻克 20.03% 与 73.47% 算术） -->
+          <div class="kva-viz-box">
+            <span class="kva-viz-kicker">读表拆解板块 2 / 3 · 三站流量漏斗与“双桶混加”真相</span>
+            <h5 class="kva-viz-title">手把手算懂表 2 最后四行：<code>20.03%</code> 与 <code>73.47% (113,774,931 / 154,868,755)</code> 到底是怎么算出来的？</h5>
+
+            <div class="kva-bar-row" style="margin-bottom: 0.9rem">
+              <div class="kva-bar-caption">
+                <span>上半图：Prefill 真实三站分流漏斗（总输入 = 表 2 第 8/15 行约 8,606 万词 = 100%）</span>
+                <span style="color: var(--err)">多达 47.75%（4,109 万词）两级缓存全落空！</span>
+              </div>
+              <div class="kva-seg-track">
+                <div class="kva-seg kva-seg-hbm" style="width: 20.03%">第1站 HBM 命中 20.03% (1,724万)</div>
+                <div class="kva-seg kva-seg-pool" style="width: 32.22%">第2站 MemCache 真命中 32.22% (2,773万)</div>
+                <div class="kva-seg kva-seg-blind" style="width: 47.75%">第3站 全落空 NPU 硬算 47.75% (4,109万词!)</div>
+              </div>
+              <ul class="eng-list compact-eng-list" style="margin-top: 0.65rem">
+                <li><strong>🟢 第 1 站（查本卡 NPU HBM）：</strong>取自表 2 第 14~15 行 <code>17,238,046 ÷ 86,063,261 = <strong>20.03%</strong></code>（约 <strong><code>1,723.8 万</code></strong> 词原地命中免算）。未命中的剩余 <code>8,606.3 万 - 1,723.8 万 = <strong>6,882.5 万</strong></code> 词（<code>79.97%</code>）继续去第 2 站查 MemCache。</li>
+                <li><strong>🟡 第 2 站（查全局 MemCache 主机内存池）：</strong>在这 <code>6,882.5 万</code> 词里，MemCache 真正命中了 <strong><code>2,773.1 万</code></strong> 词（<code>27,731,391</code>，占总输入的 <strong><code>32.22%</code></strong>，占本站查询 <code>6,882.5 万</code> 的 <strong><code>40.29%</code></strong>），从主机内存拉回免算。</li>
+                <li><strong>🔴 第 3 站（两级缓存全部落空，NPU 实打实硬算）：</strong><code>6,882.5 万 - 2,773.1 万 = <strong>4,109.4 万</strong></code> 词（占总输入 <strong><code>47.75%</code></strong>）！将近一半的词连几百 GB 的全局内存池都没见过，全靠 16 张卡硬算（每秒净硬算 <code>11,068</code> 词），直接把排队堵到 <code>TTFT = 2.97s</code>！</li>
+              </ul>
+            </div>
+
+            <p style="font-size: 0.9rem; font-weight: 700; color: var(--text-heading); margin-bottom: 0.45rem;">
+              下半图：既然第 2 站 MemCache 只命中了 <code>2,773.1 万</code> 词（<code>32.22%</code>），为什么表 2 第 16~17 行却显示 <code>73.47% (113,774,931 / 154,868,755)</code>？——因为底层同一个计数器混加了“两个桶”：
+            </p>
+            <div class="kva-buckets-grid">
+              <div class="kva-bucket-card">
+                <strong style="color: var(--warn);">🪣 桶 A：Prefill 节点去查 MemCache 内存池</strong>
+                <p style="margin: 0.35rem 0 0;">
+                  • 查询词数（第 1 站 HBM 未命中部分）：<strong><code>68,825,215</code></strong>（<code>6,882.5 万</code>）<br />
+                  • 实际命中词数：<strong><code>27,731,391</code></strong>（<code>2,773.1 万</code>）
+                </p>
+              </div>
+              <div class="kva-bucket-card">
+                <strong style="color: var(--primary);">🪣 桶 B：Decode 节点通过 Mooncake 去 Prefill 跨网搬运 KV</strong>
+                <p style="margin: 0.35rem 0 0;">
+                  • PD 分离下，Decode 必须把全部 <code>12,696</code> 条请求刚算好的提示词 KV 搬过来（总输入 <code>86,055,927</code> 减去每单末尾约 1 词 = <strong><code>86,043,540</code></strong>，即 <code>8,604.4 万</code>）<br />
+                  • Decode 引擎代码把每次跨网拉取都记为 <strong>100% 外部命中（命中 <code>+86,043,540</code> / 查询 <code>+86,043,540</code>）</strong>！
+                </p>
+              </div>
+            </div>
+            <div class="kva-bucket-sum">
+              <strong>➕ Coordinator 把桶 A 和桶 B 合进同一个外部缓存指标相除，表 2 第 16~17 行的数字就分毫不差地出来了：</strong><br />
+              • 表 2 第 17 行总分母 = <code>68,825,215 (桶A) + 86,043,540 (桶B) = <strong>154,868,755</strong></code>（终端列宽缩写前 8 位即 <code>15,486,875</code>）<br />
+              • 表 2 第 17 行总分子 = <code>27,731,391 (桶A) + 86,043,540 (桶B) = <strong>113,774,931</strong></code>（终端列宽缩写前 8 位即 <code>11,377,333</code>）<br />
+              • 表 2 第 16 行百分比 = <code>113,774,931 ÷ 154,868,755 = <strong>73.4654% ≈ 73.47%</strong></code>！<br />
+              <mark>还原真相只需一步减法：表 2 总分子 <code>113,774,931</code> − Decode 搬运量 <code>86,043,540</code> = MemCache 真实命中 <strong><code>27,731,391</code> 词（占总输入 <code>32.22%</code>）</strong>！</mark>
+            </div>
+          </div>
+
+          <!-- 板块三：三张可视化铁证卡（直接从表 1、表 2 证明数据集是单轮提问） -->
+          <div class="kva-viz-box" style="margin-bottom: 0">
+            <span class="kva-viz-kicker">读表拆解板块 3 / 3 · 数据集形态定量诊断</span>
+            <h5 class="kva-viz-title">三张可视化铁证卡：怎么直接从表 1、表 2 的数字证明“客户这套数据集是单轮提问，所以跑不出亲和收益”？</h5>
+
+            <div class="kva-proof-grid">
+              <!-- 铁证卡 1 -->
+              <div class="kva-proof-card">
+                <span class="badge-inline badge-ok" style="align-self: flex-start;">铁证卡 1 · 算单均 HBM 命中词数</span>
+                <h6>每条请求平均命中 1,358 词，恰好等于那段 1,408 词固定公共头！</h6>
+                <div class="kva-eq-box">
+                  表2第15行 HBM总命中 (17,238,046)<br />
+                  ÷ 表2第2行 总请求数 (12,696)<br />
+                  = <strong>平均每单命中 1,357.8 词</strong><br />
+                  (恰好 ≈ 96.4% × 日志里的 <strong>1,408 词</strong>!)<br /><br />
+                  1,408 ÷ 表1第5行 平均输入 (6,778.2)<br />
+                  = <strong>20.77% ≈ 表2的 20.03%!</strong>
+                </div>
+                <p style="margin: 0;">
+                  <strong>结论：</strong>命中的这 <code>20.03%</code> 几乎全是所有请求共用的那段 <code>1,408</code> 词固定系统提示词——<code>2-0</code> 和 <code>2-1</code> 两张卡早都存好了，发给谁都命中，亲和调度不可能多变出命中率！
+                </p>
+              </div>
+
+              <!-- 铁证卡 2 -->
+              <div class="kva-proof-card">
+                <span class="badge-inline badge-warn" style="align-self: flex-start;">铁证卡 2 · 表 1 中位数长度标尺</span>
+                <h6>典型请求（Median = 2,076 词）扣掉公共头只剩 668 词提问 + 78 词短回复</h6>
+                <div>
+                  <div style="font-size: 0.78rem; font-weight: 700; margin-bottom: 0.25rem;">表 1 第 5 行输入中位数 Median = 2,076 词拆解：</div>
+                  <div class="kva-seg-track" style="min-height: 28px;">
+                    <div class="kva-seg kva-seg-hbm" style="width: 67.8%">公共头 1,408 (68%)</div>
+                    <div class="kva-seg kva-seg-compute" style="width: 32.2%">提问 668 (32%)</div>
+                  </div>
+                  <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.3rem;">
+                    → 表 1 第 6 行输出中位数 <code>Median = 78 词</code>（仅两三句话即结束会话）
+                  </div>
+                </div>
+                <p style="margin: 0;">
+                  <strong>结论：</strong>典型请求就是“1.4k 固定模板 + 四五百字单次提问 + 两三句话回复”。表 1 均值 <code>Average=6,778</code> 高，仅因右侧 <code>P90(19.9k) / P99(52.4k) / Max(147k)</code> 混入了少数单次塞入几万字长文档的分析请求，绝非多轮连续对话！
+                </p>
+              </div>
+
+              <!-- 铁证卡 3 -->
+              <div class="kva-proof-card">
+                <span class="badge-inline badge-err" style="align-self: flex-start;">铁证卡 3 · 复用天花板与存活窗口</span>
+                <h6>总复用上限仅 52.25%（远低于多轮 Agent 的 90%），且重访间隔远超 8 秒</h6>
+                <div>
+                  <div style="font-size: 0.77rem; font-weight: 700; margin-bottom: 0.2rem;">客户当前集 1 小时总复用上限（52.25%）：</div>
+                  <div class="kva-seg-track" style="min-height: 22px; margin-bottom: 0.45rem;">
+                    <div class="kva-seg kva-seg-hbm" style="width: 52.25%">可复用 52.25%</div>
+                    <div class="kva-seg kva-seg-blind" style="width: 47.75%">全新 47.75%</div>
+                  </div>
+                  <div style="font-size: 0.77rem; font-weight: 700; margin-bottom: 0.2rem;">标准多轮 AgentX 集总复用上限（~90%）：</div>
+                  <div class="kva-seg-track" style="min-height: 22px;">
+                    <div class="kva-seg kva-seg-hbm" style="width: 90%">多轮连续复用 88% ~ 92%</div>
+                    <div class="kva-seg kva-seg-compute" style="width: 10%">10%</div>
+                  </div>
+                </div>
+                <p style="margin: 0;">
+                  <strong>结论：</strong>客户流量中那 <code>32.22%</code> 重复前缀相隔几分钟才重访，早已超过单卡 <code>5 GB</code> HBM 仅 <strong><code>8 ~ 10 秒</code></strong> 的存活时间，必然掉进跨卡全局共享的 MemCache（发给哪张卡命中率都一样）。
+                </p>
+              </div>
+            </div>
           </div>
         </div>
 

@@ -1704,3 +1704,542 @@ input[type="range"] {
     padding: 0.55rem 0.9rem;
   }
 }
+
+/* ==========================================================================
+   Case 01 (kv-affinity.html) 纯 HTML/CSS 响应式工程可视化图解组件库 (.kva-*)
+   - 零 SVG、完整适配 Claude 暖浅色与暖深色主题、7 视口 (375px~3840px) 零溢出
+   ========================================================================== */
+.kva-viz-box {
+  background: var(--bg-card-warm);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 12px;
+  padding: 1.25rem 1.35rem;
+  margin: 1.15rem 0;
+  min-width: 0;
+}
+
+.kva-viz-kicker {
+  display: inline-block;
+  font-size: 0.73rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: var(--primary);
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+  padding: 0.14rem 0.56rem;
+  border-radius: 6px;
+  margin-bottom: 0.45rem;
+}
+
+.kva-viz-title {
+  margin: 0 0 0.55rem !important;
+  font-size: 1.04rem !important;
+  line-height: 1.42;
+  font-weight: 800;
+  color: var(--text-heading);
+}
+
+.kva-lead-note {
+  background: var(--bg-subtle);
+  border-left: 4px solid var(--primary);
+  border-radius: 8px;
+  padding: 0.78rem 1rem;
+  margin-bottom: 1rem;
+  font-size: 0.92rem;
+  color: var(--text-primary);
+}
+
+/* 图解 1A：单请求策略分流流程图 */
+.kva-flow-chain {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.25fr) auto minmax(0, 1.35fr);
+  gap: 0.55rem;
+  align-items: stretch;
+  margin-bottom: 0.65rem;
+}
+
+.kva-flow-node {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  padding: 0.75rem 0.9rem;
+  font-size: 0.88rem;
+  line-height: 1.52;
+  color: var(--text-primary);
+  min-width: 0;
+}
+
+.kva-flow-node strong {
+  display: block;
+  color: var(--text-heading);
+  margin-bottom: 0.2rem;
+}
+
+.kva-flow-join {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  color: var(--primary);
+  font-size: 1.1rem;
+}
+
+.kva-flow-hint {
+  text-align: center;
+  font-size: 0.83rem;
+  color: var(--text-muted);
+  margin: 0.35rem 0 0.75rem;
+}
+
+.kva-branch-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.kva-branch-card {
+  border-radius: 10px;
+  padding: 0.95rem 1.05rem;
+  font-size: 0.89rem;
+  line-height: 1.6;
+  min-width: 0;
+}
+
+.kva-branch-hit {
+  background: var(--ok-soft);
+  border: 1.5px solid var(--ok-border);
+}
+
+.kva-branch-miss {
+  background: var(--bg-subtle);
+  border: 1.5px solid var(--border-strong);
+}
+
+.kva-branch-head {
+  font-weight: 800;
+  font-size: 0.93rem;
+  margin-bottom: 0.38rem;
+  color: var(--text-heading);
+}
+
+/* 图解 1B：14 条请求 4 秒时间轴色块网格 */
+.kva-timeline-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 0.55rem;
+  margin: 0.8rem 0;
+}
+
+.kva-req-chip {
+  border-radius: 8px;
+  padding: 0.52rem 0.65rem;
+  font-size: 0.8rem;
+  line-height: 1.42;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  min-width: 0;
+}
+
+.kva-req-chip.is-aff {
+  background: var(--ok-soft);
+  border-color: var(--ok-border);
+}
+
+.kva-req-chip.is-divert {
+  background: var(--err-soft);
+  border: 1.5px solid var(--err);
+}
+
+.kva-req-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem;
+  font-weight: 800;
+  color: var(--text-heading);
+  margin-bottom: 0.18rem;
+}
+
+.kva-req-sub {
+  color: var(--text-secondary);
+  font-size: 0.77rem;
+}
+
+/* 图解 2A & 3B & 4B：横向分段比例条组件 */
+.kva-bar-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  margin: 0.85rem 0;
+}
+
+.kva-bar-row {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 0.85rem 1rem;
+  min-width: 0;
+}
+
+.kva-bar-caption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  font-size: 0.89rem;
+  font-weight: 700;
+  color: var(--text-heading);
+  margin-bottom: 0.5rem;
+}
+
+.kva-seg-track {
+  display: flex;
+  width: 100%;
+  min-height: 32px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-muted);
+}
+
+.kva-seg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem 0.4rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #FAF9F5;
+  text-align: center;
+  line-height: 1.25;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.kva-seg-hbm {
+  background: #2E6F4E;
+}
+
+.kva-seg-pool {
+  background: #9A5B13;
+}
+
+.kva-seg-compute {
+  background: #C96442;
+}
+
+.kva-seg-blind {
+  background: #B84435;
+}
+
+.kva-seg-weight {
+  background: #6B665C;
+}
+
+.kva-seg-reserve {
+  background: #9A7B56;
+}
+
+.kva-bar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-top: 0.52rem;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+/* 图解 2B：第 10 行三步加减法并排算术对照卡 */
+.kva-math-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.95rem;
+  margin: 0.85rem 0;
+}
+
+.kva-math-card {
+  background: var(--bg-subtle);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 11px;
+  padding: 1rem 1.1rem;
+  min-width: 0;
+}
+
+.kva-math-card-head {
+  padding-bottom: 0.6rem;
+  margin-bottom: 0.65rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.kva-math-card-head strong {
+  display: block;
+  font-size: 0.96rem;
+  color: var(--text-heading);
+}
+
+.kva-math-step {
+  font-size: 0.86rem;
+  padding: 0.45rem 0.65rem;
+  border-radius: 7px;
+  background: var(--bg-card-warm);
+  border: 1px solid var(--border-color);
+  margin-bottom: 0.5rem;
+}
+
+.kva-math-result-bad {
+  background: var(--err-soft);
+  border: 1px solid var(--err-border);
+  border-radius: 8px;
+  padding: 0.6rem 0.75rem;
+  font-size: 0.85rem;
+  margin-bottom: 0.55rem;
+}
+
+.kva-math-result-good {
+  background: var(--ok-soft);
+  border: 1px solid var(--ok-border);
+  border-radius: 8px;
+  padding: 0.6rem 0.75rem;
+  font-size: 0.85rem;
+}
+
+/* 图解 3A：单轮公共头流量 vs 多轮 AgentX 流量结构图 */
+.kva-workload-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 0.9rem 0;
+}
+
+.kva-workload-col {
+  background: var(--bg-subtle);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 11px;
+  padding: 1.05rem 1.15rem;
+  min-width: 0;
+}
+
+.kva-workload-col.is-agentx {
+  border-color: var(--ok-border);
+}
+
+.kva-prompt-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 0.52rem;
+  font-size: 0.81rem;
+}
+
+.kva-prompt-label {
+  font-weight: 700;
+  min-width: 78px;
+  color: var(--text-heading);
+}
+
+.kva-tok-pill {
+  display: inline-block;
+  padding: 0.2rem 0.52rem;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.pill-sys {
+  background: var(--ok-soft);
+  border: 1px solid var(--ok-border);
+  color: var(--ok);
+}
+
+.pill-uniq {
+  background: var(--warn-soft);
+  border: 1px solid var(--warn-border);
+  color: var(--warn);
+}
+
+.pill-sess {
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+  color: var(--primary);
+}
+
+.pill-out {
+  background: var(--bg-muted);
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+}
+
+.kva-dp-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin-top: 0.75rem;
+}
+
+.kva-dp-slot {
+  background: var(--bg-card-warm);
+  border: 1px dashed var(--border-strong);
+  border-radius: 8px;
+  padding: 0.55rem 0.7rem;
+  font-size: 0.8rem;
+  min-width: 0;
+}
+
+/* 图解 3B：TP=8 八张卡镜像复制网格 */
+.kva-tp8-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0.7rem 0;
+}
+
+.kva-npu-chip {
+  background: var(--bg-card-warm);
+  border: 1px solid var(--primary-border);
+  border-radius: 8px;
+  padding: 0.5rem 0.6rem;
+  text-align: center;
+  font-size: 0.79rem;
+  min-width: 0;
+}
+
+.kva-npu-chip strong {
+  display: block;
+  color: var(--primary);
+}
+
+/* 图解 4A/4B/4C：投机解码时间轴、双桶混加与三张铁证卡 */
+.kva-spec-timeline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 0.85rem 1rem;
+  margin: 0.75rem 0;
+  font-size: 0.86rem;
+}
+
+.kva-spec-pkt {
+  background: var(--bg-card-warm);
+  border: 1.5px solid var(--primary-border);
+  border-radius: 8px;
+  padding: 0.45rem 0.75rem;
+  font-weight: 700;
+  color: var(--text-heading);
+}
+
+.kva-spec-wait {
+  flex: 1 1 220px;
+  background: var(--warn-soft);
+  border: 1px dashed var(--warn-border);
+  border-radius: 8px;
+  padding: 0.45rem 0.75rem;
+  text-align: center;
+  color: var(--text-primary);
+  min-width: 0;
+}
+
+.kva-buckets-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+  margin: 0.75rem 0;
+}
+
+.kva-bucket-card {
+  background: var(--bg-card-warm);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 0.9rem 1rem;
+  font-size: 0.87rem;
+  min-width: 0;
+}
+
+.kva-bucket-sum {
+  background: var(--primary-soft);
+  border: 1.5px solid var(--primary-border);
+  border-radius: 10px;
+  padding: 0.9rem 1.05rem;
+  font-size: 0.89rem;
+  margin-top: 0.65rem;
+}
+
+.kva-proof-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.9rem;
+  margin-top: 0.85rem;
+}
+
+.kva-proof-card {
+  background: var(--bg-subtle);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 11px;
+  padding: 1rem 1.05rem;
+  font-size: 0.87rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.kva-proof-card h6 {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  color: var(--text-heading);
+}
+
+.kva-eq-box {
+  background: var(--bg-card-warm);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  padding: 0.55rem 0.7rem;
+  font-family: Consolas, "JetBrains Mono", "SF Mono", Menlo, monospace;
+  font-size: 0.81rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1180px) {
+  .kva-flow-chain {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.35rem;
+  }
+
+  .kva-flow-join {
+    transform: rotate(90deg);
+  }
+
+  .kva-branch-grid,
+  .kva-math-compare,
+  .kva-workload-grid,
+  .kva-buckets-grid,
+  .kva-proof-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kva-tp8-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .kva-viz-box {
+    padding: 1rem 0.95rem;
+  }
+
+  .kva-dp-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kva-seg {
+    font-size: 0.7rem;
+    padding: 0.2rem 0.25rem;
+  }
+}
