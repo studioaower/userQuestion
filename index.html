@@ -1,709 +1,740 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="dark">
+<html lang="zh-CN" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MindIE-Motor × vLLM-Ascend 0.30.0 纯 HBM KV 亲和（叠加 MemCache 池化）无收益深度剖析与实战排障手册</title>
-  <meta name="description" content="针对 MindIE-Motor + vLLM-Ascend 0.30.0 开启纯 HBM (L1) KV 亲和与 MemCache 池化后 TTFT 2.9s / HBM 20% / 池化 73% 无变化的源码级根因剖析、14行 SHM 账本零误差精算、交互式 load_weight 模拟器与客户排障手册。" />
+  <title>MindIE-Motor + vLLM-Ascend 0.30.0 纯 HBM KV 亲和无收益问题：前置原理、日志精算与排障指南</title>
+  <meta name="description" content="从零补齐 PD 分离、Instance/DP、HBM 与 MemCache 两级前缀缓存、KV Conductor 调度原理，深度剖析开启纯 HBM KV 亲和后 TTFT 2.9s / HBM 20% / 池化 73% 不变的工程根因与配置排查方案。" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- 顶部移动端导航栏 -->
-  <header class="mobile-header">
-    <button id="menuToggle" class="icon-btn" aria-label="打开目录导航">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <line x1="3" y1="6" x2="21" y2="6"></line>
-        <line x1="3" y1="12" x2="21" y2="12"></line>
-        <line x1="3" y1="18" x2="21" y2="18"></line>
-      </svg>
-    </button>
-    <span class="mobile-title">MindIE-Motor HBM KV 亲和排障手册</span>
-    <button id="themeToggleMobile" class="icon-btn" aria-label="切换深浅色主题">
-      <span class="theme-icon">🌓</span>
-    </button>
+  <!-- 移动端顶部栏 -->
+  <header class="mobile-topbar">
+    <button id="menuBtn" class="icon-btn" type="button" aria-label="打开章节导航">☰ 章节目录</button>
+    <span class="mobile-topbar-title">HBM KV 亲和原理与排障指南</span>
+    <button id="themeBtnMobile" class="icon-btn" type="button" aria-label="切换深浅色主题">🌙</button>
   </header>
 
-  <div class="app-shell">
-    <!-- 左侧固定目录导航 -->
+  <div class="page-container">
+    <!-- 左侧固定章节目录 -->
     <aside id="sidebar" class="sidebar">
-      <div class="sidebar-brand">
-        <div class="brand-badge">DIAGNOSTIC PLAYBOOK</div>
-        <h1 class="brand-title">纯 HBM KV 亲和<br />无收益深度剖析</h1>
-        <p class="brand-sub">MindIE-Motor × vLLM-Ascend 0.30.0</p>
+      <div class="sidebar-header">
+        <span class="doc-badge">工程原理与实战排障手册</span>
+        <h1 class="sidebar-title">纯 HBM KV 亲和<br />无收益问题全解析</h1>
+        <p class="sidebar-meta">MindIE-Motor × vLLM-Ascend 0.30.0</p>
       </div>
 
-      <div class="sidebar-controls">
-        <button id="themeToggle" class="theme-btn" type="button">
-          <span class="theme-btn-icon" id="themeBtnIcon">☀️</span>
-          <span id="themeBtnText">切换浅色模式</span>
-        </button>
-      </div>
-
-      <nav class="toc-nav" aria-label="章节目录">
-        <div class="toc-group-label">实战作战地图（新人 5 步闭环）</div>
-        <a href="#mod-1" class="toc-link active" data-target="mod-1">
-          <span class="toc-num">01</span>
-          <span class="toc-text">一分钟总览 &amp; 导师汇报速查</span>
+      <nav class="nav-steps" aria-label="文档章节导航">
+        <a href="#ch-1" class="nav-link active" data-target="ch-1">
+          <span class="step-num">第一章</span>
+          <span class="step-label">前置背景：架构、两级缓存与亲和原理</span>
         </a>
-        <a href="#mod-2" class="toc-link" data-target="mod-2">
-          <span class="toc-num">02</span>
-          <span class="toc-text">架构缓存流向 &amp; 四大疑问图解</span>
+        <a href="#ch-2" class="nav-link" data-target="ch-2">
+          <span class="step-num">第二章</span>
+          <span class="step-label">问题还原：客户对照实验与核心疑问</span>
         </a>
-        <a href="#mod-3" class="toc-link" data-target="mod-3">
-          <span class="toc-num">03</span>
-          <span class="toc-text">14 行账本精算 &amp; 权重模拟器</span>
+        <a href="#ch-3" class="nav-link" data-target="ch-3">
+          <span class="step-num">第三章</span>
+          <span class="step-label">日志详解：截图字段 &amp; 双日志查什么</span>
         </a>
-        <a href="#simulator-card" class="toc-sublink" data-target="simulator-card">↳ 交互式 load_weight 模拟器</a>
-        <a href="#ocr-errata-card" class="toc-sublink" data-target="ocr-errata-card">↳ 截图 8 处 OCR 误差勘误</a>
-        <a href="#mod-4" class="toc-link" data-target="mod-4">
-          <span class="toc-num">04</span>
-          <span class="toc-text">四大配置排查清单（标准 JSON）</span>
+        <a href="#ch-4" class="nav-link" data-target="ch-4">
+          <span class="step-num">第四章</span>
+          <span class="step-label">根因剖析：两大工程根因 &amp; 权重计算器</span>
         </a>
-        <a href="#mod-5" class="toc-link" data-target="mod-5">
-          <span class="toc-num">05</span>
-          <span class="toc-text">客户答复话术 &amp; 对号入座表</span>
+        <a href="#ch-5" class="nav-link" data-target="ch-5">
+          <span class="step-num">第五章</span>
+          <span class="step-label">实战落地：4 项配置排查 &amp; 汇报/答复模板</span>
         </a>
       </nav>
 
-      <div class="sidebar-footer">
-        <div class="status-pill">
-          <span class="status-dot"></span>
-          <span>源码 &amp; 14 行浮点精算 100% 闭合</span>
-        </div>
-        <div class="version-footnote">
-          Coordinator: <code>61e5afe7..0476b98e~1</code><br />
-          Engine: <code>vllm-ascend 0.30.0</code>
-        </div>
+      <div class="sidebar-bottom">
+        <button id="themeBtn" class="theme-switch-btn" type="button">
+          <span id="themeIcon">🌙</span>
+          <span id="themeText">切换深色模式</span>
+        </button>
       </div>
     </aside>
 
-    <!-- 遮罩层（移动端） -->
-    <div id="sidebarOverlay" class="sidebar-overlay"></div>
+    <div id="sidebarMask" class="sidebar-mask"></div>
 
-    <!-- 右侧主内容区 -->
-    <main class="main-content">
-      <!-- 顶部 Hero 与核心指标卡片 -->
-      <section class="hero-banner">
-        <div class="hero-meta-tags">
-          <span class="tag tag-primary">纯 HBM (L1) KV 亲和</span>
-          <span class="tag tag-info">叠加 MemCache 全局池化</span>
-          <span class="tag tag-mono">vllm-ascend 0.30.0</span>
-          <span class="tag tag-mono">scheduler_client.py:2085 (3.3.0b2)</span>
+    <!-- 右侧主文档 -->
+    <main class="doc-main">
+      <header class="doc-hero">
+        <div class="doc-hero-top">
+          <span class="scene-pill">技术复盘与排障指南 · MindIE-Motor (3.3.0b2) + vLLM-Ascend 0.30.0</span>
         </div>
-        <h2 class="hero-heading">开启纯 HBM KV 亲和后，为什么 TTFT 与命中率“纹丝不动”？</h2>
-        <p class="hero-lead">
-          面向刚接手调度与缓存模块的工程师：从 <strong>14 行线上截图日志零误差反演 SHM 账本</strong>，彻底讲透“MemCache 记账盲区 + 默认 <code>load_weight=1.0</code> 导致 100% 退化为负载均衡”的数学本质，提供<strong>一键复制向导师汇报摘要、标准配置 JSON 与客户排障决策表</strong>。
+        <h2 class="doc-title">开启纯 HBM KV 亲和（叠加 MemCache 池化）后，为什么 TTFT 与命中率完全没变？</h2>
+        <p class="doc-intro">
+          本文面向刚接手推理调度与缓存模块的工程师。我们<strong>先在第一章完整补齐系统架构、两级缓存与亲和调度的前置工程概念</strong>（不跳步、不甩未解释的内部术语），随后逐字段解读客户日志、区分 <code>Coordinator</code> 与 <code>KV Conductor</code> 两类日志的排查重点、推导零收益的数学与物理根因，最后给出可直接复制的标准配置、导师汇报摘要与客户答复模板。
+        </p>
+      </header>
+
+      <!-- ================================================================= -->
+      <!-- 第一章：前置工程背景知识 -->
+      <!-- ================================================================= -->
+      <section id="ch-1" class="doc-section">
+        <div class="step-heading">
+          <span class="step-tag">第一章 · 前置工程背景知识</span>
+          <h3>先建立完整的底层概念体系（看懂问题所需的 3 块基石）</h3>
+        </div>
+
+        <!-- 1.1 -->
+        <div class="context-card">
+          <div class="context-kicker">前置知识 1 / 3</div>
+          <h4>1.1 推理系统的核心组件与 PD 分离架构</h4>
+          <p>
+            大语言模型处理一条用户请求的过程分为两个计算特征截然不同的阶段：
+          </p>
+          <ul class="eng-list">
+            <li>
+              <strong>Prefill（预填充阶段）与 TTFT（首字时延）：</strong>将用户输入的整段文本（Prompt，可能长达数千至数万个 token）一次性并行送入模型计算，生成所有输入 token 的注意力中间状态（即 <strong>KV Cache</strong>），并产出第 1 个输出 token。Prefill 阶段的排队时间与计算耗时直接决定了核心体验指标 <strong>TTFT（Time To First Token，首字返回时延）</strong>。
+            </li>
+            <li>
+              <strong>Decode（解码生成阶段）：</strong>在已有 KV Cache 的基础上，每次只输入最新生成的 1 个 token，逐个自回归生成后续回复，直至结束。
+            </li>
+            <li>
+              <strong>为什么要做 PD 分离（Prefill-Decode Disaggregation）：</strong>Prefill 是高算力消耗的计算密集型任务，Decode 是高频读取历史 KV Cache 的访存密集型任务。如果混在同一台实例上运行，一条几万 token 的长请求做 Prefill 时会长时间占满算力，卡住同机正在逐字输出的 Decode 请求。因此生产环境通常将集群拆分为独立的 <strong>Prefill 实例</strong> 和 <strong>Decode 实例</strong>：请求先在 Prefill 实例算完首字和 KV Cache，再通过高速网络将 KV Cache 传输给 Decode 实例继续生成。
+            </li>
+          </ul>
+
+          <div class="sub-box">
+            <strong>日志里的 <code>Instance</code>、<code>Endpoint (DP)</code> 与三大服务组件分别是什么？</strong>
+            <ul class="eng-list compact-eng-list">
+              <li>
+                <strong>Instance（实例）与 Endpoint / DP（数据并行进程）：</strong>一个 Prefill 服务实例（<code>Instance</code>）通常会占用多张 NPU 卡，并在内部开启数据并行（Data Parallel，简称 <strong>DP</strong>），启动多个相互独立的推理引擎进程（每个进程对应调度器里的一个 <strong>Endpoint</strong>，绑定独立的网络端口和专属 NPU 卡显存）。例如日志中的 <code>instance=2 endpoint=0</code>（简写为 <code>2-0</code>），表示<strong>编号为 2 的 Prefill 实例下的第 0 号 DP 进程</strong>。
+              </li>
+              <li>
+                <strong>Controller（控制器）：</strong>负责集群所有推理实例的健康检查、注册纳管与全局实例编号分配（编号从 <code>1</code> 开始递增，例如在 1 台 Decode + 1 台 Prefill 的部署下，先完成注册的 Decode 为 <code>instance=1</code>，后注册的 Prefill 即为 <code>instance=2</code>）。
+              </li>
+              <li>
+                <strong>Coordinator（协调调度器）：</strong>系统的统一流量入口。收到用户请求后，按配置的调度策略选出具体的某一个 Prefill Endpoint（如 <code>2-0</code> 或 <code>2-1</code>）和 Decode Endpoint，并将请求直接转发到该 DP 进程的专属业务端口。
+              </li>
+              <li>
+                <strong>vLLM-Ascend（0.30.0 推理引擎）：</strong>实际运行在昇腾 NPU 上的推理进程，负责管理本 DP 所属 NPU 卡的显存（HBM）、连接外部共享缓存池并执行模型前向计算。
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- 1.2 -->
+        <div class="context-card">
+          <div class="context-kicker">前置知识 2 / 3</div>
+          <h4>1.2 什么是前缀缓存（Prefix Caching），以及 HBM 与 MemCache 两级缓存如何配合</h4>
+          <p>
+            在实际业务流量中，大量请求具有<strong>完全相同的开头文本（前缀）</strong>——例如所有请求共用的系统提示词（System Prompt）、工具定义列表，或者多轮对话中不断累加的历史聊天记录。在因果注意力机制下，开头相同文本计算出的 KV Cache 是完全一致的，只要保存下来，后续请求就可以直接跳过这部分计算。
+          </p>
+          <ul class="eng-list">
+            <li>
+              <strong>Block（缓存分块）与 LRU（最近最少使用淘汰）：</strong>推理引擎不会按单个 token 零散管理缓存，而是把连续的 token 按固定长度切分为 <strong>Block（块，默认每 <code>128</code> 个 token 为 1 块）</strong>，并为每块计算内容哈希用于前缀匹配（匹配必须从第 0 块开始连续向后命中）。当缓存空间写满、新请求需要申请空间时，引擎按 <strong>LRU（Least Recently Used）</strong> 策略优先回收并覆盖最久未被访问的旧缓存块。
+            </li>
+          </ul>
+
+          <div class="tier-grid">
+            <div class="tier-box tier-l1">
+              <div class="tier-tag">第一级缓存（L1 · 本地私有）</div>
+              <h5>NPU HBM（卡上高带宽显存缓存）</h5>
+              <ul>
+                <li><strong>物理位置：</strong>位于单个 DP 进程所属 NPU 卡的板载显存（HBM）内部。</li>
+                <li><strong>优势：</strong>命中后数据已在卡上，零搬运开销，直接参与计算，速度最快。</li>
+                <li><strong>核心限制：</strong>① <strong>容量极小</strong>——单卡显存扣除模型权重和正在运行请求的激活/KV 占用后，留给历史空闲缓存的空间通常只有几万 tokens；② <strong>跨 DP 隔离</strong>——<code>2-0</code> 进程无法直接读取 <code>2-1</code> 进程 HBM 里的缓存。</li>
+              </ul>
+            </div>
+
+            <div class="tier-box tier-l2">
+              <div class="tier-tag">第二级缓存（L2 · 全局共享）</div>
+              <h5>MemCache 池化（跨节点共享主机内存池）</h5>
+              <ul>
+                <li><strong>物理位置：</strong>利用集群服务器主机内存（DRAM）构建的分布式共享缓存服务。</li>
+                <li><strong>优势：</strong>① <strong>容量大</strong>——可达百 GB 甚至 TB 级，能长期保存大量长上下文与多轮会话历史；② <strong>全集群共享</strong>——<mark>任何一台 Prefill 实例的任何一个 DP 进程，都可以读写同一个全局 MemCache 池</mark>。</li>
+                <li><strong>开销：</strong>命中后需通过高速互联（HCCS / RDMA）将数据从 DRAM DMA 传输回本卡 HBM，通常耗时在毫秒至十毫秒量级（远快于秒级的 NPU 重新计算）。</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="flow-strip">
+            <div class="flow-strip-title">⚙️ 请求进入单个 vLLM-Ascend Prefill DP 进程后的真实执行顺序：</div>
+            <div class="flow-steps">
+              <div class="flow-step">
+                <span class="flow-idx">步骤 1</span>
+                <strong>先查本 DP 本地 HBM</strong>
+                <p>从第 0 块起匹配本卡 HBM 缓存。这部分命中占比即客户监控中的 <strong>HBM 命中率（20%）</strong>。</p>
+              </div>
+              <div class="flow-arrow">→</div>
+              <div class="flow-step">
+                <span class="flow-idx">步骤 2</span>
+                <strong>未命中后缀续查全局 MemCache 池</strong>
+                <p>对本地 HBM 未命中的剩余 80% 部分，向全局 MemCache 池查询，命中的块拉回本卡 HBM 并注册进本地 HBM 缓存。这部分占比即 <strong>池化命中率（73%）</strong>。</p>
+              </div>
+              <div class="flow-arrow">→</div>
+              <div class="flow-step">
+                <span class="flow-idx">步骤 3</span>
+                <strong>剩余全新部分执行 NPU 计算</strong>
+                <p>两级缓存均未命中的尾部全新 token，才真正消耗 NPU 算力执行 Prefill 前向计算。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 1.3 -->
+        <div class="context-card">
+          <div class="context-kicker">前置知识 3 / 3</div>
+          <h4>1.3 什么是 <code>load_balance</code> 与 <code>kv_cache_affinity</code>？<code>KV Conductor</code> 做什么？</h4>
+          <p>
+            既然不同 DP 进程的本地 HBM 显存互不共享（比如某用户的上一轮对话在 <code>2-0</code> 算过、缓存在 <code>2-0</code> 的 HBM 里，在 <code>2-1</code> 的 HBM 里没有），Coordinator 在转发下一轮请求时就有两种不同的调度策略：
+          </p>
+          <ul class="eng-list">
+            <li>
+              <strong>策略一：<code>load_balance</code>（负载均衡，默认策略）</strong><br />
+              Coordinator 在共享内存中为每个 DP 维护一个实时账本，记录该 DP 当前<strong>已分配但尚未算完的在途 token 总数（记为 <code>load</code>）</strong>。新请求到来时，单纯挑当前在途负载最低的 DP 转发，<strong>完全不关心哪个 DP 的 HBM 里有前缀缓存</strong>。
+            </li>
+            <li>
+              <strong>为什么需要独立组件 <code>KV Conductor</code>（全局缓存索引服务）？</strong><br />
+              要按 HBM 缓存所在位置调度，Coordinator 首先得知道“此刻全集群每个 Prefill DP 的 HBM 里分别存着哪些缓存块”。为此系统部署了 <strong>KV Conductor</strong>：每个 `vllm-ascend` Prefill DP 进程每当在本地 HBM 写入新缓存块（发出 <code>BlockStored</code> 事件）或因 LRU 淘汰旧缓存块（发出 <code>BlockRemoved</code> 事件），都会通过 ZMQ 消息队列实时推送给 KV Conductor，由 KV Conductor 在内存中实时维护<strong>全集群每个 Prefill DP 的 HBM 前缀索引树</strong>。
+            </li>
+            <li>
+              <strong>策略二：<code>kv_cache_affinity</code>（纯 HBM KV 亲和调度）</strong><br />
+              开启后，每当一条新请求进入 Coordinator：
+              <ol class="num-sublist">
+                <li>Coordinator 先调用分词服务（Render）将请求文本转换为与引擎完全一致的 Token ID 序列，按 128 tokens 切块后向 <strong>KV Conductor</strong> 发起 HTTP 查询，拿到各个 Prefill DP 的本地 HBM 连续命中 token 数（记为 <code>matched</code>）；</li>
+                <li>为了防止所有命中公共前缀的请求无脑挤爆同一个 DP，调度器默认采用融合负载与缓存的 <strong><code>unified</code>（统一代价）评分公式</strong>，选择<strong>综合代价最小</strong>的 DP：</li>
+              </ol>
+              <div class="formula-banner">
+                <code>某 DP 的综合调度代价 = (请求总 token 数 - 该 DP 的 HBM 命中 token 数) + load_weight × 该 DP 当前在途账面负载</code>
+                <span>（注：<code>load_weight</code> 为负载权重配置项，系统默认值为 <strong><code>1.0</code></strong>；综合调度代价越小越优先被选中）</span>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- 第二章：客户的对照实验背景与核心疑问还原 -->
+      <!-- ================================================================= -->
+      <section id="ch-2" class="doc-section">
+        <div class="step-heading">
+          <span class="step-tag">第二章 · 客户问题还原</span>
+          <h3>客户的对照实验设置与两大核心疑问</h3>
+        </div>
+        <p>
+          有了第一章的前置知识，客户反馈的场景就一目了然了。客户基于 <code>MindIE-Motor</code> + <code>vllm-ascend 0.30.0</code> 环境，使用线上业务高峰期 1 小时的真实流量重放，做了如下两组严格对照实验：
         </p>
 
-        <!-- 顶部 4 大核心指标卡片 -->
-        <div class="kpi-grid">
-          <div class="kpi-card">
-            <div class="kpi-header">
-              <span class="kpi-label">首字时延 (TTFT)</span>
-              <span class="kpi-badge badge-neutral">Δ = 0.0s 无变化</span>
-            </div>
-            <div class="kpi-value">2.9<span class="kpi-unit">s</span></div>
-            <div class="kpi-compare">对照组 <code>2.9s</code> vs 实验组 <code>2.9s</code></div>
-            <div class="kpi-desc">MemCache 高速拉取已拿走 &gt;95% 免重算红利；单 DP 排队 10万+ tokens 下全是算力排队耗时</div>
-          </div>
+        <div class="compare-table-wrap">
+          <table class="clean-table">
+            <thead>
+              <tr>
+                <th>对比组别</th>
+                <th>开启的缓存与调度能力</th>
+                <th>Prefill 调度策略配置</th>
+                <th>平均首字时延 (TTFT)</th>
+                <th>本地 HBM 命中率</th>
+                <th>MemCache 池化命中率</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>对照组（基线）</strong></td>
+                <td>仅开启 MemCache 内存池化（引擎默认开启本地 HBM 前缀缓存）</td>
+                <td><code>load_balance</code></td>
+                <td><strong>2.9s</strong></td>
+                <td><strong>20%</strong></td>
+                <td><strong>73%</strong></td>
+              </tr>
+              <tr class="highlight-tr">
+                <td><strong>实验组</strong></td>
+                <td>MemCache 内存池化 + <strong>开启纯 HBM KV 亲和调度</strong></td>
+                <td><code>kv_cache_affinity</code></td>
+                <td><strong>2.9s</strong>（完全未变）</td>
+                <td><strong>20%</strong>（完全未变）</td>
+                <td><strong>73%</strong>（完全未变）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
-          <div class="kpi-card">
-            <div class="kpi-header">
-              <span class="kpi-label">本卡 HBM 命中率 (L1)</span>
-              <span class="kpi-badge badge-neutral">Δ = 0% 无变化</span>
-            </div>
-            <div class="kpi-value">20<span class="kpi-unit">%</span></div>
-            <div class="kpi-compare">对照组 <code>20%</code> vs 实验组 <code>20%</code></div>
-            <div class="kpi-desc">高频 <code>1408</code> 公共提示词早已在各 DP 同质化常驻；长尾历史被 30k~59k 大请求秒级 LRU 冲刷</div>
-          </div>
-
-          <div class="kpi-card">
-            <div class="kpi-header">
-              <span class="kpi-label">MemCache 池化命中率 (L2)</span>
-              <span class="kpi-badge badge-neutral">Δ = 0% 无变化</span>
-            </div>
-            <div class="kpi-value">73<span class="kpi-unit">%</span></div>
-            <div class="kpi-compare">对照组 <code>73%</code> vs 实验组 <code>73%</code></div>
-            <div class="kpi-desc">跨节点全局共享 DRAM 池与路由选点无关，且仅对 HBM 未命中的剩余 80% 发起断点续查</div>
-          </div>
-
-          <div class="kpi-card kpi-card-highlight">
-            <div class="kpi-header">
-              <span class="kpi-label">实际选点与纯 LB 重合度</span>
-              <span class="kpi-badge badge-danger">核心调度根因</span>
-            </div>
-            <div class="kpi-value">100<span class="kpi-unit">% (14/14)</span></div>
-            <div class="kpi-compare">8 条亲和 + 6 条回退选点 <code>100% ≡ load_balance</code></div>
-            <div class="kpi-desc">未扣减 73% 池化命中的虚高账本在 <code>load_weight=1.0</code> 下彻底淹没千级 HBM 亲和权重</div>
-          </div>
+        <div class="question-callout">
+          <h4>客户发来一段 14 行的 Coordinator 调度日志截图，提出两个核心问题：</h4>
+          <ol class="num-sublist">
+            <li><strong>确认功能是否生效：</strong>日志里能看到 <code>role=prefill</code>，其中 <code>policy</code> 字段一会儿是 <code>load_balance</code>、一会儿是 <code>kv_cache_affinity</code>，<code>matched</code> 和 <code>npu(hbm)</code> 也有数字，<code>cpu(dram)=0</code>——<strong>HBM KV 亲和到底成功生效了没有？</strong></li>
+            <li><strong>解释为何无收益并给出调优方案：</strong>既然看起来开起来了，<strong>为什么 HBM 命中率卡在 20% 丝毫不涨、TTFT 卡在 2.9s 丝毫不降？是否存在配置问题？</strong></li>
+          </ol>
         </div>
       </section>
 
       <!-- ================================================================= -->
-      <!-- 模块一：一分钟全局总览 & 汇报速查（新人定心丸） -->
+      <!-- 第三章：客户截图日志逐字段详解 & Coordinator vs KV Conductor 双日志排查指南 -->
       <!-- ================================================================= -->
-      <section id="mod-1" class="content-section">
-        <div class="section-header">
-          <span class="section-index">MODULE 01</span>
-          <h3 class="section-title">一分钟全局总览 &amp; 汇报速查（新人定心丸）</h3>
-          <p class="section-subtitle">先搞清客户实验对照条件与真实代码版本指纹，拿稳可直接向导师口头/书面汇报的 3 句话定心丸。</p>
+      <section id="ch-3" class="doc-section">
+        <div class="step-heading">
+          <span class="step-tag">第三章 · 日志详解与双日志定位</span>
+          <h3>客户截图日志逐字段详解 &amp; Coordinator 与 KV Conductor 日志分别查什么</h3>
         </div>
 
-        <div class="two-col-grid">
-          <!-- 客户问题还原卡片 -->
-          <div class="card">
-            <div class="card-title-row">
-              <h4>🔬 客户 A/B 压测现场完整还原</h4>
-              <span class="pill pill-blue">高峰期 1 小时流量重放</span>
-            </div>
-            <div class="ab-table-wrap">
-              <table class="compact-table">
-                <thead>
-                  <tr>
-                    <th>对比维度</th>
-                    <th>对照组（基线）</th>
-                    <th>实验组（开启亲和）</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td><strong>开启特性</strong></td>
-                    <td>单开 MemCache 池化</td>
-                    <td>MemCache 池化 + <strong>纯 HBM KV 亲和</strong></td>
-                  </tr>
-                  <tr>
-                    <td><strong>Prefill 调度策略</strong></td>
-                    <td><code>load_balance</code></td>
-                    <td><code>kv_cache_affinity</code>（默认 <code>unified</code>）</td>
-                  </tr>
-                  <tr>
-                    <td><strong>核心观测结果</strong></td>
-                    <td>TTFT <code>2.9s</code> / HBM <code>20%</code> / 池化 <code>73%</code></td>
-                    <td><strong>TTFT <code>2.9s</code> / HBM <code>20%</code> / 池化 <code>73%</code>（完全一致）</strong></td>
-                  </tr>
-                  <tr>
-                    <td><strong>Coordinator 日志特征</strong></td>
-                    <td>全量 <code>policy=load_balance</code></td>
-                    <td><code>load_balance</code> 与 <code>kv_cache_affinity</code> 交替；<code>npu(hbm)=1024/1408/5632</code>，<code>cpu(dram)=0</code></td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            <div class="callout callout-info">
-              <strong>💡 关于日志中 <code>cpu(dram)=0</code> 的正常性说明：</strong>
-              当前客户开启的是<strong>纯 HBM（L1）KV 亲和</strong>，并未开启 L2 亲和，因此 Coordinator 控制面日志里 <code>cpu(dram)=0</code>（或无 HBM 命中时为 <code>None</code>）<strong>完全符合预期，属于正常现象</strong>；73% 的池化命中是由引擎数据面 <code>AscendStoreConnector</code> 直连 MemCache 完成的。
-            </div>
-          </div>
-
-          <!-- 代码版本指纹铁证卡片 -->
-          <div class="card">
-            <div class="card-title-row">
-              <h4>🧬 代码版本精确定位 &amp; “为什么显示 3.1.0”解惑</h4>
-              <span class="pill pill-purple">Git 行号铁证</span>
-            </div>
-            <ul class="detail-list">
-              <li>
-                <strong>引擎版本：</strong><code>vllm-ascend 0.30.0</code>（同时开启本卡 HBM APC 前缀缓存 + <code>AscendStoreConnector</code> / <code>MultiConnector</code> 全局 MemCache 池化）。
-              </li>
-              <li>
-                <strong>Coordinator 源码唯一锁定区间：</strong>客户日志 <code>[scheduler_client.py:2085] scheduled role=prefill ...</code>（共 22 个字段，含 <code>input_tokens</code>、<code>npu(hbm)</code>、<code>cpu(dram)</code>、<code>prio</code>、<code>aff</code>、<code>sp</code>、<code>plugin_attempt</code>）在 Git 历史上<strong>唯一落在 <code>2026-11-27 ~ 2026-12-04</code></strong>：
-                <div class="code-badges">
-                  <code>master: 61e5afe7 .. 0476b98e~1</code>
-                  <code>v3.3.0: f8e95f27 .. 5d9a52e9~1</code>
-                  <code>官方镜像锚点: MindIE-Motor 3.3.0b2 (0f6f2f8f)</code>
-                </div>
-              </li>
-              <li>
-                <strong>为什么客户执行 <code>pip show motor</code> 或看启动 Banner 显示 <code>3.1.0</code>？</strong><br />
-                因为源码 <code>motor/__init__.py:11</code> 自 7 月写入 <code>__version__ = "3.1.0"</code> 后在 <code>master</code> 与 <code>v3.3.0</code> 分支上<strong>从未递增过版本号</strong>！<code>setup.py</code>、<code>motor/version.info</code> 与容器启动 ASCII Banner（<code>startup_banner.py:31</code>）均直接读取该常量打印 <code>v3.1.0</code>。真 8 月旧版 <code>tag 3.1.0</code> 日志在 <code>1015</code> 行、仅 12 个字段，当时甚至尚未合入 <code>kv_conductor</code> 与 SHM 多进程热路径。
-              </li>
-            </ul>
-          </div>
+        <h4>3.1 一行真实日志看懂全部调度字段（以客户截图第 4 行为例）</h4>
+        <div class="raw-log-bar" aria-label="客户截图第4行日志">
+          <code>[InferenceWorker-0 pid=101] INFO 12-16 04:43:51 [scheduler][scheduler_client.py:2085] scheduled role=prefill req_id=1973... <span class="hl-tok">input_tokens=1818</span> <span class="hl-ep">instance=2 endpoint=0</span> <span class="hl-pol">policy=kv_cache_affinity</span> <span class="hl-hit">matched=1408 npu(hbm)=1408</span> <span class="hl-cpu">cpu(dram)=0 disk=0</span> <span class="hl-load">load=103840.0 committed=410.0 score=109373.4</span> fast_path=True repicked=False proposed=2-0 hit_rate=0.7744...</code>
         </div>
 
-        <!-- 向导师汇报的 3 句话核心摘要 -->
-        <div class="card mentor-card">
-          <div class="card-header-flex">
-            <div>
-              <span class="eyebrow-tag">可直接照念 / 发微信汇报</span>
-              <h4>🎯 向导师汇报的 3 句话核心摘要（技术闭环版）</h4>
-            </div>
-            <button class="copy-btn copy-btn-primary" data-copy-target="mentorReportText">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-              <span>一键复制汇报话术</span>
-            </button>
-          </div>
-          <div id="mentorReportText" class="script-box">1.【纯 HBM 亲和确实已生效，代码链路无阻断 Bug】：从日志 scheduler_client.py:2085（锁定 11.27~12.04 的 3.3.0b2 窗口，__init__.py 硬编码显示 3.1.0）逐行核验，HBM 命中块（1024/1408/5632）已正常建树查询，vLLM External LB（--data-parallel-rank）100% 直连目标 DP 专属 HBM，从 MemCache 拉回的 73% KV 块也会 100% 回填本卡 HBM APC 并上报 BlockStored 事件（纯 HBM 亲和下 cpu(dram)=0 属正常预期）。
-
-2.【零收益的头号调度根因——配置默认 load_weight=1.0 引发数学上 100% 退化为 load_balance】：纯 HBM 亲和下 Coordinator 的 SHM 账本只扣除了 HBM 命中，不知道引擎侧还有额外 53%（总计 73%）会在 MemCache 免算命中，30k~59k 大请求向账本砸入 +3万~5.8万虚高 active_tokens；在默认 load_weight=1.0 下，DP 间动辄数万的虚高账面负载差彻底淹没千级 HBM 命中权重，导致客户截图 14/14 条（100%）请求的最终选点与纯 load_balance 一模一样（第 10 行甚至因 9657 账面差直接放弃了 2-0 的 HBM 命中而分流给 0 命中的 2-1）。
-
-3.【物理容量边界与立即落地动作】：高峰期单 DP 在途积压 10万+ tokens 且大请求秒级冲刷 HBM LRU 空闲窗口，仅最热的 20% 高频公共前缀（1408 tokens System Prompt）早已在各 DP 同质化常驻，2.9s TTFT 由算力排队主导（MemCache 已兑现 >95% 免重算红利）。下一步让客户执行 curl /workers 核查 Prefill 实例拓扑与配置，立即将 kv_affinity.load_weight 从 1.0 下调至 0.1（配 hit_rate_threshold: 0.05），同时核查 PYTHONHASHSEED=0、Render 分词及 kv-conductor CPU 配额；若全集群仅 1P×2DP 则同步扩容 Prefill 实例数。</div>
-        </div>
-      </section>
-
-      <!-- ================================================================= -->
-      <!-- 模块二：架构与缓存流向图解 -->
-      <!-- ================================================================= -->
-      <section id="mod-2" class="content-section">
-        <div class="section-header">
-          <span class="section-index">MODULE 02</span>
-          <h3 class="section-title">架构与缓存流向图解（为什么策略来回切？为什么 3 个指标都不变？）</h3>
-          <p class="section-subtitle">一张图看清请求从 Coordinator 到 vLLM-Ascend 两级缓存的真实生命周期，彻底打消“是不是没转发到对应卡 / 池化拉回没进 HBM”的疑虑。</p>
-        </div>
-
-        <!-- 全链路 SVG 架构图 -->
-        <div class="card svg-diagram-card">
-          <div class="card-title-row">
-            <h4>🗺️ MindIE-Motor + vLLM-Ascend 0.30.0 纯 HBM 亲和叠加 MemCache 全链路流向图</h4>
-            <span class="pill pill-green">100% 源码核验路径</span>
-          </div>
-
-          <div class="svg-container" role="img" aria-label="MindIE-Motor 与 vLLM-Ascend 纯 HBM KV 亲和与 MemCache 缓存数据流向图">
-            <svg viewBox="0 0 1120 430" class="arch-svg" xmlns="http://www.w3.org/2000/svg">
-              <defs>
-                <marker id="arrowPrimary" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--svg-accent)" />
-                </marker>
-                <marker id="arrowSuccess" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--svg-success)" />
-                </marker>
-                <marker id="arrowWarn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--svg-warn)" />
-                </marker>
-                <marker id="arrowDanger" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--svg-danger)" />
-                </marker>
-              </defs>
-
-              <!-- Step 1: Request & Render -->
-              <rect x="16" y="42" width="175" height="125" rx="12" class="svg-box" />
-              <text x="30" y="68" class="svg-step-tag">① 入口与统一分词</text>
-              <text x="30" y="92" class="svg-box-title">User Request</text>
-              <text x="30" y="114" class="svg-box-text">Coordinator 默认启用</text>
-              <text x="30" y="132" class="svg-box-text">Render 生成唯一 token_ids</text>
-              <text x="30" y="150" class="svg-box-code">token-only Prefill 直传</text>
-
-              <!-- Arrow 1 -> 2 -->
-              <line x1="191" y1="104" x2="228" y2="104" stroke="var(--svg-accent)" stroke-width="2.2" marker-end="url(#arrowPrimary)" />
-
-              <!-- Step 2: Coordinator & KV Conductor -->
-              <rect x="232" y="24" width="248" height="168" rx="12" class="svg-box svg-box-accent" />
-              <text x="248" y="50" class="svg-step-tag">② 控制面前缀查树 &amp; 仲裁</text>
-              <text x="248" y="74" class="svg-box-title">Coordinator ⇄ KV Conductor</text>
-              <text x="248" y="96" class="svg-box-text">查全集群 P DP HBM 前缀树 (block=128)</text>
-              <text x="248" y="116" class="svg-box-ok">● 首块命中 → policy=kv_cache_affinity</text>
-              <text x="248" y="135" class="svg-box-warn">● 首块全未中 → NoWorkers 回退 LB</text>
-              <rect x="246" y="146" width="220" height="34" rx="6" class="svg-inner-alert" />
-              <text x="254" y="167" class="svg-alert-text">盲区: SHM 账本未扣 73% 池化免算量!</text>
-
-              <!-- Arrow 2 -> 3 -->
-              <line x1="480" y1="104" x2="522" y2="104" stroke="var(--svg-accent)" stroke-width="2.2" marker-end="url(#arrowPrimary)" />
-
-              <!-- Step 3: External LB Dedicated DP -->
-              <rect x="526" y="34" width="224" height="148" rx="12" class="svg-box" />
-              <text x="542" y="60" class="svg-step-tag">③ 1:1 专属端口直连 (无二次转发)</text>
-              <text x="542" y="84" class="svg-box-title">vLLM External LB 模式</text>
-              <text x="542" y="106" class="svg-box-code">--port &lt;business_port&gt;</text>
-              <text x="542" y="125" class="svg-box-code">--data-parallel-rank 0 / 1</text>
-              <text x="542" y="147" class="svg-box-text">每 DP 独立进程 + 独立 EngineCore</text>
-              <text x="542" y="165" class="svg-box-ok">选 2-0 就 100% 落入 2-0 HBM</text>
-
-              <!-- Arrow 3 -> 4 -->
-              <line x1="750" y1="104" x2="792" y2="104" stroke="var(--svg-accent)" stroke-width="2.2" marker-end="url(#arrowPrimary)" />
-
-              <!-- Step 4: L1 HBM BlockPool -->
-              <rect x="796" y="24" width="308" height="168" rx="12" class="svg-box svg-box-hbm" />
-              <text x="812" y="50" class="svg-step-tag">④ 引擎第 1 级查找：本卡 HBM (L1)</text>
-              <text x="812" y="74" class="svg-box-title">vllm-ascend HBM BlockPool (APC)</text>
-              <text x="812" y="97" class="svg-box-ok">★ 本地 HBM 命中率：20%</text>
-              <text x="812" y="117" class="svg-box-text">高频 1408 tokens 公共 System Prompt</text>
-              <text x="812" y="135" class="svg-box-text">每秒被 touch()，在所有 DP 同质常驻</text>
-              <text x="812" y="157" class="svg-box-warn">剩余 80% HBM Miss → 断点续查全局池 ↓</text>
-
-              <!-- Arrow 4 -> 5 (HBM Miss -> MemCache) -->
-              <line x1="910" y1="192" x2="910" y2="242" stroke="var(--svg-warn)" stroke-width="2.2" marker-end="url(#arrowWarn)" />
-              <text x="796" y="222" class="svg-edge-label">80% 未命中断点续查</text>
-
-              <!-- Arrow 5 -> 4 (MemCache DMA pull -> cache_full_blocks) -->
-              <line x1="990" y1="242" x2="990" y2="194" stroke="var(--svg-success)" stroke-width="2.2" marker-end="url(#arrowSuccess)" />
-              <text x="998" y="222" class="svg-edge-label-ok">回填 HBM APC</text>
-
-              <!-- Step 5: L2 Global MemCache Pool -->
-              <rect x="756" y="246" width="348" height="156" rx="12" class="svg-box svg-box-pool" />
-              <text x="772" y="272" class="svg-step-tag">⑤ 引擎第 2 级查找：全局共享池 (L2 数据面)</text>
-              <text x="772" y="296" class="svg-box-title">AscendStoreConnector (MemCache DRAM)</text>
-              <text x="772" y="319" class="svg-box-ok">★ 池化命中率：73% (ms~10ms 级高速拉取)</text>
-              <text x="772" y="339" class="svg-box-text">跨节点全局共享 → 路由选 2-0 或 2-1 都能命中!</text>
-              <text x="772" y="358" class="svg-box-text">拉回块调用 allocate_slots → cache_full_blocks()</text>
-              <text x="772" y="378" class="svg-box-code">100% 写入 HBM APC 并上报 ZMQ BlockStored</text>
-
-              <!-- Step 6: Big Request LRU Eviction & ZMQ Events back to Conductor -->
-              <rect x="232" y="246" width="484" height="156" rx="12" class="svg-box svg-box-danger" />
-              <text x="248" y="272" class="svg-step-tag">⑥ 高峰期秒级 LRU 洗牌 &amp; TTFT 2.9s 瓶颈真相</text>
-              <text x="248" y="296" class="svg-box-title">30k~59k 大请求冲刷 + 单 DP 10万+ 排队</text>
-              <text x="248" y="318" class="svg-box-text">1. Pull 传输 delay_free_blocks=True 锁住长请求数百个 HBM 块</text>
-              <text x="248" y="338" class="svg-box-text">2. 空闲 LRU 窗口仅几万 tokens，1~2 条大请求几秒内冲刷一轮</text>
-              <text x="248" y="358" class="svg-box-danger-text">3. 多轮历史被挤出 HBM → 发 BlockRemoved 从 Conductor 树秒删</text>
-              <text x="248" y="378" class="svg-box-warn">4. TTFT 2.9s = 10万+ active_tokens 算力排队 + 27% 全新重算</text>
-
-              <!-- Arrow 4/5 -> 6 and 6 -> 2 (ZMQ BlockStored / BlockRemoved) -->
-              <line x1="756" y1="324" x2="720" y2="324" stroke="var(--svg-danger)" stroke-width="2.2" marker-end="url(#arrowDanger)" />
-              <line x1="356" y1="246" x2="356" y2="196" stroke="var(--svg-danger)" stroke-width="2.2" stroke-dasharray="5,4" marker-end="url(#arrowDanger)" />
-              <text x="366" y="224" class="svg-edge-label-danger">ZMQ: BlockStored / BlockRemoved 实时更新前缀树</text>
-            </svg>
-          </div>
+        <div class="field-table-wrap">
+          <table class="clean-table">
+            <thead>
+              <tr>
+                <th style="width: 26%">日志字段</th>
+                <th>准确工程含义与针对本题的诊断结论</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>[scheduler_client.py:2085]</code></td>
+                <td>
+                  <strong>代码版本精确锚点：</strong>这行日志位于第 <code>2085</code> 行且包含 22 个字段，在 Git 提交历史上唯一锁定 Coordinator 处于 <strong><code>2026-11-27 ~ 2026-12-04</code></strong> 构建窗口（对应官方 <strong><code>MindIE-Motor 3.3.0b2</code></strong> 镜像，<code>master: 61e5afe7..0476b98e~1</code>）。<br />
+                  <span class="inline-note">注：若客户执行 <code>pip show motor</code> 或看启动 Banner 显示 <code>3.1.0</code>，是因为源码 <code>motor/__init__.py</code> 中 <code>__version__ = "3.1.0"</code> 常量长期未递增，并非 8 月的旧版 <code>3.1.0</code>。</span>
+                </td>
+              </tr>
+              <tr>
+                <td><code>input_tokens=1818</code></td>
+                <td>当前请求经分词后的输入总长度为 <strong>1,818 个 token</strong>（截图中短请求约 422~2,059 tokens，长请求高达 17,993 ~ 59,174 tokens）。</td>
+              </tr>
+              <tr>
+                <td><code>instance=2 endpoint=0</code><br /><code>proposed=2-0</code></td>
+                <td>请求最终被分配到<strong>编号为 2 的 Prefill 实例下的第 0 号 DP 进程</strong>（简称 <code>2-0</code>）。截图中全部 14 条请求均落在 <code>2-0</code>（13 条）和 <code>2-1</code>（1 条），通过下文的评分斜率可严格证出 <code>instance=2</code> 仅有 2 个 DP（<code>DP=2</code>）。</td>
+              </tr>
+              <tr>
+                <td><code>policy=kv_cache_affinity</code><br />与 <code>policy=load_balance</code></td>
+                <td>
+                  <strong>解答“为什么两种策略在日志里交替出现”：</strong><br />
+                  这不是全局配置在跳变，而是<strong>单请求级的正常冷前缀回退机制</strong>。KV Conductor 的前缀索引树从第 0 块（前 128 个 token）开始匹配：当某条请求的前 128 个 token 在当前所有 Prefill DP 的 HBM 中均不存在时，KV Conductor 返回空结果，Coordinator 会将该单条请求自动回退至 <code>load_balance</code>（截图中 6 条）；只要任意一个 DP 的 HBM 命中了开头前缀，该请求即走 <code>kv_cache_affinity</code>（截图中 8 条）。
+                </td>
+              </tr>
+              <tr>
+                <td><code>matched=1408</code><br /><code>npu(hbm)=1408</code><br /><code>hit_rate=0.7744...</code></td>
+                <td>
+                  <strong>确认亲和已生效的直接证据：</strong>KV Conductor 准确查出 <code>2-0</code> 的本地 HBM 中已缓存该请求开头的 <strong>1,408 个 token</strong>（恰好为 <code>11 × 128</code> 整块，命中率 <code>1408 / 1818 = 77.45%</code>）。截图中还出现了 <code>matched=5632</code>（44 块）和 <code>1024</code>（8 块），<mark>直接证明引擎 HBM 事件上报、KV Conductor 前缀树构建以及 Coordinator 亲和查询全链路均已正常工作</mark>。
+                </td>
+              </tr>
+              <tr>
+                <td><code>cpu(dram)=0</code><br /><code>disk=0</code></td>
+                <td>
+                  <strong>为什么恒为 0：</strong>客户当前开启的是<strong>纯 HBM（L1）KV 亲和</strong>，未涉及尚未对外发布的 L2 内存池亲和，因此控制面调度日志中 <code>cpu(dram)=0</code>（或在未命中 DP 上显示 <code>None</code>）<strong>完全符合预期，属于正常现象</strong>。73% 的池化命中是由推理引擎数据面直接查询全局 MemCache 完成的。
+                </td>
+              </tr>
+              <tr>
+                <td><code>load=103840.0</code><br /><code>committed=410.0</code></td>
+                <td>
+                  <code>load=103840.0</code> 表示分配本请求前，<code>2-0</code> 账本上累计在途未完成的 token 量已高达 <strong>10.38 万 tokens</strong>（处于重负载排队状态）；<code>committed = 1818 - 1408 = 410.0</code> 表示扣除本地 HBM 命中的 1,408 tokens 后，本次实际新增计入 <code>2-0</code> 在途账本的负载量（分配后 <code>2-0</code> 在途账本变为 <code>104,250.0</code>）。
+                </td>
+              </tr>
+              <tr>
+                <td><code>score=109373.4</code><br /><code>fast_path=True</code></td>
+                <td>
+                  Worker 初选提案 <code>2-0</code> 后，经共享内存原子无锁快路径（<code>fast_path=True</code>）一次校验通过；打印的 <code>score</code> 为提交前的端点负载分（计算式 <code>1.025 × 103840 + 0.025 × 117496 = 109373.4</code>）。仅当多个 Worker 同一毫秒并发修改同一 DP 账本发生冲突时（如截图第 5 行），才会进入权威重试路径（<code>fast_path=False</code>）。
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
 
-        <!-- 四大灵魂拷问通俗精讲 -->
-        <div class="four-q-grid">
-          <div class="card q-card">
-            <div class="q-num">灵魂拷问 01</div>
-            <h4>为什么日志里 <code>load_balance</code> 和 <code>kv_cache_affinity</code> 来回交替出现？</h4>
-            <p>
-              <strong>绝不是配置跳变或策略失效，而是“单请求级首块未命中自动回退”！</strong>
-            </p>
-            <p class="muted-p">
-              <code>kv-conductor</code> 的基数树必须从<strong>第 0 块（前 128 tokens）</strong>连续向下匹配。当一条无公共前缀的独立长文本、或间隔超过十几秒的首块已被挤出所有 DP HBM 时，<code>Indexer::build_response</code> 返回 <code>NoWorkers</code> → HTTP 200 空映射 <code>{"default": {}}</code> → Coordinator 判定 <code>any_instance=False</code>，自动将该单条请求回退给 <code>_LOAD_BALANCE.rank</code> 并在日志打上 <code>policy=load_balance</code>。下一条带热前缀的请求到来时立刻恢复 <code>kv_cache_affinity</code>。
-            </p>
-          </div>
+        <!-- 3.2 导师提醒看日志：Coordinator vs KV Conductor 双日志对比表 -->
+        <div class="dual-log-box">
+          <h4>3.2 导师建议“去查一下日志”——<code>Coordinator</code> 日志与 <code>KV Conductor</code> 日志分别看什么？</h4>
+          <p>
+            客户目前截图发来的<strong>只是 <code>Coordinator</code> 日志里短短 4 秒的 14 行 <code>scheduled</code> 记录</strong>。在定位 KV 亲和问题时，<code>Coordinator</code>（查询与决策方）和 <code>KV Conductor</code>（事件订阅与索引维护方）两份日志各自承担不可替代的排查职责：
+          </p>
 
-          <div class="card q-card">
-            <div class="q-num">灵魂拷问 02</div>
-            <h4>为什么池化命中率 <code>73%</code> 纹丝不动？</h4>
-            <p>
-              <strong>全局共享池与路由选点无关 + 二级统计口径天然耦合！</strong>
-            </p>
-            <p class="muted-p">
-              第一，MemCache 是<strong>跨节点全局共享 DRAM 缓存池</strong>，不管 Coordinator 把请求分给 <code>2-0</code> 还是 <code>2-1</code>，本地 HBM 没命中的块都会通过 <code>AscendStoreConnector</code> 去同一个全局池拉取，总命中集由池内容唯一决定。<br />
-              第二，在 <code>patch_balance_schedule.py:525-526</code> 中，引擎<strong>只对 HBM 未命中的剩余 80% tokens</strong> 查询 MemCache 并统计池化命中率；既然 HBM 命中率停在 20%，池化命中率必然恒为 73%。
-            </p>
-          </div>
-
-          <div class="card q-card">
-            <div class="q-num">灵魂拷问 03</div>
-            <h4>为什么 HBM 命中率 <code>20%</code> 纹丝不动？</h4>
-            <p>
-              <strong>20% 公共前缀全 DP 同质常驻 + 秒级 LRU 洗牌 + <code>load_weight=1.0</code> 调度退化！</strong>
-            </p>
-            <p class="muted-p">
-              高峰期单 DP 积压 10万+ tokens（叠加 Pull 模式 <code>delay_free_blocks=True</code> 锁显存），留给空闲 <code>free_block_queue</code> 的窗口仅几万 tokens，<strong>1~2 条 30k~59k 大请求几秒就洗牌一轮</strong>：最热的 20% 公共前缀（如日志高频出现的 <code>1408</code> tokens System Prompt）每秒被 <code>touch()</code>，在对照组 <code>load_balance</code> 下早就<strong>在所有 DP 的 HBM 里全员常驻</strong>（选谁都是 20%）；而短间隔多轮会话又被默认 <code>load_weight=1.0</code> 按虚高负载打散，无法锁在同一 DP。
-            </p>
-          </div>
-
-          <div class="card q-card">
-            <div class="q-num">灵魂拷问 04</div>
-            <h4>为什么 TTFT <code>2.9s</code> 纹丝不动？</h4>
-            <p>
-              <strong>MemCache 已提前拿走 &gt;95% 免重算红利，2.9s 卡在算力排队而非搬运！</strong>
-            </p>
-            <p class="muted-p">
-              在没有池化时，HBM Miss 意味着“秒级 NPU 暴力重算”；但在开启高速 MemCache（HCCS / UB / RDMA）后，HBM 未命中的那 53% 长尾块只需 <strong>毫秒~十毫秒级 DMA 拉取</strong>，绝大部分免重算加速在对照组就已拿满！当前单 DP 排队高达 10万~16万 tokens，<strong>2.9s TTFT 几乎全由排队等待 <code>T_queue</code> + 27% 全新算力 <code>T_compute</code> 主导</strong>，省下几毫秒 DRAM→HBM 搬运在 2.9s 里完全不可见。
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <!-- ================================================================= -->
-      <!-- 模块三：14 行截图日志逐行精算解剖 & 交互式 load_weight 调度模拟器 -->
-      <!-- ================================================================= -->
-      <section id="mod-3" class="content-section">
-        <div class="section-header">
-          <span class="section-index">MODULE 03</span>
-          <h3 class="section-title">14 行截图日志逐行精算解剖 &amp; 交互式 <code>load_weight</code> 调度模拟器</h3>
-          <p class="section-subtitle">用 Python IEEE-754 浮点精度零误差还原每一行的 SHM 共享内存双端账本 <code>(load0, load1)</code>，亲手拖动滑块见证为什么默认配置会 100% 退化。</p>
-        </div>
-
-        <!-- 醒目核心发现横幅 -->
-        <div class="alert-banner alert-banner-danger">
-          <div class="alert-banner-icon">🚨</div>
-          <div class="alert-banner-body">
-            <h4>震撼数学铁证：客户截图 14/14 条（100%）请求的实际选点与纯 <code>load_balance</code> 完全重合！</h4>
-            <p>
-              在这段真实高峰日志中，开启 HBM KV 亲和<strong>没有改变哪怕 1 条请求的实际路由去向</strong>：第 4~9 行和第 13 行选 <code>2-0</code> 时，<code>2-0</code> 的负载本来就比 <code>2-1</code> 低 <strong>1.1万 ~ 6.2万 tokens</strong>（纯 <code>load_balance</code> 同样 100% 选 <code>2-0</code>）；而<strong>最具决定性的第 10 行</strong>——<code>2-0</code> 明明有 HBM 命中（否则返回空映射回退 <code>load_balance</code>），<code>2-1</code> 完全零命中（<code>matched=0</code>），但仅因 <code>2-1</code> 账面负载（<code>97,134</code>）比 <code>2-0</code>（<code>106,791</code>）低 <code>9,657</code> tokens，默认 <code>load_weight=1.0</code> 就<strong>直接放弃 HBM 命中把请求分流给了 <code>2-1</code></strong>！
-            </p>
-          </div>
-        </div>
-
-        <!-- 公式卡片 & 拓扑数学证明 -->
-        <div class="two-col-grid">
-          <div class="card">
-            <div class="card-title-row">
-              <h4>📐 日志 <code>score=</code> 背后的两条真实源码公式</h4>
-              <span class="pill pill-mono">误差 &lt; 1e-9</span>
-            </div>
-            <div class="formula-block">
-              <div class="formula-label">① 快路径 / 负载均衡路径（第 1~4、6~14 行，<code>cas_add</code> 提交前计算）</div>
-              <div class="formula-math">
-                <code>score(2, e) = L_e + 0.05 × (L_0 + L_1) / 2 = 1.025·L_e + 0.025·L_other</code>
-              </div>
-              <p class="formula-note">
-                出处：<code>LoadBalancePolicy.calculate_endpoint_score</code>（<code>load_balance.py:24,84</code>，实例均值权重 <code>0.05</code>；<code>Workload</code> 仅含 <code>active_tokens</code>）。如第 4 行：<code>1.025×103840 + 0.025×117496 = 109373.4</code>，随后 CAS 原子写入 <code>+410.0</code> 得 <code>104250.0</code>。
-              </p>
-            </div>
-            <div class="formula-block">
-              <div class="formula-label">② CAS 冲突重试权威路径（仅第 5 行 <code>fast_path=False</code>）</div>
-              <div class="formula-math">
-                <code>score_auth = (isl - matched) + (1.025·L_0_fresh + 0.025·L_1)</code>
-              </div>
-              <p class="formula-note">
-                出处：Worker-3 与第 4 行 Worker-0 并发读到旧快照 <code>103840.0</code>（故日志 <code>load=</code> 仍打印缓存的初选快照 <code>103840.0</code>），首次 CAS 因第 4 行抢先提交 <code>+410</code> 返回 <code>STATUS_CHANGED</code>，刷新 SHM（<code>L_0=104250</code>）走 <code>select_affinity_global</code>：<code>(1855-1408) + 109793.65 = 110240.65</code>！
-              </p>
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="card-title-row">
-              <h4>🏗️ 为什么全落 <code>instance=2</code>？拓扑双重数学锁定</h4>
-              <span class="pill pill-blue">严格 DP = 2</span>
-            </div>
-            <ul class="detail-list">
-              <li>
-                <strong>Controller 实例 ID 从 <code>1</code> 起算（不存在 <code>instance=0</code>）：</strong>
-                <code>instance_assembler.py:83,317</code> 中 <code>self.ins_id_cnt = 1</code> 单调递增且 P/D 全角色共享。标准 1P1D 部署下先注册的 Decode 为 <code>instance=1</code>，后注册的 Prefill 即为 <code>instance=2</code>。
-              </li>
-              <li>
-                <strong>斜率严格证明 <code>instance=2</code> 仅有 2 个 DP（<code>2-0</code>, <code>2-1</code>）：</strong>
-                由第 1→2 行（<code>Δscore / committed = 2110.475 / 2059 = 1.025</code>）、第 6→7 行（<code>510.45 / 498 = 1.025</code>）、第 11→12 行三次独立解出 <code>1 + 0.05 / N_ep = 1.025 ⇒ N_ep = 2</code>！
-              </li>
-              <li>
-                <strong>全集群 Prefill 规模的两种严谨现场情形（需 <code>curl /workers</code> 一秒定性）：</strong><br />
-                • <strong>高概率情形 A（全集群仅 <code>1P × 2DP</code>）</strong>：4 秒内 <code>2-0</code> 从 <code>30,738</code> 暴涨至 <code>130,154</code>，6 次全局 <code>load_balance</code> 最低分仍在 <code>instance=2</code>，说明大概率仅此 1 个 P 实例（需扩容 P 实例）。<br />
-                • <strong>待排查情形 B（有 <code>2P/4P × 2DP</code> 但高峰其余 P 实例均压在 <code>&gt;130k</code> 或未注册进 Conductor）</strong>：若其实有多 P 实例，调小 <code>load_weight: 0.1</code> 即可立即释放多实例 HBM 亲和收益！
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        <!-- 14 行 SHM 账本交互式精算表 -->
-        <div class="card ledger-card">
-          <div class="card-header-flex">
-            <div>
-              <h4>📊 客户 14 行截图日志 SHM 账本零误差还原表（点击任意一行展开逐行精算解读）</h4>
-              <p class="card-sub-hint">已标注全部数值反演过程与截图 OCR 识别误差标签；点击行可查看该行底层代码流转细节。</p>
-            </div>
-            <div class="filter-pills" role="tablist" aria-label="日志筛选">
-              <button class="filter-btn active" data-filter="all" type="button">全部 (14)</button>
-              <button class="filter-btn" data-filter="affinity" type="button">kv_cache_affinity (8)</button>
-              <button class="filter-btn" data-filter="lb" type="button">load_balance 回退 (6)</button>
-              <button class="filter-btn" data-filter="ocr" type="button">含 OCR 数值勘误 / 关键行</button>
-            </div>
-          </div>
-
-          <div class="table-scroll">
-            <table class="ledger-table" id="ledgerTable">
+          <div class="compare-table-wrap">
+            <table class="clean-table">
               <thead>
                 <tr>
-                  <th>行</th>
-                  <th>时间 / Worker</th>
-                  <th>选点</th>
-                  <th>Policy</th>
-                  <th class="num-col"><code>isl</code></th>
-                  <th class="num-col"><code>matched</code></th>
-                  <th class="num-col">仲裁前真实 <code>(load0, load1)</code></th>
-                  <th class="num-col">真实 <code>committed</code></th>
-                  <th class="num-col">公式精算 <code>score</code></th>
-                  <th><code>fast_path</code></th>
-                  <th>对比纯 LB</th>
+                  <th style="width: 18%">日志所属组件</th>
+                  <th style="width: 24%">该组件在亲和链路中的角色</th>
+                  <th style="width: 32%">必须在日志里检索的关键字</th>
+                  <th style="width: 26%">能帮我们确认或排除什么问题</th>
                 </tr>
               </thead>
-              <tbody id="ledgerTbody">
-                <!-- 由 app.js 渲染可展开的 14 行零误差数据 -->
+              <tbody>
+                <tr>
+                  <td><strong>1. Coordinator 日志</strong><br /><span class="inline-note">（客户已截了 14 行，还需看启动期与异常行）</span></td>
+                  <td>将请求分词、向 KV Conductor 发起 HTTP 查询、结合在途负载打分选点并转发请求。</td>
+                  <td>
+                    • <code>HBM DP registered</code> / <code>registration failed</code><br />
+                    • <code>dp_stats</code><br />
+                    • <code>Render</code> / <code>tokenization failed</code><br />
+                    • <code>query conductor circuit OPEN</code>
+                  </td>
+                  <td>
+                    1. 确认集群到底注册了<strong>几个 Prefill 实例和 DP</strong>（是只有 <code>instance=2</code>，还是有其他实例）；<br />
+                    2. 排除分词报错回退导致 Token ID 与引擎不一致；<br />
+                    3. 排除因查询 KV Conductor 连续 3 次 &gt;3s 超时触发<strong>30 秒熔断（强制全量退回 <code>load_balance</code>）</strong>。
+                  </td>
+                </tr>
+                <tr class="highlight-tr">
+                  <td><strong>2. KV Conductor 日志</strong><br /><span class="inline-note">（客户尚未提供，导师重点想看的索引源头！）</span></td>
+                  <td>通过 ZMQ 持续订阅所有 <code>vllm-ascend</code> Prefill DP 进程的 HBM <code>BlockStored</code> / <code>BlockRemoved</code> 事件，维护前缀索引树。</td>
+                  <td>
+                    • <code>worker registered</code><br />
+                    • <code>ZMQ subscriber connected</code> / <code>ZMQ connect failed</code><br />
+                    • <code>reason="block_size_mismatch"</code><br />
+                    • <code>msgpack parse error</code> / <code>apply_error</code>
+                  </td>
+                  <td>
+                    1. <strong>最关键：</strong>确认每个 Prefill DP 是否完成注册且 ZMQ 事件端口（<code>5557 + dp_rank</code>）真正连通；若未连通，该实例在索引树中永远是 0 命中；<br />
+                    2. 排除引擎上报事件的 <code>block_size</code> 与配置的 <code>128</code> 不一致或端口填错导致事件被丢弃。
+                  </td>
+                </tr>
               </tbody>
             </table>
           </div>
         </div>
 
-        <!-- 截图 8 处 OCR 识别误差勘误折叠/卡片 -->
-        <div id="ocr-errata-card" class="card">
-          <div class="card-title-row">
-            <h4>🔍 截图 OCR 识别误差全集勘误（共 4 类格式键名/漏字 + 4 处数值误识，源码 + 双重方程锁死）</h4>
-            <span class="pill pill-amber">新人核对截图必看，避免被假字段误导</span>
-          </div>
-          <div class="ocr-grid">
-            <div class="ocr-item">
-              <span class="ocr-tag">键名误识 1~3</span>
-              <strong><code>scores=</code> / <code>disk(None)</code> / <code>affs=None</code></strong>
-              <p>对照 <code>scheduler_client.py:2086-2088</code> 格式串，真实输出为 <code>score=</code>（全 14 行）、<code>disk=None</code>、<code>aff=None</code>（第 1~3、10~12、14 行，受前文 <code>npu(hbm)=None</code> 括号诱导）。</p>
-            </div>
-            <div class="ocr-item">
-              <span class="ocr-tag">整段漏字 4</span>
-              <strong>第 4~9、13 行漏掉 <code>prio=None aff=None</code></strong>
-              <p>当 <code>hit_rate</code> 为 18 位长浮点数时，OCR 在 <code>hit_rate=...</code> 与 <code>reason=None</code> 之间跳字漏识别了这两个字段。</p>
-            </div>
-            <div class="ocr-item">
-              <span class="ocr-tag">数值勘误 5 &amp; 6</span>
-              <strong>第 4 行与第 6 行 <code>hit_rate</code> 1位数字误识</strong>
-              <p>第 4 行 <code>1408/1818</code> 真实为 <code>0.7744774477447744</code>（OCR <code>0.7447...</code> 漏了第二个 7）；第 6 行 <code>1408/1906</code> 真实为 <code>0.7387198321091291</code>（OCR <code>0.7587...</code> 把 3 误识为 5）。</p>
-            </div>
-            <div class="ocr-item">
-              <span class="ocr-tag">数值勘误 7</span>
-              <strong>第 8 行 <code>committed=687.0 → 684.0</code></strong>
-              <p><code>6316 - 5632 = 684.0</code>（OCR 把 4 误识为 7），且第 9 行 <code>load=106337.0 = 105653.0 + 684.0</code> 二次锁死真实值必为 <code>684.0</code>；同行 <code>hit_rate</code> 尾部为 <code>...796707</code>。</p>
-            </div>
-            <div class="ocr-item ocr-item-wide">
-              <span class="ocr-tag ocr-tag-hot">关键甄别 8</span>
-              <strong>第 10 行：<code>npu(hbm)=None</code> 是真代码输出，但 <code>load=None</code> 是 OCR 误识（真实必为 <code>load=97134.0</code>）！</strong>
-              <p>
-                <code>2-1</code> 无命中不在 <code>dp_map</code> 中，<code>_matched_raw_for_endpoint</code> 返回整数 <code>0</code>（非 dict），故 <code>npu(hbm)=None cpu(dram)=None disk=None</code> 是真实输出；但 <code>matched=0</code> 证明四元组存在，<code>load_cost</code> 必为 <code>float</code>（OCR 被前面连续三个 <code>None</code> 同化）。由 <code>1.025 × 97134.0 + 0.025 × 106791.0 = 102232.125</code> 与第 11~14 行 <code>97134.0 + 30531.0 = 127665.0</code> 双向唯一锁定真实原值为 <strong><code>load=97134.0</code></strong>！
-              </p>
-            </div>
-          </div>
-        </div>
+        <!-- 3.3 KV Conductor 7 种日志现象排障速查表 -->
+        <div class="conductor-guide-box">
+          <h4>3.3 深度实战：《KV Conductor 7 种日志现象排障速查表》</h4>
+          <p>
+            拿到客户的 <code>kv-conductor</code> 日志与 <code>GET /workers</code> 输出后，直接对照下表中的 7 种典型日志现象，即可精确定位事件订阅与前缀索引状态（日志原文来自 <code>registry.rs</code>、<code>zmq_subscriber.rs</code> 与 <code>events/vllm.rs</code>）：
+          </p>
 
-        <!-- 交互式 load_weight 调度模拟器 -->
-        <div id="simulator-card" class="card simulator-card">
-          <div class="card-header-flex">
-            <div>
-              <span class="eyebrow-tag">INTERACTIVE UNIFIED SCORE SIMULATOR</span>
-              <h4>🎛️ 交互式 <code>load_weight</code> 调度模拟器（亲手验证为什么调到 <code>0.1</code> 就能破局）</h4>
-              <p class="card-sub-hint">
-                底层公式（<code>kv_cache_affinity.py:683</code>）：<code>Unified Score(e) = (isl - matched_e) + load_weight × load_e</code>（分数<strong>越低越优</strong>）。
-              </p>
-            </div>
-            <div class="preset-btns">
-              <button class="preset-btn active" data-preset="row10" type="button">预置 1：截图第 10 行真实还原</button>
-              <button class="preset-btn" data-preset="multiturn" type="button">预置 2：典型多轮长会话 (matched=5632)</button>
-              <button class="preset-btn" data-preset="cold59k" type="button">预置 3：第 13 行 59k 超长冷请求 (门控演示)</button>
-            </div>
-          </div>
-
-          <div class="sim-layout">
-            <!-- 左侧控制面板 -->
-            <div class="sim-controls">
-              <div class="slider-group slider-group-highlight">
-                <div class="slider-label-row">
-                  <label for="simLoadWeight"><strong><code>load_weight</code>（负载惩罚权重）</strong></label>
-                  <span class="slider-val-badge" id="simLoadWeightVal">1.00</span>
-                </div>
-                <input type="range" id="simLoadWeight" min="0.05" max="1.00" step="0.01" value="1.00" />
-                <div class="quick-weight-btns">
-                  <button type="button" class="qw-btn" data-weight="1.00">1.00 (默认退化)</button>
-                  <button type="button" class="qw-btn" data-weight="0.27">0.27 (扣池化折算)</button>
-                  <button type="button" class="qw-btn qw-btn-rec" data-weight="0.10">0.10 (推荐黄金值)</button>
-                  <button type="button" class="qw-btn" data-weight="0.05">0.05 (强亲和)</button>
-                </div>
-              </div>
-
-              <div class="slider-group">
-                <div class="slider-label-row">
-                  <label for="simThreshold"><code>hit_rate_threshold</code>（低命中回退门控）</label>
-                  <span class="slider-val-badge slider-val-muted" id="simThresholdVal">0.00 (默认关闭)</span>
-                </div>
-                <input type="range" id="simThreshold" min="0.00" max="0.20" step="0.01" value="0.00" />
-                <div class="quick-weight-btns">
-                  <button type="button" class="qt-btn" data-thresh="0.00">0.00 (客户当前默认)</button>
-                  <button type="button" class="qt-btn" data-thresh="0.05">0.05 (推荐防大冷请求怼爆)</button>
-                </div>
-              </div>
-
-              <div class="sim-inputs-grid">
-                <div class="input-field full-span">
-                  <label for="simIsl">当前请求输入长度 <code>isl (input_tokens)</code></label>
-                  <input type="number" id="simIsl" value="30531" min="128" max="131072" step="1" />
-                </div>
-                <div class="input-field">
-                  <label for="simLoad0"><code>DP 2-0</code> 账面 <code>load</code> (有缓存)</label>
-                  <input type="number" id="simLoad0" value="106791" min="0" max="500000" step="100" />
-                </div>
-                <div class="input-field">
-                  <label for="simMatch0"><code>DP 2-0</code> HBM <code>matched</code></label>
-                  <input type="number" id="simMatch0" value="1408" min="0" max="131072" step="128" />
-                </div>
-                <div class="input-field">
-                  <label for="simLoad1"><code>DP 2-1</code> 账面 <code>load</code> (无缓存)</label>
-                  <input type="number" id="simLoad1" value="97134" min="0" max="500000" step="100" />
-                </div>
-                <div class="input-field">
-                  <label for="simMatch1"><code>DP 2-1</code> HBM <code>matched</code></label>
-                  <input type="number" id="simMatch1" value="0" min="0" max="131072" step="128" />
-                </div>
-              </div>
-            </div>
-
-            <!-- 右侧实时条形图与结论面板 -->
-            <div class="sim-results">
-              <div id="simVerdictBox" class="sim-verdict">
-                <!-- JS 动态填充赢家与翻转提示 -->
-              </div>
-
-              <div class="sim-bars">
-                <!-- DP 2-0 条形 -->
-                <div class="sim-bar-card" id="simCard0">
-                  <div class="sim-bar-header">
-                    <div>
-                      <span class="dp-title">Endpoint <code>2-0</code>（HBM 已缓存前缀）</span>
-                      <span class="winner-pill" id="winnerPill0">🏆 最终选中</span>
-                    </div>
-                    <div class="sim-total-score" id="simScore0">135,914.0</div>
-                  </div>
-                  <div class="stacked-bar-track">
-                    <div class="stacked-seg seg-prefill" id="barPrefill0" style="width: 21%"></div>
-                    <div class="stacked-seg seg-load" id="barLoad0" style="width: 79%"></div>
-                  </div>
-                  <div class="sim-bar-breakdown" id="simBreak0">
-                    prefill_cost: 29,123.0 + weighted_load: 106,791.0
-                  </div>
-                </div>
-
-                <!-- DP 2-1 条形 -->
-                <div class="sim-bar-card" id="simCard1">
-                  <div class="sim-bar-header">
-                    <div>
-                      <span class="dp-title">Endpoint <code>2-1</code>（无 HBM 命中，账面略闲）</span>
-                      <span class="winner-pill" id="winnerPill1">🏆 最终选中</span>
-                    </div>
-                    <div class="sim-total-score" id="simScore1">127,665.0</div>
-                  </div>
-                  <div class="stacked-bar-track">
-                    <div class="stacked-seg seg-prefill" id="barPrefill1" style="width: 24%"></div>
-                    <div class="stacked-seg seg-load" id="barLoad1" style="width: 76%"></div>
-                  </div>
-                  <div class="sim-bar-breakdown" id="simBreak1">
-                    prefill_cost: 30,531.0 + weighted_load: 97,134.0
-                  </div>
-                </div>
-              </div>
-
-              <div class="sim-legend-row">
-                <span><i class="legend-dot dot-prefill"></i> 本次剩余计算代价 <code>isl - matched</code></span>
-                <span><i class="legend-dot dot-load"></i> 折算后排队账面代价 <code>load_weight × load</code></span>
-              </div>
-
-              <div class="sim-math-insight" id="simMathInsight">
-                <!-- JS 动态填充临界权重 w* 与物理含义 -->
-              </div>
-            </div>
+          <div class="compare-table-wrap">
+            <table class="clean-table">
+              <thead>
+                <tr>
+                  <th style="width: 8%">序号</th>
+                  <th style="width: 30%">KV Conductor 日志现象与 <code>/workers</code> 表现</th>
+                  <th style="width: 28%">代表的工程含义与根因</th>
+                  <th style="width: 34%">对应的验证与解决方法</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>情况 1</strong><br /><span class="badge-inline badge-ok">正常基准</span></td>
+                  <td>
+                    出现 <code>worker registered</code> + <code>ZMQ subscriber connected</code>，且 <code>GET /workers</code> 中 <code>total_blocks &gt; 0</code>
+                  </td>
+                  <td>
+                    <strong>注册与事件流均正常：</strong>需核对 <code>worker registered</code> 条数是否等于 <code>Prefill 实例数 × DP 数</code>、<code>num_endpoints &gt;= 1</code>，且注册的 <code>model</code> 标识与查询请求一致。
+                  </td>
+                  <td>
+                    索引链路健康。若压测仍无亲和收益，直接转入第四章调小 <code>kv_affinity.load_weight</code>（设为 <code>0.1</code>）并检查 Prefill 实例规模。
+                  </td>
+                </tr>
+                <tr>
+                  <td><strong>情况 2</strong><br /><span class="badge-inline badge-err">无注册</span></td>
+                  <td>
+                    日志中<strong>没有任何 <code>worker registered</code></strong>，<code>GET /workers</code> 返回空列表
+                  </td>
+                  <td>
+                    1. <code>kv_conductor_config.http_server_port</code> 或 <code>conductor_service</code> 地址未配通，Coordinator 无法访问 Conductor；<br />
+                    2. <strong><code>kv-conductor</code> Pod 曾单独重启过</strong>，内存注册表清空，而 Coordinator 默认未开启周期补注册。
+                  </td>
+                  <td>
+                    1. 在 Coordinator 容器内测试 <code>curl http://&lt;conductor&gt;:13333/health</code> 连通性；<br />
+                    2. 重启 Coordinator 触发重新注册，或在 <code>kv_conductor_config</code> 中配置 <code>"re_register_interval_sec": 30</code> 开启周期自动补注册。
+                  </td>
+                </tr>
+                <tr>
+                  <td><strong>情况 3</strong><br /><span class="badge-inline badge-err">连接失败</span></td>
+                  <td>
+                    反复打印 <code>ZMQ connect failed</code> 或 <code>ZMQ recv error</code>
+                  </td>
+                  <td>
+                    1. Prefill 引擎未开启 <code>kv-events-config</code>；<br />
+                    2. <code>endpoint</code> 误写成了回环地址 <code>tcp://127.0.0.1:5557</code>（跨容器不可达）而非 <code>tcp://*:5557</code>；<br />
+                    3. 同节点多 DP 端口 <code>5557 + dp_rank</code> 冲突或被 K8s NetworkPolicy 拦截。
+                  </td>
+                  <td>
+                    检查所有 Prefill 实例 <code>engine_config.kv-events-config</code>，确保 <code>enable_kv_cache_events: true</code>、<code>endpoint: "tcp://*:5557"</code>，并确认 Conductor Pod 到各 Prefill Pod 的 <code>5557 ~ 5557+DP</code> 端口可达。
+                  </td>
+                </tr>
+                <tr>
+                  <td><strong>情况 4</strong><br /><span class="badge-inline badge-warn">块大小不匹配</span></td>
+                  <td>
+                    打印告警 <code>kv_event dropped ... reason="block_size_mismatch"</code>
+                  </td>
+                  <td>
+                    需区分两种子情形：<br />
+                    • <strong>正常次组丢弃：</strong>双注意力组模型（如 DeepSeek-V4 的 C128 组粒度 4096）次组事件被丢弃属预期设计，此时主组 128 正常入树，<code>total_blocks</code> 会持续增长；<br />
+                    • <strong>主组全丢（异常）：</strong>混合线性注意力模型或开启 DCP / <code>mxfp8</code> 后，主注意力组实际事件 <code>block_size</code> 已变为 512 / 1152 等而非 128，导致所有事件被丢弃，<code>total_blocks</code> 恒为 0。
+                  </td>
+                  <td>
+                    观察 <code>GET /workers</code> 中 <code>total_blocks</code> 是否随请求增长：若恒为 0，读取告警日志中打印的主注意力组实际 <code>block_size</code> 值，将顶层 <code>kv_conductor_config.block_size</code> 修改为该实际值并重启 Conductor。
+                  </td>
+                </tr>
+                <tr>
+                  <td><strong>情况 5</strong><br /><span class="badge-inline badge-err">协议解析错</span></td>
+                  <td>
+                    打印 <code>expected 3-part message</code> 或 <code>msgpack parse error</code>
+                  </td>
+                  <td>
+                    ZMQ 消息帧格式不匹配：<code>kv-events-config.topic</code> 配置异常，或将订阅 <code>endpoint</code> 端口误填成了引擎的 HTTP 业务端口 / PD 传输的 <code>kv_port</code>。
+                  </td>
+                  <td>
+                    核对 Prefill 引擎 <code>kv-events-config</code>，确保 <code>publisher: "zmq"</code>、<code>topic: "kv-events"</code>，且 <code>endpoint</code> 端口号（如 <code>5557</code>）未与业务端口或 <code>kv_transfer_config.kv_port</code>（如 <code>30001</code>）混用。
+                  </td>
+                </tr>
+                <tr>
+                  <td><strong>情况 6</strong><br /><span class="badge-inline badge-warn">零块入树</span></td>
+                  <td>
+                    已连接且无任何报错，但发请求后 <code>GET /workers</code> 中 <code>total_blocks</code> <strong>始终为 <code>0</code></strong>
+                  </td>
+                  <td>
+                    1. Prefill 引擎显式关闭了前缀缓存（未开 <code>enable-prefix-caching</code>）；<br />
+                    2. 误将 <code>kv-events-config</code> 配在了 Decode 段而非 Prefill 段；<br />
+                    3. 测试请求总长度短于 1 个块（<code>&lt; 128</code> tokens），不产生完整缓存块事件。
+                  </td>
+                  <td>
+                    确认配置写在 <code>motor_engine_prefill_config</code>（混部为 <code>union</code>），确认引擎开启前缀缓存，并使用输入长度 <code>&gt;= 256</code> tokens 的请求进行验证。
+                  </td>
+                </tr>
+                <tr>
+                  <td><strong>情况 7</strong><br /><span class="badge-inline badge-err">CPU 打满熔断</span></td>
+                  <td>
+                    Conductor 日志无报错，但 <strong><code>kv-conductor</code> 容器 CPU 跑满 Limit</strong>，同时 Coordinator 日志报 <code>query conductor circuit OPEN</code>
+                  </td>
+                  <td>
+                    当前版本（<code>61e5afe7..0476b98e~1</code>）ZMQ 订阅采用非阻塞 <code>DONTWAIT</code> 轮询，<strong>每注册 1 个 Prefill DP 恒定占满 1 核 CPU</strong>。容器 CPU 配额不足导致 <code>/query</code> 连续 3 次 &gt;3s 超时，Coordinator 熔断 30s 强制回退 <code>load_balance</code>。
+                  </td>
+                  <td>
+                    立即将 K8s 中 <code>kv-conductor</code> Pod 的 CPU Limit 调大至 <strong><code>Prefill 总 DP 数 + 2 核</code></strong>以上（或升级至包含 <code>7fec035a</code> 阻塞接收修复的新版本）。
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
       </section>
 
       <!-- ================================================================= -->
-      <!-- 模块四：导师说的“大概率配置出了问题”——四大配置排查清单 -->
+      <!-- 第四章：为什么开启 HBM 亲和后没有收益？ -->
       <!-- ================================================================= -->
-      <section id="mod-4" class="content-section">
-        <div class="section-header">
-          <span class="section-index">MODULE 04</span>
-          <h3 class="section-title">导师说的“大概率配置出了问题”——四大配置排查清单</h3>
-          <p class="section-subtitle">按命中概率从高到低排序，附可直接合并使用的标准 <code>user_config.json</code> / <code>env.json</code> 代码块（一键复制）。</p>
+      <section id="ch-4" class="doc-section">
+        <div class="step-heading">
+          <span class="step-tag">第四章 · 零收益深度剖析</span>
+          <h3>既然 HBM 亲和已经生效，为什么三项指标与不开亲和完全一致？</h3>
+        </div>
+        <p>
+          通过对 <code>MindIE-Motor</code> 调度源码、<code>vllm-ascend 0.30.0</code> 缓存代码以及客户 14 行日志负载账本的逐行核验，首先可以明确<strong>排除两类“代码假生效”怀疑</strong>：
+        </p>
+        <ul class="eng-list">
+          <li><strong>选点转发 100% 落到目标 DP 的本地 HBM：</strong>NodeManager 为每个 DP 独立启动传入 <code>--data-parallel-rank</code> 和专属业务端口的 <code>vllm serve</code> 进程，Coordinator 选中 <code>2-0</code> 后直连 <code>2-0</code> 端口，不存在引擎内部跨 DP 二次转发。</li>
+          <li><strong>从 MemCache 池拉回的 73% 缓存块 100% 会写入本地 HBM 缓存并上报事件：</strong><code>vllm-ascend</code> 在 <code>allocate_slots</code> 分配显存块后立即调用 <code>BlockPool.cache_full_blocks()</code> 将池化拉回块注册进本地 HBM 前缀缓存，并正常向 KV Conductor 发送 HBM <code>BlockStored</code> 事件。</li>
+        </ul>
+        <p>真正导致实验组与对照组结果分毫不差的，是以下<strong>两个叠加在一起的工程根因</strong>：</p>
+
+        <!-- 根因一 -->
+        <div class="truth-card truth-card-important">
+          <div class="truth-header">
+            <span class="truth-badge badge-rose">工程根因一（核心调度退化 · 可通过配置解决）</span>
+            <h4>Coordinator 在途负载记账未扣减 MemCache 池化命中，在默认 <code>load_weight = 1.0</code> 下 100% 退化为 <code>load_balance</code></h4>
+          </div>
+
+          <p>
+            回顾第一章 1.3 节的默认 <code>unified</code> 综合评分公式（<code>load_weight</code> 默认为 <code>1.0</code>）：
+          </p>
+          <div class="formula-banner">
+            <code>综合代价(DP) = (input_tokens - matched_HBM) + 1.0 × load_账面在途</code>
+          </div>
+          <p>
+            要想让亲和调度真正产生不同于 <code>load_balance</code> 的路由决策——即<strong>把请求发给当前负载更高（<code>load_A &gt; load_B</code>）、但本地 HBM 命中更多（<code>matched_A &gt; matched_B</code>）的 DP A</strong>，数学上必须满足：
+          </p>
+          <div class="formula-banner">
+            <code>load_A - load_B &lt; matched_A - matched_B</code>
+            <span>（即：两卡的账面在途负载差，必须小于两卡的本地 HBM 命中 token 差）</span>
+          </div>
+
+          <p>
+            但在客户的<strong>“开启 MemCache 池化（73% 命中）+ 纯 HBM 亲和（20% 命中）+ 高峰期 3万~5.9万长请求并发”</strong>场景下，这个不等式几乎永远无法成立：
+          </p>
+          <ul class="eng-list">
+            <li>
+              <strong>在途账本存在“MemCache 免算盲区”，账面负载差被放大了 3~4 倍：</strong>Coordinator 在计算请求新增负载 <code>committed = input_tokens - matched_HBM</code> 时，只扣除了本地 HBM 命中的 token，<strong>并不知道未命中 HBM 的部分里还有约 73% 会在引擎侧直接从 MemCache 池命中免算</strong>。例如截图第 13 行一条 <code>59,174</code> tokens 的长请求（HBM 命中 <code>1,024</code>），即使引擎实际在 MemCache 命中了 4 万多 tokens、真正只需计算 1 万多 tokens，Coordinator 依然向 <code>2-0</code> 的在途账本一次性记入 <strong><code>+58,150</code> tokens</strong>（第 10 行记入 <code>+30,531</code>，第 12 行记入 <code>+33,269</code>）。任意一条在途长请求就会在两个 DP 之间拉开 <strong><code>10,000 ~ 62,000</code> tokens</strong> 的虚高账面负载差。
+            </li>
+            <li>
+              <strong>14 行截图日志的惊人实证——14/14 条（100%）选点与纯 <code>load_balance</code> 完全重合：</strong>
+              <ul>
+                <li>第 4~9 行和第 13 行（7 条 <code>kv_cache_affinity</code> 选 <code>2-0</code>）：当时 <code>2-0</code> 的在途负载本来就比 <code>2-1</code> 低 <strong>1.1 万 ~ 6.2 万 tokens</strong>，不开亲和走纯 <code>load_balance</code> 同样 100% 会选 <code>2-0</code>；</li>
+                <li><strong>第 10 行（决定性铁证，<code>input_tokens=30531</code>）：</strong>该行 <code>policy=kv_cache_affinity</code>，说明 <strong><code>2-0</code> 的 HBM 中明确存在前缀命中</strong>（否则 KV Conductor 返回空映射会回退 <code>load_balance</code>），而 <code>2-1</code> 完全无 HBM 命中（<code>matched=0</code>）。仅仅因为前一刻 <code>2-1</code> 刚算完释放了一批请求，使 <code>2-1</code> 的账面负载（<code>97,134</code>）比 <code>2-0</code>（<code>106,791</code>）低了 <strong><code>9,657</code> tokens</strong>，默认 <code>load_weight=1.0</code> 算得 <code>2-1</code> 综合代价（<code>127,665</code>）低于 <code>2-0</code>（<code>135,914</code>），<strong>直接放弃了 <code>2-0</code> 的 HBM 缓存命中，将请求分流到了 0 命中的 <code>2-1</code></strong>——选出的节点依然与纯 <code>load_balance</code> 一模一样！</li>
+              </ul>
+              <mark>在全部 14 条真实高峰日志中，开启 HBM 亲和没有改变任何 1 条请求的实际落点，因此最终测出的命中率与 TTFT 自然与对照组完全一致。</mark>
+            </li>
+          </ul>
+
+          <!-- 交互式 load_weight 评分计算器 -->
+          <div class="mini-sim-box" id="simulator">
+            <div class="mini-sim-header">
+              <h5>🎛️ 交互式 <code>load_weight</code> 评分计算器：验证为什么将 <code>load_weight</code> 从 <code>1.0</code> 下调至 <code>0.1</code> 即可修复退化</h5>
+              <p>
+                公式：<code>综合代价 = (input_tokens - matched_HBM) + load_weight × load_账面在途</code>（代价越低者胜出）。可切换客户第 10 行真实数据或典型多轮会话数据，拖动滑块观察选点翻转：
+              </p>
+              <div class="preset-switch-row">
+                <button type="button" class="scene-btn active" data-scene="row10">场景 1：客户截图第 10 行真实数据 (matched=1,408, 账面差=9,657)</button>
+                <button type="button" class="scene-btn" data-scene="multiturn">场景 2：典型多轮会话 (matched=5,632, 虚高账面差=25,000)</button>
+              </div>
+            </div>
+
+            <div class="sim-slider-bar">
+              <div class="sim-slider-top">
+                <label for="weightSlider">拖动调整 <code>scheduler_config.kv_affinity.load_weight</code>：</label>
+                <span class="weight-readout" id="weightReadout">1.00（默认配置）</span>
+              </div>
+              <input type="range" id="weightSlider" min="0.05" max="1.00" step="0.05" value="1.00" />
+              <div class="sim-quick-btns">
+                <button type="button" class="sim-qbtn active" data-w="1.00">1.00（默认值：被虚高账本掩盖）</button>
+                <button type="button" class="sim-qbtn" data-w="0.25">0.25（按未命中比例折算）</button>
+                <button type="button" class="sim-qbtn sim-qbtn-good" data-w="0.10">0.10（推荐调优值：保住 HBM 命中）</button>
+              </div>
+            </div>
+
+            <div class="sim-cards-row">
+              <div class="sim-ep-card" id="epCard0">
+                <div class="sim-ep-top">
+                  <span class="sim-ep-name" id="epTitle0"><code>Endpoint 2-0</code>（本地 HBM 命中 1,408 tokens）</span>
+                  <span class="sim-win-tag" id="winTag0">✅ 综合代价更低 → 选中（复用 HBM 缓存）</span>
+                </div>
+                <div class="sim-ep-facts" id="epFacts0">
+                  剩余需算 prefill_cost：<code>29,123</code> &nbsp;|&nbsp; 当前在途账面 load：<code>106,791</code>
+                </div>
+                <div class="sim-progress-bg">
+                  <div class="sim-progress-fill fill-calc" id="barCalc0" style="width: 21%"></div>
+                  <div class="sim-progress-fill fill-queue" id="barQueue0" style="width: 79%"></div>
+                </div>
+                <div class="sim-ep-calc" id="calcText0"></div>
+              </div>
+
+              <div class="sim-ep-card" id="epCard1">
+                <div class="sim-ep-top">
+                  <span class="sim-ep-name" id="epTitle1"><code>Endpoint 2-1</code>（本地 HBM 命中 0 tokens）</span>
+                  <span class="sim-win-tag sim-win-bad" id="winTag1">⚠️ 综合代价更低 → 选中（放弃 HBM 命中）</span>
+                </div>
+                <div class="sim-ep-facts" id="epFacts1">
+                  剩余需算 prefill_cost：<code>30,531</code> &nbsp;|&nbsp; 当前在途账面 load：<code>97,134</code>
+                </div>
+                <div class="sim-progress-bg">
+                  <div class="sim-progress-fill fill-calc" id="barCalc1" style="width: 22%"></div>
+                  <div class="sim-progress-fill fill-queue" id="barQueue1" style="width: 72%"></div>
+                </div>
+                <div class="sim-ep-calc" id="calcText1"></div>
+              </div>
+            </div>
+
+            <div class="sim-legend">
+              <span><i class="leg-box leg-calc"></i> 剩余需算 token 代价 <code>(input_tokens - matched)</code></span>
+              <span><i class="leg-box leg-queue"></i> 加权在途排队代价 <code>(load_weight × load)</code></span>
+            </div>
+
+            <div class="sim-plain-conclusion" id="simConclusion"></div>
+          </div>
         </div>
 
-        <div class="checklist-stack">
-          <!-- 排查点 1 -->
-          <div class="card check-card">
-            <div class="check-card-head">
-              <span class="check-rank rank-p0">排查点 01 · 头号元凶</span>
-              <h4><code>scheduler_config.kv_affinity</code> 未调小 <code>load_weight</code>（默认 <code>1.0</code> 在池化场景下 100% 退化）</h4>
+        <!-- 根因二 -->
+        <div class="truth-card">
+          <div class="truth-header">
+            <span class="truth-badge badge-amber">工程根因二（HBM 物理容量、LRU 周期与算力排队边界）</span>
+            <h4>高频公共前缀已在各 DP HBM 同质化常驻、长请求秒级触发 HBM LRU 淘汰，且 2.9s TTFT 由算力排队主导</h4>
+          </div>
+          <ul class="eng-list">
+            <li>
+              <strong>为什么池化命中率（<code>73%</code>）保持不变：</strong>一方面，MemCache 是跨节点全局共享 DRAM 池，无论请求被分配到 <code>2-0</code> 还是 <code>2-1</code>，本地 HBM 未命中的后缀都会向同一个全局池查询；另一方面，<code>vllm-ascend</code> 的池化命中率统计口径仅针对<strong>本地 HBM 未命中的剩余请求块</strong>计算，因此当 HBM 命中率不变时，池化命中率必然恒为 73%。
+            </li>
+            <li>
+              <strong>为什么 HBM 命中率（<code>20%</code>）在重负载下难以靠单实例提升：</strong>
+              <ul>
+                <li>在 PD 分离默认的 Pull 传输模式下，Prefill 算完长请求后必须继续在 HBM 中锁定该请求的全部块（<code>delay_free_blocks=True</code>），直到 Decode 节点跨网拉取完毕回发确认消息后才能放入空闲可复用队列。</li>
+                <li>高峰期单 DP 在途活跃负载高达 <code>10 万+</code> tokens，留给空闲 LRU 缓存队列的空间仅数万 tokens——<strong>1~2 条 <code>30k~59k</code> 长请求进入就会将空闲 HBM 队列彻底覆盖淘汰一轮，未访问块在 HBM 中的存活时间仅有几秒到十几秒</strong>。</li>
+                <li>因此，每秒高频到达的公共前缀（如截图中 1 秒内连续命中 5 次的 <code>1,408</code> tokens 系统提示词，约占总流量 20%）因持续被访问刷新，在对照组 <code>load_balance</code> 下<strong>早已在所有 DP 的 HBM 中各自驻留了一份副本</strong>（发给谁都能命中这 20%）；而多轮对话间隔超过十几秒的历史前缀早已被挤出 HBM（触发 <code>BlockRemoved</code>），只能由大容量的全局 MemCache 池兜底。</li>
+                <li>此外，若客户集群实际仅部署了 <strong>1 个 Prefill 实例（共 2 个 DP）</strong>，随机负载均衡本身就有 50% 概率落到同一 DP，且 2 个 DP 的聚合 HBM 容量远不足以装下 1 小时高峰工作集，物理上需要扩容 Prefill 实例/DP 数量才能扩大聚合 HBM 缓存窗口。</li>
+              </ul>
+            </li>
+            <li>
+              <strong>为什么 TTFT（<code>2.9s</code>）保持不变：</strong>在未开启内存池化时，HBM 未命中意味着数秒的 NPU 重新计算；而开启高速 MemCache 池化后，HBM 未命中的 53% 前缀只需<strong>毫秒至十毫秒级 DMA 拉取</strong>，超过 95% 的“免重算时延收益”在对照组中就已经兑现了。当前单 DP 积压 10 万+ 在途 tokens，<strong>2.9s 的 TTFT 绝大部分由算力饱和下的排队等待耗时与 27% 全新未命中计算耗时构成</strong>，毫秒级的 HBM 与 DRAM 读取延迟差在 2.9s 中无法体现。
+            </li>
+          </ul>
+        </div>
+
+        <!-- 折叠备查抽屉：14 行完整账本精算表 + OCR 勘误 -->
+        <details class="deep-drawer">
+          <summary>🔍 展开查看客户 14 行日志双端在途负载账本零误差推演表、评分公式细节与 8 处截图 OCR 识别误差勘误（备查）</summary>
+          <div class="drawer-body">
+            <h4>1. 日志 <code>score=</code> 的两条精确源码公式 &amp; <code>DP=2</code> 拓扑证明</h4>
+            <ul class="eng-list">
+              <li>
+                <strong>公式 A（快路径 <code>fast_path=True</code> 或 <code>policy=load_balance</code>，对应第 1~4、6~14 行）：</strong>日志打印的 <code>score</code> 在原子累加 <code>committed</code> <strong>之前</strong>由 <code>LoadBalancePolicy.calculate_endpoint_score</code>（<code>load_balance.py:24,84</code>，实例均值权重 <code>0.05</code>）算出：<br />
+                <code>score(2, e) = L_e + 0.05 × (L_0 + L_1) / N_ep</code>。由第 1→2 行（<code>(91227.5 - 89117.025) / 2059 = 1.025</code>）、第 6→7 行（<code>510.45 / 498 = 1.025</code>）、第 11→12 行三次独立解出 <code>1 + 0.05 / N_ep = 1.025 ⇒ N_ep = 2</code>，严格证明 <code>instance=2</code> 仅有 <code>2-0</code> 和 <code>2-1</code> 两个 DP，公式化简为 <code>1.025 × L_e + 0.025 × L_other</code>。
+              </li>
+              <li>
+                <strong>公式 B（并发 CAS 冲突重试权威路径 <code>fast_path=False</code>，仅第 5 行）：</strong>Worker-3 与第 4 行 Worker-0 同一毫秒读取到旧负载快照 <code>103840.0</code>（缓存在调试字段中，故第 5 行日志 <code>load=</code> 仍打印 <code>103840.0</code>）。第 4 行抢先 CAS 提交 <code>+410.0</code> 使共享内存变为 <code>104250.0</code>，第 5 行首次 CAS 返回 <code>STATUS_CHANGED</code> 后刷新最新负载走 <code>select_affinity_global</code>，输出综合分 <code>(1855 - 1408) + (1.025 × 104250.0 + 0.025 × 117496.0) = 447.0 + 109793.65 = 110240.65</code>，随后提交 <code>+447.0</code> 使第 6 行 <code>load0 = 104697.0</code>，全表误差 <code>&lt; 1e-9</code>。
+              </li>
+            </ul>
+
+            <h4>2. 全量 14 行双端负载账本 <code>(load0, load1)</code> 零误差还原表</h4>
+            <div class="compare-table-wrap">
+              <table class="clean-table mono-table">
+                <thead>
+                  <tr>
+                    <th>行</th>
+                    <th>时间 / Worker</th>
+                    <th>选中</th>
+                    <th>Policy</th>
+                    <th>input_tokens</th>
+                    <th>matched</th>
+                    <th>调度前真实 (load0, load1)</th>
+                    <th>committed</th>
+                    <th>日志 score</th>
+                    <th>fast_path</th>
+                    <th>对比纯 LB 选点</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td>1</td><td>04:43:49 W2</td><td>2-0</td><td>load_balance</td><td>2059</td><td>None</td><td>(82998.0, 161763.0)</td><td>2059.0</td><td>89117.025</td><td>False</td><td>一致 (选 2-0)</td></tr>
+                  <tr><td>2</td><td>04:43:50 W2</td><td>2-0</td><td>load_balance</td><td>17993</td><td>None</td><td>(85057.0, 161763.0)</td><td>17993.0</td><td>91227.5</td><td>False</td><td>一致 (选 2-0)</td></tr>
+                  <tr><td>3</td><td>04:43:50 W3</td><td>2-0</td><td>load_balance</td><td>790</td><td>None</td><td>(103050.0, 117496.0) [2-1完结释放44267]</td><td>790.0</td><td>108563.65</td><td>False</td><td>一致 (选 2-0)</td></tr>
+                  <tr><td>4</td><td>04:43:51 W0</td><td>2-0</td><td>kv_cache_affinity</td><td>1818</td><td>1408</td><td>(103840.0, 117496.0)</td><td>410.0</td><td>109373.4</td><td>True</td><td>一致 (选 2-0)</td></tr>
+                  <tr><td>5</td><td>04:43:51 W3</td><td>2-0</td><td>kv_cache_affinity</td><td>1855</td><td>1408</td><td>(104250.0, 117496.0) [日志印初选103840]</td><td>447.0</td><td>110240.65</td><td>False</td><td>一致 (选 2-0)</td></tr>
+                  <tr><td>6</td><td>04:43:51 W3</td><td>2-0</td><td>kv_cache_affinity</td><td>1906</td><td>1408</td><td>(104697.0, 117496.0)</td><td>498.0</td><td>110251.825</td><td>True</td><td>一致 (选 2-0)</td></tr>
+                  <tr><td>7</td><td>04:43:51 W0</td><td>2-0</td><td>kv_cache_affinity</td><td>1866</td><td>1408</td><td>(105195.0, 117496.0)</td><td>458.0</td><td>110762.275</td><td>True</td><td>一致 (选 2-0)</td></tr>
+                  <tr><td>8</td><td>04:43:51 W1</td><td>2-0</td><td>kv_cache_affinity</td><td>6316</td><td>5632</td><td>(105653.0, 117496.0)</td><td>684.0 (OCR:687)</td><td>111231.725</td><td>True</td><td>一致 (选 2-0)</td></tr>
+                  <tr><td>9</td><td>04:43:52 W1</td><td>2-0</td><td>kv_cache_affinity</td><td>1862</td><td>1408</td><td>(106337.0, 117496.0) [=105653+684]</td><td>454.0</td><td>111932.825</td><td>True</td><td>一致 (选 2-0)</td></tr>
+                  <tr class="highlight-tr"><td>10</td><td>04:43:52 W2</td><td><strong>2-1</strong></td><td>kv_cache_affinity</td><td>30531</td><td>0</td><td>(106791.0, <strong>97134.0</strong>) [OCR误识为None]</td><td>30531.0</td><td>102232.125</td><td>True</td><td><strong>弃 2-0 命中选 2-1，与 LB 一致</strong></td></tr>
+                  <tr><td>11</td><td>04:43:53 W0</td><td>2-0</td><td>load_balance</td><td>10713</td><td>None</td><td>(26875.0, 127665.0) [2-1=97134+30531]</td><td>10713.0</td><td>30738.5</td><td>False</td><td>一致 (选 2-0)</td></tr>
+                  <tr><td>12</td><td>04:43:53 W1</td><td>2-0</td><td>load_balance</td><td>33269</td><td>None</td><td>(37588.0, 127665.0)</td><td>33269.0</td><td>41719.325</td><td>False</td><td>一致 (选 2-0)</td></tr>
+                  <tr><td>13</td><td>04:43:53 W3</td><td>2-0</td><td>kv_cache_affinity</td><td>59174</td><td>1024</td><td>(65716.0, 127665.0) [2-0释放5141]</td><td>58150.0</td><td>70550.525</td><td>True</td><td>一致 (选 2-0)</td></tr>
+                  <tr><td>14</td><td>04:43:53 W2</td><td>2-0</td><td>load_balance</td><td>422</td><td>None</td><td>(123866.0, 127665.0) [=65716+58150]</td><td>422.0</td><td>130154.275</td><td>False</td><td>一致 (选 2-0)</td></tr>
+                </tbody>
+              </table>
             </div>
+
+            <h4>3. 客户截图 OCR 提取文本的 8 处识别误差勘误</h4>
+            <ul class="eng-list">
+              <li><strong>格式键名与漏字（4 类，对照 <code>scheduler_client.py:2086-2088</code>）：</strong>① 全部 14 行 <code>scores=</code> 真实输出为 <code>score=</code>；② <code>disk(None)</code> 真实为 <code>disk=None</code>；③ <code>affs=None</code> 真实为 <code>aff=None</code>；④ 第 4~9、13 行因 18 位长浮点 <code>hit_rate</code> 导致 OCR 漏识别了其后的 <code>prio=None aff=None</code>。</li>
+              <li><strong>数值误差（4 处）：</strong>⑤ 第 4 行 <code>hit_rate</code> 真实值 <code>1408/1818 = 0.7744774477447744</code>（OCR <code>0.7447...</code> 漏一 <code>7</code>）；⑥ 第 6 行真实值 <code>1408/1906 = 0.7387198321091291</code>（OCR 误识为 <code>0.7587...</code>）；⑦ 第 8 行真实 <code>committed = 6316 - 5632 = 684.0</code>（OCR 误识为 <code>687.0</code>，由第 9 行 <code>105653.0 + 684.0 = 106337.0</code> 二次锁死），同行 <code>hit_rate</code> 尾部为 <code>...796707</code>；⑧ <strong>第 10 行甄别：</strong><code>2-1</code> 无命中不在返回 <code>dp_map</code> 字典内，故 <code>npu(hbm)=None cpu(dram)=None disk=None</code> 是真实代码输出；但 <code>matched=0</code> 说明候选四元组存在，<code>load</code> 必为浮点数，OCR 受前面连续三个 <code>None</code> 影响误识为 <code>load=None</code>，由第 10 行 <code>1.025×97134 + 0.025×106791 = 102232.125</code> 与第 11 行 <code>97134 + 30531 = 127665</code> 双向唯一确定原图真实值为 <strong><code>load=97134.0</code></strong>。</li>
+            </ul>
+          </div>
+        </details>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- 第五章：四大配置排查清单 & 导师汇报 / 客户沟通实操模板 -->
+      <!-- ================================================================= -->
+      <section id="ch-5" class="doc-section">
+        <div class="step-heading">
+          <span class="step-tag">第五章 · 配置排查与沟通实操</span>
+          <h3>四大配置排查清单（附标准 JSON）&amp; 导师汇报 / 客户答复模板</h3>
+        </div>
+
+        <h4>5.1 针对“大概率是配置问题”的四大重点排查项</h4>
+        <div class="config-list">
+          <!-- 排查点 1 -->
+          <div class="config-card">
+            <div class="config-num">排查点 1 · 调度权重调优（核心必改项）</div>
+            <h5><code>user_config.json</code> 未显式调小 <code>scheduler_config.kv_affinity.load_weight</code></h5>
             <p>
-              <strong>问题机理：</strong>官方文档起步配置默认省略 <code>kv_affinity</code> 子对象（即 <code>mode: "unified", load_weight: 1.0, hit_rate_threshold: 0.0</code>）。在叠加 MemCache 池化（73% 命中）+ <code>30k~59k</code> 长请求场景下，Coordinator 的 SHM <code>active_tokens</code> 未扣减池化免算量，账面负载差虚高 3~4 倍直接淹没 HBM 亲和。<br />
-              <strong>修复方案：</strong>显式配置 <code>load_weight: 0.1</code>（使 <code>1,408 ~ 5,632</code> tokens 的 HBM 命中可抵消 <code>14,080 ~ 56,320</code> 虚高账面负载差），并设 <code>hit_rate_threshold: 0.05</code> 让第 13 行这类 <code>59k</code> 仅中 <code>1024</code>（<code>1.7%</code>）的超长冷请求直接回退 <code>load_balance</code> 避免怼爆单 DP。
+              <strong>原因：</strong>缺省配置下 <code>load_weight: 1.0</code> 且 <code>hit_rate_threshold: 0.0</code>。在叠加 MemCache 池化的长上下文场景下，未扣减池化命中的虚高在途负载差会将亲和选点退化为负载均衡。<br />
+              <strong>修复建议：</strong>将 <code>load_weight</code> 下调至 <strong><code>0.1</code></strong>（使 <code>1,408 ~ 5,632</code> tokens 的 HBM 命中可抵消 <code>14,080 ~ 56,320</code> 的虚高账面负载差），并设置 <strong><code>hit_rate_threshold: 0.05</code></strong>（使第 13 行这类 <code>59,174</code> tokens 仅命中 <code>1,024</code> [<code>1.73% &lt; 5%</code>] 的超长低命中率请求主动回退 <code>load_balance</code>，避免单条巨型请求阻塞热点 DP）：
             </p>
-            <div class="code-panel">
-              <div class="code-panel-bar">
-                <span><code>user_config.json</code>（PD 分离 · 纯 HBM KV 亲和推荐调优配置增量）</span>
-                <button class="copy-btn" data-copy-target="cfgJson1" type="button">复制 JSON</button>
+            <div class="code-box">
+              <div class="code-box-head">
+                <span><code>user_config.json</code>（PD 分离 · 纯 HBM KV 亲和推荐配置增量）</span>
+                <button class="copy-btn" type="button" data-copy-target="codeCfg1">一键复制 JSON</button>
               </div>
-              <pre id="cfgJson1"><code>{
+              <pre id="codeCfg1"><code>{
   "motor_coordinator_config": {
     "scheduler_config": {
       "prefill_scheduler_type": "kv_cache_affinity",
@@ -733,49 +764,36 @@
           </div>
 
           <!-- 排查点 2 -->
-          <div class="card check-card">
-            <div class="check-card-head">
-              <span class="check-rank rank-p0">排查点 02 · 拓扑与端口</span>
-              <h4>Prefill 实例 / DP 注册拓扑核查与 <code>kv-events-config</code> 多 DP 端口可达性</h4>
-            </div>
+          <div class="config-card">
+            <div class="config-num">排查点 2 · 实例拓扑与 ZMQ 事件端口注册</div>
+            <h5>核查全集群 Prefill 实例/DP 规模与 <code>kv-events-config</code> 连通性</h5>
             <p>
-              <strong>问题机理：</strong>日志中 14 条请求全落 <code>instance=2</code>（<code>2-0</code> / <code>2-1</code>），现场存在两种截然不同的拓扑情形，必须通过 <code>/workers</code> 接口一秒区分：
+              <strong>原因：</strong>截图中 14 条请求全部落在 <code>instance=2</code>（<code>2-0</code>、<code>2-1</code>），现场需通过 KV Conductor 的 <code>/workers</code> 接口区分两种情形：<br />
+              • <strong>情形 A（全集群确实只部署了 1 个 Prefill 实例 × 2 DP）：</strong>单 DP 在途积压 10 万+ tokens，算力与 2 个 DP 的聚合 HBM 容量均已触顶，除下调 <code>load_weight</code> 外，<strong>必须扩容 Prefill 实例数量（提高 P:D 配比）</strong>以降低排队时延并扩大全集群聚合 HBM 缓存空间。<br />
+              • <strong>情形 B（实际部署了多个 Prefill 实例，如 2P/4P × 2DP）：</strong>若 <code>/workers</code> 中只看到 1 个 Prefill 实例，说明其余实例漏配了 <code>kv-events-config</code> 或多 DP 事件端口（<code>5557 + dp_rank</code>）冲突/网络不通（结合 <code>KV Conductor</code> 日志中的 <code>ZMQ connect failed</code> 定位）；若多个 Prefill 实例均已正常注册在 <code>/workers</code> 中，则纯粹是被排查点 1 的默认 <code>load_weight=1.0</code> 打散，修改权重即可释放多实例 HBM 亲和收益。
             </p>
-            <div class="two-col-mini">
-              <div class="mini-box mini-box-warn">
-                <strong>情形 A：全集群真的只配了 <code>1P × 2DP</code></strong>
-                <p><code>p_instances_num: 1</code>（<code>instance=1</code> 为 Decode、<code>instance=2</code> 为唯一 Prefill）。仅 2 个 DP 自然同 DP 率已达 50%，单 DP 排队 10万+ tokens 且总 HBM 装不下多轮工作集，<strong>必须扩容 Prefill 实例数（提高 P:D 配比）</strong>才能既降 2.9s 排队又拉高聚合 HBM 命中上限！</p>
+            <div class="code-box">
+              <div class="code-box-head">
+                <span>查询 KV Conductor 已注册 Prefill 实例与 DP 列表</span>
+                <button class="copy-btn" type="button" data-copy-target="codeCfg2">一键复制命令</button>
               </div>
-              <div class="mini-box mini-box-info">
-                <strong>情形 B：部署了多 P 实例（如 <code>2P/4P × 2DP</code>）</strong>
-                <p>① 若 <code>/workers</code> 里<strong>只注册上了 1 个 P 实例</strong>：核查其余 P 实例是否漏配 <code>kv-events-config</code>、或同节点多 DP <code>base_port(5557) + dp_rank</code> 端口冲突/网络不通；<br />② 若 <code>/workers</code> 已完整注册全部 P 实例：则是高峰期被排查点 01 的 <code>load_weight=1.0</code> 打散，调至 <code>0.1</code> 立刻见效！</p>
-              </div>
-            </div>
-            <div class="code-panel">
-              <div class="code-panel-bar">
-                <span>1 秒确认 KV Conductor 已注册 Prefill 实例与 DP 拓扑命令</span>
-                <button class="copy-btn" data-copy-target="cfgCmd2" type="button">复制命令</button>
-              </div>
-              <pre id="cfgCmd2"><code># 查看已注册的所有 vllm-prefill-* 实例、DP 数量、ZMQ 订阅端口与 block_size
-curl -sS http://&lt;kv-conductor-ip-or-svc&gt;:13333/workers | python3 -m json.tool</code></pre>
+              <pre id="codeCfg2"><code>curl -sS http://&lt;kv-conductor服务IP或Service名&gt;:13333/workers | python3 -m json.tool</code></pre>
             </div>
           </div>
 
           <!-- 排查点 3 -->
-          <div class="card check-card">
-            <div class="check-card-head">
-              <span class="check-rank rank-p1">排查点 03 · 跨进程哈希</span>
-              <h4>所有引擎容器环境变量漏配统一的 <code>PYTHONHASHSEED=0</code></h4>
-            </div>
+          <div class="config-card">
+            <div class="config-num">排查点 3 · 跨进程哈希种子一致性</div>
+            <h5>所有 Prefill / Decode 引擎容器环境变量显式固定 <code>PYTHONHASHSEED=0</code></h5>
             <p>
-              <strong>问题机理：</strong>基线 <code>model_configs/vllm/env.json</code> 未默认写入 <code>PYTHONHASHSEED</code>（Motor 不会自动注入该值）。vLLM 默认 <code>builtin</code> 块哈希、<code>AscendStoreConnector</code> 跨实例共享 MemCache 以及 <code>identity_mode="v1"</code> 下的 <code>EngineBlockHash</code> 均强依赖所有 Prefill / Decode 容器固定完全一致的 <code>PYTHONHASHSEED="0"</code>，否则 Python 随机哈希种子会导致跨进程块哈希失配。
+              <strong>原因：</strong>基线 <code>model_configs/vllm/env.json</code> 默认未包含 <code>PYTHONHASHSEED</code>（Motor 不会自动注入）。<code>vllm-ascend</code> 默认块哈希计算与跨实例共享 MemCache 池要求所有引擎进程使用完全一致的哈希种子，否则多进程/多实例随机种子会导致块哈希不一致。
             </p>
-            <div class="code-panel">
-              <div class="code-panel-bar">
-                <span><code>env.json</code> 标准环境变量加固配置</span>
-                <button class="copy-btn" data-copy-target="cfgJson3" type="button">复制 JSON</button>
+            <div class="code-box">
+              <div class="code-box-head">
+                <span><code>env.json</code> 标准环境变量配置</span>
+                <button class="copy-btn" type="button" data-copy-target="codeCfg3">一键复制 JSON</button>
               </div>
-              <pre id="cfgJson3"><code>{
+              <pre id="codeCfg3"><code>{
   "motor_engine_prefill_env": {
     "PYTHONHASHSEED": "0"
   },
@@ -787,76 +805,61 @@ curl -sS http://&lt;kv-conductor-ip-or-svc&gt;:13333/workers | python3 -m json.t
           </div>
 
           <!-- 排查点 4 -->
-          <div class="card check-card">
-            <div class="check-card-head">
-              <span class="check-rank rank-p1">排查点 04 · 分词与容器配额</span>
-              <h4>Render 分词一致性（含 <code>/v1/messages</code> 边界）与 <code>kv-conductor</code> 容器 CPU Limit</h4>
-            </div>
-            <ul class="detail-list">
-              <li>
-                <strong><code>kv-conductor</code> 容器 CPU Limit 陷阱（<code>61e5afe7..0476b98e~1</code> 版本特有）：</strong>
-                该版本区间内 <code>zmq_subscriber.rs:339</code> 使用非阻塞 <code>DONTWAIT</code> 轮询（<code>7fec035a</code> 已修复），<strong>每注册 1 个 Prefill DP 订阅线程在 <code>kv-conductor</code> 容器内恒定占满 1 核 CPU</strong>！若 K8s 给 <code>kv-conductor</code> Pod 设置的 CPU Limit 过小（如仅 1~2 核），多 DP 争抢会导致事件积压或 <code>/query</code> 连续 3 次 &gt;3s 超时触发 <strong>30 秒熔断（<code>circuit OPEN</code>）</strong>直接回退 <code>load_balance</code>。请确保 <strong><code>kv-conductor</code> CPU Limit &gt; 注册 Prefill DP 总数 + 2 核</strong>。
-              </li>
-              <li>
-                <strong>Render 超时回退与接口边界核查：</strong>
-                确认未误关 <code>render_config.enable</code>，且 Coordinator 可访问与引擎一致的 <code>model_path</code>；排查 Coordinator 日志有无高并发 Render <code>PoolTimeout / ReadTimeout</code> 回退本地分词；若重放流量包含 Anthropic <strong><code>/v1/messages</code></strong> 接口，注意在 <code>2026-12-04</code>（<code>6bb801d6</code>）前该接口未接入 Render，回退本地 <code>render/tokenization_service.py</code> 会漏掉顶层 <code>system</code> 与 <code>tools</code> 结构导致首块 Hash 失配。
-              </li>
-            </ul>
-            <div class="code-panel">
-              <div class="code-panel-bar">
-                <span>Coordinator 分词异常与 Conductor 查询熔断自检命令</span>
-                <button class="copy-btn" data-copy-target="cfgCmd4" type="button">复制命令</button>
-              </div>
-              <pre id="cfgCmd4"><code># 1. 检查 Coordinator 是否有 Render 回退、分词失败或 Conductor 熔断日志
-grep -E "Render|render|tokenization failed|circuit OPEN|dp_stats" &lt;coordinator.log&gt; | tail -n 50
-
-# 2. 检查 kv-conductor Pod 实时 CPU 消耗是否顶满 Limit，以及引擎容器 PYTHONHASHSEED
-kubectl top pod -n &lt;namespace&gt; | grep -E "conductor|coordinator|prefill"</code></pre>
-            </div>
+          <div class="config-card">
+            <div class="config-num">排查点 4 · 分词一致性与 KV Conductor 容器 CPU 配额</div>
+            <h5>排查 Render 分词回退（含 <code>/v1/messages</code> 接口边界）与 <code>kv-conductor</code> 容器 CPU Limit</h5>
+            <p>
+              <strong>原因：</strong><br />
+              1. <strong><code>kv-conductor</code> 容器 CPU 配额陷阱：</strong>在客户所处的 <code>61e5afe7..0476b98e~1</code> 版本区间内，ZMQ 订阅线程采用非阻塞 <code>DONTWAIT</code> 轮询（后续在 <code>7fec035a</code> 修复），<strong>每注册 1 个 Prefill DP 会在 <code>kv-conductor</code> 容器内恒定占满 1 核 CPU</strong>。若 K8s Pod 设置的 CPU Limit 过小（如 1~2 核），多 DP 线程争抢会导致事件消费积压或 <code>/query</code> 接口连续 3 次超过 3 秒超时，触发 Coordinator <strong>30 秒熔断（<code>query conductor circuit OPEN</code>）</strong>强制回退至 <code>load_balance</code>。需确保 <strong><code>kv-conductor</code> CPU Limit &gt; 注册 Prefill 总 DP 数 + 2 核</strong>。<br />
+              2. <strong>分词一致性与接口边界：</strong>确认未关闭 <code>render_config.enable</code> 且 Coordinator 可正常读取一致的 <code>model_path</code>；若客户重放流量包含 Anthropic <code>/v1/messages</code> 接口，注意在 <code>2026-12-04</code>（<code>6bb801d6</code>）之前的版本该接口尚未接入 Render，回退本地分词会漏掉顶层 <code>system</code> 与 <code>tools</code> 字段导致首块哈希不匹配。
+            </p>
           </div>
         </div>
-      </section>
 
-      <!-- ================================================================= -->
-      <!-- 模块五：客户沟通实战手册 -->
-      <!-- ================================================================= -->
-      <section id="mod-5" class="content-section">
-        <div class="section-header">
-          <span class="section-index">MODULE 05</span>
-          <h3 class="section-title">客户沟通实战手册（直接复制发给客户 + 返回结果对号入座表）</h3>
-          <p class="section-subtitle">既专业解释清楚客户的每一个日志疑问，又通过 3 项极简采集一次性锁定现场属于配置退化还是物理算力瓶颈。</p>
-        </div>
-
-        <!-- 一键复制发给客户的标准回复话术 -->
-        <div class="card customer-reply-card">
-          <div class="card-header-flex">
+        <!-- 5.2 向导师汇报话术 -->
+        <div class="action-card">
+          <div class="action-card-head">
             <div>
-              <span class="eyebrow-tag">READY-TO-SEND CUSTOMER REPLY</span>
-              <h4>💬 直接复制发给客户的标准答复话术（含原理解释 + 调优参数 + 3 项采集清单）</h4>
+              <span class="action-label">实操模板 A · 向导师汇报</span>
+              <h4>🎯 向导师汇报的核心摘要（逻辑严密、可直接发送或口头汇报）</h4>
             </div>
-            <button class="copy-btn copy-btn-primary" data-copy-target="customerReplyText" type="button">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-              <span>一键复制发给客户</span>
-            </button>
+            <button class="copy-btn copy-btn-primary" type="button" data-copy-target="mentorScript">一键复制汇报摘要</button>
           </div>
-          <div id="customerReplyText" class="script-box">您好！我们已经对您提供的 Coordinator 调度日志与压测指标完成了逐行精算与源码链路核查，结论与立即可执行的调优/排查建议如下：
+          <div class="script-area" id="mentorScript">导师，这个客户的压测现象和 Coordinator 截图日志我已经对照源码逐行核算清楚了，核心结论有三点：
+
+1. 纯 HBM KV 亲和链路本身已正常生效：从日志 scheduler_client.py:2085（对应 11.27~12.04 的 3.3.0b2 代码窗口，因 __init__.py 版本常量未递增显示 3.1.0）可以看到 matched=1024/1408/5632 均为 block_size=128 整数倍，External LB 按 --data-parallel-rank 直连专属 DP 端口，引擎从 MemCache 拉回的块也会正常注册进本地 HBM 前缀缓存并上报 BlockStored 事件（纯 HBM 亲和下 cpu(dram)=0 属正常现象）。
+
+2. 无收益的头号调度根因是默认 load_weight=1.0 在叠加 MemCache 池化时 100% 退化成了 load_balance：Coordinator 计算在途负载 committed 时只扣除了 HBM 命中，不感知引擎侧 MemCache 还有 73% 免算命中，导致 30k~59k 长请求向共享内存账本记入 +3万~5.8万虚高 active_tokens；在默认 load_weight=1.0 下，数万的虚高账面负载差完全掩盖了千级 HBM 命中收益。截图 14 条请求逐行验算下来，14/14 条最终选点与纯 load_balance 100% 重合（第 10 行 2-0 明明有 HBM 命中，却因 2-1 账面负载低 9657 tokens 直接放弃亲和选了 0 命中的 2-1）。
+
+3. 容量排队边界与下一步排查动作：高峰期单 DP 在途积压达 10 万+ tokens，长请求几秒内就会触发一轮 HBM 空闲队列 LRU 淘汰，HBM 内仅常驻了各 DP 同质化的 20% 高频公共提示词，而 2.9s TTFT 主要由算力排队主导（MemCache 高速拉取在对照组已兑现 >95% 免重算加速）。按您的提醒，我已经把 Coordinator 完整日志和 KV Conductor 日志（核查 ZMQ 订阅连通性、block_size_mismatch、熔断与 /workers 注册拓扑）连同 user_config.json / env.json 一起列进采集清单发给客户，同时建议客户先将 kv_affinity.load_weight 从 1.0 下调到 0.1（配 hit_rate_threshold: 0.05）重测验证。</div>
+        </div>
+
+        <!-- 5.3 回复客户话术（含 Coordinator + KV Conductor 双日志采集） -->
+        <div class="action-card">
+          <div class="action-card-head">
+            <div>
+              <span class="action-label">实操模板 B · 直接发给客户</span>
+              <h4>💬 标准客户答复话术（含原理说明、参数调优 JSON 与双日志/配置采集命令）</h4>
+            </div>
+            <button class="copy-btn copy-btn-primary" type="button" data-copy-target="customerScript">一键复制发给客户</button>
+          </div>
+          <div class="script-area" id="customerScript">您好！我们已经对您提供的 Coordinator 调度日志与压测指标完成了逐行核算与代码链路核查，具体结论与调优排查建议如下：
 
 一、确认纯 HBM KV 亲和特性【已经正常开启并生效】
-1. 从日志 `policy=kv_cache_affinity`、`matched=1024/1408/5632`（均为 `block_size=128` 整数倍）确认：KV Conductor 的 HBM 前缀树构建、查询以及向目标 Prefill DP 专属端口的路由转发均工作正常。
-2. 关于日志现象的说明：
-   - 为什么 `load_balance` 与 `kv_cache_affinity` 交替出现：当某条请求的首块（前 128 tokens）在当前所有 Prefill DP 的 HBM 中均未命中（已被淘汰至全局 MemCache 池）时，调度器会自动将该单条请求正常回退至 `load_balance`，并非亲和开关失效。
-   - 为什么 `cpu(dram)=0`：当前开启的是纯 HBM（L1）KV 亲和，未开启 L2 亲和，因此控制面日志 `cpu(dram)=0` 属于完全符合预期的正常现象（73% 池化命中由引擎侧直连全局 MemCache 完成，且拉回的块会正常回填 HBM Prefix Cache）。
+从日志中的 `policy=kv_cache_affinity` 以及 `matched=1024/1408/5632`、`npu(hbm)=1024/1408/5632`（均为 `block_size=128` 整数倍）可以确认，KV Conductor 的 HBM 前缀索引构建、查询及向目标 Prefill DP 专属端口的转发均工作正常。
+关于日志中两个现象的说明：
+1. 为什么 `load_balance` 与 `kv_cache_affinity` 交替出现：调度器按单条请求独立判断，当某条请求开头前 128 tokens 在当前所有 Prefill DP 的 HBM 中均未命中（已被淘汰至全局 MemCache 池）时，该单条请求会自动回退至 `load_balance`，并非亲和配置失效。
+2. 为什么 `cpu(dram)=0`：当前开启的是纯 HBM 显存亲和，因此控制面日志中该字段为 0（或未命中时为 `None`）属于符合预期的正常现象。
 
-二、为什么当前实验组与对照组三项指标（TTFT 2.9s / HBM 20% / 池化 73%）一致？
-我们对截图 14 行日志的共享内存负载账本进行了逐行还原，定位到以下两个核心原因：
-1. 【核心可调优项：默认 `load_weight=1.0` 在叠加 MemCache 池化大请求时退化成了负载均衡】
-   纯 HBM 亲和模式下，Coordinator 记录 DP 在途负载（`active_tokens`）时只扣除了 HBM 命中部分，未扣减引擎侧在 MemCache 命中的部分。高峰期 `30k~59k` 长请求会在两个 DP 之间产生数万 tokens 的账面负载差，在默认 `load_weight=1.0` 下完全盖过了数千 tokens 的 HBM 命中收益——导致截图中 14/14 条请求的最终选点结果与纯 `load_balance` 100% 重合（例如第 10 行 `2-0` 有 HBM 命中，但因 `2-1` 账面负载低 `9657` tokens，调度器主动分流到了 `matched=0` 的 `2-1`）。
-2. 【容量与排队物理特征】
-   - 池化命中率（73%）不变：MemCache 是跨节点全局共享池，无论路由到哪个 DP 都能拉取，且仅统计 HBM 未命中部分，与选点无关。
-   - HBM 命中率（20%）与 TTFT（2.9s）：日志显示单 DP 在途排队负载达 10万+ tokens，`30k~59k` 大请求几秒内即会刷新一轮单卡 HBM 空闲缓存窗口，因此 HBM 中主要常驻的是高频访问的 20% 公共前缀（如 `1408` tokens 提示词，各 DP HBM 均已缓存）；而 MemCache 高速拉取在对照组已兑现 >95% 免重算收益，当前 2.9s TTFT 主要由单 DP 10万+ tokens 的算力排队耗时主导。
+二、为什么实验组与对照组三项指标（TTFT 2.9s / HBM 20% / 池化 73%）一致？
+1. 【核心可调优配置项：默认 `load_weight=1.0` 在叠加 MemCache 池化长请求时退化成了负载均衡】
+   Coordinator 统计各 DP 在途未完成负载（`load`）时仅扣减了本地 HBM 命中长度，未扣减引擎侧在 MemCache 池中命中的部分，导致高峰期 `30k~59k` 长请求在 DP 之间产生数万 tokens 的虚高账面负载差。在默认权重 `load_weight=1.0` 下，数万的账面负载差掩盖了数千 tokens 的 HBM 命中收益——经逐行核算，截图中 14/14 条请求的实际选点结果与纯 `load_balance` 完全一致（例如第 10 行 `2-0` 存在 HBM 命中，但因 `2-1` 账面负载低 9657 tokens，调度器优先按负载分流到了 0 命中的 `2-1`）。
+2. 【显存容量与算力排队特征】
+   - 池化命中率（73%）不变：MemCache 是跨节点全局共享内存池，无论路由到哪个 DP 都能拉取，且仅针对 HBM 未命中的剩余部分统计，与选点策略无关。
+   - HBM 命中率（20%）与 TTFT（2.9s）：日志显示单 DP 在途排队负载已达 10 万+ tokens，`30k~59k` 大请求数秒内即会触发一轮单卡 HBM 空闲窗口 LRU 淘汰，使 HBM 主要常驻高频访问的 20% 公共前缀（各 DP HBM 均已缓存）；同时高速 MemCache 拉取在对照组已兑现绝大部分免重算收益，当前 2.9s TTFT 主要由 10 万+ tokens 算力饱和排队主导。
 
-三、立即可验证的调优配置与 3 项快速排查信息
-建议在 `user_config.json` 的 `motor_coordinator_config.scheduler_config` 中增加 `kv_affinity` 权重调优（降低虚高账面负载权重，保护 HBM 会话亲和，并对极低命中率超长冷请求做门控回退）：
+三、立即可验证的参数调优 & 烦请协助采集的 4 项排查信息
+建议先在 `user_config.json` 的 `motor_coordinator_config.scheduler_config` 中下调 `load_weight`（降低虚高账面负载权重以保留 HBM 会话亲和，并对命中率低于 5% 的超长冷请求做门控回退）：
 ```json
 "scheduler_config": {
   "prefill_scheduler_type": "kv_cache_affinity",
@@ -867,73 +870,66 @@ kubectl top pod -n &lt;namespace&gt; | grep -E "conductor|coordinator|prefill"</
   }
 }
 ```
-同时，为了帮您精确确认集群是否存在多实例漏注册、分词回退或物理算力瓶颈，烦请协助采集以下 3 项极简信息发我们核对：
-1. 部署配置：`user_config.json` 与 `env.json`（核对 Prefill 实例/DP 规模、参数配置及引擎容器是否统一配置了 `PYTHONHASHSEED=0`）；
-2. 实例与 Conductor 注册状态：
-   - `kubectl get pods -n <命名空间> -o wide`（及 `kv-conductor` Pod 的 CPU limit / `kubectl top pod`）
+同时，为帮您彻底核查集群实例注册拓扑、ZMQ 事件连通性与容器配额，烦请协助采集以下 4 项信息发我们核对：
+1. 部署配置文件：`user_config.json` 与 `env.json`（核对 Prefill 实例/DP 规模、参数及是否统一配置了 `PYTHONHASHSEED=0`）；
+2. Pod 状态与 KV Conductor 已注册节点列表：
+   - `kubectl get pods -n <命名空间> -o wide` 及 `kubectl top pod -n <命名空间>`（并确认 `kv-conductor` 容器的 CPU Limit）
    - `curl -sS http://<kv-conductor服务IP>:13333/workers | python3 -m json.tool`
-3. Coordinator 关键状态日志：
-   - `grep -E "Render|render|tokenization failed|circuit OPEN|dp_stats" <coordinator.log> | tail -n 50`</div>
+3. Coordinator 关键注册与状态日志：
+   - `grep -E "HBM DP registered|registration failed|dp_stats|Render|tokenization failed|circuit OPEN" <coordinator.log> | tail -n 80`
+4. KV Conductor 注册与事件订阅日志：
+   - `grep -E "worker registered|ZMQ subscriber connected|ZMQ connect failed|ZMQ recv error|block_size_mismatch|expected 3-part|msgpack parse error|apply_error" <kv_conductor.log> | tail -n 80`</div>
         </div>
 
-        <!-- 客户返回结果对号入座排障决策表 -->
-        <div class="card">
-          <div class="card-header-flex">
+        <!-- 5.4 拿到客户返回后的对号入座排障决策表 -->
+        <div class="action-card">
+          <div class="action-card-head">
             <div>
-              <h4>🧭 拿到客户返回结果后的“傻瓜式对号入座”排障决策表</h4>
-              <p class="card-sub-hint">客户发回上述 3 项信息后，按下方现象逐条比对即可在 3 分钟内给出终局定性与修复指令。</p>
-            </div>
-            <div class="decision-search-wrap">
-              <input type="search" id="decisionSearch" placeholder="输入关键词过滤（如 /workers、CPU、1P、Render）..." aria-label="过滤决策表" />
+              <span class="action-label">实操模板 C · 客户返回后对号入座</span>
+              <h4>🧭 客户返回信息后的排障决策对照表</h4>
             </div>
           </div>
 
-          <div class="table-scroll">
-            <table class="decision-table" id="decisionTable">
+          <div class="compare-table-wrap">
+            <table class="clean-table">
               <thead>
                 <tr>
-                  <th style="width: 15%">排查项来源</th>
-                  <th style="width: 30%">客户返回的现场现象</th>
-                  <th style="width: 25%">一眼定性根因</th>
-                  <th style="width: 30%">精准修复处方（直接回复客户）</th>
+                  <th style="width: 22%">信息来源</th>
+                  <th style="width: 28%">观察到的返回现象</th>
+                  <th style="width: 22%">工程根因定性</th>
+                  <th style="width: 28%">给出的修复方案</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
-                  <td><span class="pill pill-purple"><code>/workers</code> + 配置</span></td>
-                  <td><code>p_instances_num = 1</code>，且 <code>/workers</code> 仅看到 <strong>1 个 <code>vllm-prefill-*</code> 实例（共 2 个 DP，即 <code>1P × 2DP</code>）</strong></td>
-                  <td><strong>物理容量 + 算力双瓶颈（情形 A）</strong>：仅 2 个 P DP 自然同卡率已达 50%，聚合 HBM 装不下 73% 工作集，单 DP 10万+ 排队锁死 2.9s TTFT。</td>
-                  <td>1. <strong>扩容 Prefill 实例数</strong>（如扩至 <code>2P ~ 4P</code>，提高 P:D 配比），直接砍掉排队时延并成倍扩大聚合 HBM 容量；<br />2. 同步配上 <code>load_weight: 0.1, hit_rate_threshold: 0.05</code>。</td>
+                  <td><code>/workers</code> + <code>user_config.json</code></td>
+                  <td><code>p_instances_num: 1</code>，且 <code>/workers</code> 中仅有 1 个 <code>vllm-prefill-*</code> 实例（共 2 个 DP）</td>
+                  <td><strong>Prefill 算力与聚合 HBM 容量双瓶颈</strong>（单 DP 10 万+ 排队，2 个 DP 总 HBM 装不下多轮工作集）</td>
+                  <td>扩容 Prefill 实例数（如扩至 2~4 台 Prefill，提高 P:D 配比），并同步配置 <code>load_weight: 0.1, hit_rate_threshold: 0.05</code>。</td>
                 </tr>
                 <tr>
-                  <td><span class="pill pill-amber"><code>/workers</code> vs Pods</span></td>
-                  <td>K8s 有 <strong>≥ 2 个 Prefill Pod</strong>，但 <code>/workers</code> 返回列表里<strong>只有 1 个 Prefill 实例或缺失部分 DP</strong></td>
-                  <td><strong>多实例 ZMQ 事件端口漏注册 / 冲突</strong>：部分 P 实例未配好 <code>kv-events-config</code> 或 <code>5557 + dp_rank</code> 网络不可达，导致 Conductor 只看到 <code>instance=2</code>！</td>
-                  <td>核对所有 Prefill 实例的 <code>kv-events-config.endpoint</code>（<code>tcp://*:5557</code>）及容器网络连通性，确保 <code>/workers</code> 注册的 DP 总数与实际 Prefill 总 DP 数 1:1 一致。</td>
+                  <td><code>/workers</code> + <code>user_config.json</code></td>
+                  <td><code>/workers</code> 已正常注册 <strong>≥ 2 个 Prefill 实例（4~8+ 个 DP）</strong>，且未配置 <code>kv_affinity.load_weight</code></td>
+                  <td><strong>多实例 HBM 亲和被默认 <code>load_weight=1.0</code> + 池化虚高账本退化打散</strong></td>
+                  <td>无需扩容硬件，直接配置 <code>load_weight: 0.1, hit_rate_threshold: 0.05</code> 重启 Coordinator 即可释放多实例聚合 HBM 命中率收益。</td>
                 </tr>
                 <tr>
-                  <td><span class="pill pill-green"><code>user_config.json</code></span></td>
-                  <td><code>/workers</code> 已正常注册 <strong>≥ 2 个 Prefill 实例（4~8+ 个 DP）</strong>，且 <code>user_config.json</code> 未配 <code>kv_affinity.load_weight</code></td>
-                  <td><strong>高价值调优突破口（情形 B）</strong>：多实例聚合 HBM 容量充足，纯粹被默认 <code>load_weight=1.0</code> + MemCache 账本虚高 100% 打散成了 <code>load_balance</code>！</td>
-                  <td><strong>无需扩容硬件</strong>，直接在 <code>scheduler_config.kv_affinity</code> 设置 <code>"load_weight": 0.1, "hit_rate_threshold": 0.05</code> 重启 Coordinator 即可释放多实例会话亲和收益！</td>
+                  <td><code>KV Conductor</code> 日志 + <code>/workers</code></td>
+                  <td>启动了多个 Prefill Pod，但 <code>/workers</code> 缺失部分实例/DP，或 Conductor 日志出现 <code>ZMQ connect failed</code> / <code>block_size_mismatch</code></td>
+                  <td><strong>部分 Prefill DP 的 ZMQ 事件流未接入索引树</strong>（端口不通、漏配 <code>kv-events-config</code> 或主注意力组 <code>block_size</code> 不一致）</td>
+                  <td>修复漏注册 Prefill 实例的 <code>kv-events-config</code>（<code>tcp://*:5557</code>）与网络连通性；若报 <code>block_size_mismatch</code>，按主注意力组实际事件块粒度对齐 <code>kv_conductor_config.block_size</code>。</td>
                 </tr>
                 <tr>
-                  <td><span class="pill pill-red"><code>kubectl top</code> / 日志</span></td>
-                  <td><code>kv-conductor</code> Pod CPU 顶满 Limit，或日志出现 <strong><code>circuit OPEN</code> / query timeout</strong></td>
-                  <td><strong><code>DONTWAIT</code> 订阅线程争抢触发熔断</strong>：当前版本每注册 1 个 P DP 占满 Conductor 1 核 CPU，核数不足导致连续 3 次 &gt;3s 超时熔断 30s 回退 <code>load_balance</code>。</td>
-                  <td>立即将 <code>kv-conductor</code> 容器 K8s <strong>CPU Limit 调大至 <code>&gt; Prefill 总 DP 数 + 2 核</code></strong>（例如 8 个 P DP 给 12 核），或升级包含 <code>7fec035a</code> 阻塞订阅修复的新版本。</td>
+                  <td><code>Coordinator</code> 日志 + <code>kubectl top</code></td>
+                  <td><code>kv-conductor</code> Pod CPU 跑满 Limit，且 Coordinator 日志出现 <code>query conductor circuit OPEN</code></td>
+                  <td><strong>ZMQ <code>DONTWAIT</code> 轮询线程争抢 CPU 引发查询超时熔断</strong>（每注册 1 个 Prefill DP 占 1 核 CPU，熔断期间 30s 强制退回 <code>load_balance</code>）</td>
+                  <td>将 <code>kv-conductor</code> 容器的 K8s CPU Limit 调大至 <strong><code>&gt; Prefill 总 DP 数 + 2 核</code></strong>（或升级至包含 <code>7fec035a</code> 阻塞接收修复的版本）。</td>
                 </tr>
                 <tr>
-                  <td><span class="pill pill-blue"><code>grep</code> 日志 / 流量</span></td>
-                  <td>出现 <strong><code>Render</code> 超时 / <code>tokenization failed</code></strong>，或压测请求走的是 Anthropic <strong><code>/v1/messages</code></strong></td>
-                  <td><strong>前后端分词不一致导致首块 XXH3 Hash 失配</strong>：回退本地分词后因 <code>system</code> / <code>tools</code> 模板差异差 1 个 token 即导致整条前缀树 0 命中。</td>
-                  <td>排查 Render 端口连通性与超时原因；若重放包含 <code>/v1/messages</code> 流量，改用 <code>/v1/chat/completions</code> 对比验证或升级至 <code>2026-12-04</code>（<code>6bb801d6</code>）之后版本。</td>
-                </tr>
-                <tr>
-                  <td><span class="pill pill-mono"><code>env.json</code></span></td>
-                  <td><code>motor_engine_prefill_env</code> / <code>decode_env</code> 中<strong>未设置 <code>PYTHONHASHSEED</code></strong></td>
-                  <td><strong>跨进程随机 Hash Seed 隐患</strong>：多实例 / 多进程下 Python 默认随机 seed 会影响 vLLM builtin 块哈希与跨实例池化一致性。</td>
-                  <td>在 <code>env.json</code> 的 Prefill 与 Decode 环境段统一添加 <code>"PYTHONHASHSEED": "0"</code> 并滚动重启引擎实例。</td>
+                  <td><code>Coordinator</code> 日志 + <code>env.json</code></td>
+                  <td><code>env.json</code> 未设 <code>PYTHONHASHSEED</code>，或日志有 <code>Render</code> 超时 / 使用了 <code>/v1/messages</code> 接口</td>
+                  <td><strong>跨进程块哈希种子不固定或前后端分词不一致</strong>导致首块哈希失配退回 <code>load_balance</code></td>
+                  <td>在 <code>env.json</code> 的 Prefill 与 Decode 段统一补齐 <code>"PYTHONHASHSEED": "0"</code>；修复 Render 超时或升级至 <code>2026-12-04</code>（<code>6bb801d6</code>）之后支持 <code>/v1/messages</code> Render 的版本。</td>
                 </tr>
               </tbody>
             </table>
@@ -941,20 +937,14 @@ kubectl top pod -n &lt;namespace&gt; | grep -E "conductor|coordinator|prefill"</
         </div>
       </section>
 
-      <footer class="site-footer">
-        <div>
-          <strong>MindIE-Motor × vLLM-Ascend 0.30.0 纯 HBM KV 亲和实战诊断手册</strong>
-          <span> · 基于源码与线上 14 行日志零误差浮点反演构建</span>
-        </div>
-        <div class="footer-links">
-          <a href="#mod-1">回到顶部 ↑</a>
-        </div>
+      <footer class="doc-footer">
+        <span>MindIE-Motor × vLLM-Ascend 0.30.0 纯 HBM KV 亲和工程原理与实战排障指南</span>
+        <a href="#ch-1">回到顶部 ↑</a>
       </footer>
     </main>
   </div>
 
-  <!-- 全局复制成功提示 Toast -->
-  <div id="copyToast" class="copy-toast" role="status" aria-live="polite">已复制到剪贴板</div>
+  <div id="toast" class="toast" role="status" aria-live="polite">已复制到剪贴板</div>
 
   <script src="app.js"></script>
 </body>
