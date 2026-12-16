@@ -64,6 +64,10 @@
           <span class="step-num">第六章</span>
           <span class="step-label">沟通模板：内部汇报摘要 &amp; 客户回复话术</span>
         </a>
+        <a href="#ch-7" class="nav-link" data-target="ch-7">
+          <span class="step-num">第七章</span>
+          <span class="step-label">Bug 定性与根治：源码修复 &amp; Issue 提单模板</span>
+        </a>
       </nav>
 
       <div class="sidebar-bottom">
@@ -736,6 +740,192 @@ curl -s "&lt;原采集URL&gt;" | awk '/^# HELP /{cur=$3;if(!(cur in seen)){seen[
 
 【方案二（无需改采集地址，万能兜底）】：若平台固定请求当前 /dp 接口，只需在自定义监控的 curl 命令末尾加上以下 awk 同名指标族归并管道（将同一指标名下的所有 P/D 样本归并到唯一一组 HELP/TYPE 下输出，30 秒内下一轮采集即可在 AOM 查到指标）：
 curl -s "&lt;原采集URL&gt;" | awk '/^# HELP /{cur=$3;if(!(cur in seen)){seen[cur]=1;order[++n]=cur};if(!(cur in help))help[cur]=$0;next} /^# TYPE /{cur=$3;if(!(cur in seen)){seen[cur]=1;order[++n]=cur};if(!(cur in type))type[cur]=$0;next} /^#/||NF==0{next} {if(cur!="")body[cur]=(cur in body?body[cur] ORS $0:$0)} END{for(i=1;i&lt;=n;i++){k=order[i];if(k in help)print help[k];if(k in type)print type[k];if(k in body)print body[k]}}'</div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- 第七章：Bug 定性、源码根治方案与 GitCode Issue 提单模板 -->
+      <!-- ================================================================= -->
+      <section id="ch-7" class="doc-section">
+        <div class="step-heading">
+          <span class="step-tag">第七章 · Bug 定性、源码根治与 Issue 提单模板</span>
+          <h3>这是不是 Bug？需要提 Issue 吗？代码仓怎么彻底修？</h3>
+        </div>
+
+        <!-- 7.1 Bug 定性与双层责任边界 -->
+        <div class="truth-card truth-card-important" style="margin-top: 0;">
+          <div class="truth-header">
+            <span class="truth-badge badge-rose">明确工程定性 · 100% 属于合规性 Bug</span>
+            <h4>7.1 结论：这是明确的软件 Bug，强烈建议提 Issue 推动根治！</h4>
+          </div>
+          <p>
+            按照 Prometheus Text Exposition Format <code>0.0.4</code> 与 OpenMetrics 行业标准，任何 HTTP 指标暴露端点在单次响应中输出重复的同名 <code># HELP</code> / <code># TYPE</code> 均属于<strong>输出格式违规 Bug</strong>。根据现场采集链路的实际触发位置，责任边界清晰分为以下两层：
+          </p>
+
+          <div class="tier-grid">
+            <div class="tier-box tier-l2">
+              <div class="tier-tag">第一层 · MindIE-Motor 仓库侧（必提 GitCode Issue）</div>
+              <h5>Coordinator <code>type=instance</code> 与 <code>type=role</code> 多实例拼接 Bug</h5>
+              <ul>
+                <li><strong>触发条件：</strong>只要集群实例数 <code>&gt;= 2</code>（<strong>所有 PD 分离部署 100% 必现</strong>），请求 <code>GET /metrics?type=instance</code> 或未传单角色的 <code>GET /metrics?type=role</code> 必然对每个实例/角色重复输出一套 <code># HELP</code> / <code># TYPE</code>。</li>
+                <li><strong>为什么此前一直漏检？（两大源码铁证）：</strong>
+                  <ol class="num-sublist" style="margin-bottom: 0;">
+                    <li><strong>单测只测了单实例：</strong><code>tests/coordinator/core/test_metrics.py</code> 中的 <code>test_generate_instance_metrics_basic</code>（第 <code>991-1010</code> 行）和 <code>test_get_metrics_instance</code>（第 <code>1655-1663</code> 行）只构造了 1 个实例（<code>collects = {0: ...}</code>）；而 <code>test_get_metrics_role_all</code>（第 <code>1667-1691</code> 行）仅断言了 <code>"\n#" in result</code>，从未校验多实例下 <code># HELP</code> 计数必须等于 <code>1</code>。</li>
+                    <li><strong>连 Motor 自带的可观测栈也会受影响：</strong>仓库内置的 <code>examples/features/observability/stack/prometheus/prometheus.yml:37</code> 与自动发现脚本 <code>discover-targets.py:781</code> 默认就配置了抓取 <code>/metrics?type=instance</code>——在 PD 分离下原生 Prometheus 抓取该 Job 同样会报 <code>second HELP line</code> 失败！</li>
+                  </ol>
+                </li>
+              </ul>
+            </div>
+
+            <div class="tier-box tier-l1">
+              <div class="tier-tag">第二层 · ModelArts 推理平台侧（视现场 <code>/dp</code> 实现同步提单）</div>
+              <h5>平台 <code>/dp</code> 聚合代理或自定义脚本双端文本拼接 Bug</h5>
+              <ul>
+                <li><strong>边界划分：</strong>Motor 原生的 <code>GET /metrics?type=dp</code>（<code>_generate_dp_metrics</code>）内部通过 <code>name_to_meta</code> 字典按指标名去重归并，<strong>单次直调 Coordinator <code>:1027/metrics?type=dp</code> 本身没有重复 HELP 的问题</strong>。</li>
+                <li><strong>平台侧提单场景：</strong>如果客户请求的 <code>/dp</code> 是 ModelArts 平台侧封装的采集路由，且底层并不是转发给 <code>type=instance/role</code>，而是平台脚本在 PD 分离下分别 <code>curl</code> 了 Prefill 和 Decode 两端后直接将两段文本拼接返回，则需要同步向 <strong>ModelArts 推理平台侧</strong> 提单——改为单次直调 Coordinator <code>:1027/metrics?type=dp</code>，或在聚合层按指标名归并后再输出。</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- 7.2 双轨解决路径与 Motor 源码 PR 根治方案 -->
+        <div class="context-card" style="margin-top: 1.25rem;">
+          <div class="context-kicker">双轨解决总览 · 现网止血 + 源码根治</div>
+          <h4>7.2 怎么彻底解决？（现网 30 秒止血 vs MindIE-Motor 代码仓 PR 根治清单）</h4>
+          <ul class="eng-list">
+            <li>
+              <strong>轨一（面向当前现网客户 · 30 秒恢复 AOM 入库）：</strong>无需等待新版本发版、无需更换镜像。先备份原有自定义监控采集配置后，直接使用第五章的<strong>方案 A</strong>（改采单次合规接口 <code>http://&lt;Coordinator_IP&gt;:1027/metrics</code> 或 <code>/metrics?type=dp</code>）或<strong>方案 B</strong>（在原采集 <code>curl</code> 命令后追加 <code>awk</code> 同名指标族流式归并管道）。
+            </li>
+            <li>
+              <strong>轨二（面向 MindIE-Motor 研发仓 · 彻底修掉 <code>type=instance</code> 与 <code>type=role</code> 缺陷）：</strong>改动极小且安全——同文件 <code>motor/coordinator/metrics/metrics_collector.py</code> 第 <code>645</code> 行<strong>已经有现成的 <code>_merge_same_name_metrics(metrics_list)</code> 函数</strong>，只需完成以下 4 项收口即可彻底根治：
+            </li>
+          </ul>
+
+          <div class="compare-table-wrap">
+            <table class="clean-table">
+              <thead>
+                <tr>
+                  <th style="width: 8%;">序号</th>
+                  <th style="width: 34%;">待修改文件路径与定位</th>
+                  <th>具体修改内容</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>1</strong></td>
+                  <td><code>motor/coordinator/metrics/metrics_collector.py</code><br /><span class="inline-note"><code>_generate_instance_metrics</code> (L1014-L1026)</span></td>
+                  <td>将末尾 <code>return self._format_prometheus(all_metrics)</code> 改为 <code>return self._format_prometheus(self._merge_same_name_metrics(all_metrics))</code>，使多实例同名的 <code>Metric</code> 样本合并到唯一一组 <code># HELP / # TYPE</code> 下。</td>
+                </tr>
+                <tr>
+                  <td><strong>2</strong></td>
+                  <td><code>motor/coordinator/metrics/metrics_collector.py</code><br /><span class="inline-note"><code>_generate_role_metrics</code> &amp; <code>_get_prometheus_metrics</code> (L882-L888, L1028-L1056)</span></td>
+                  <td>当请求 <code>metrics_type == "role"</code> 且未指定具体 <code>role</code> 参数时，不再将各角色独立渲染的文本用 <code>"\n".join(parts)</code> 直接拼接，而是将各角色带 <code>role="..."</code> 标签的 <code>list[Metric]</code> 汇总经过 <code>self._merge_same_name_metrics(...)</code> 归并后统一调用一次 <code>self._format_prometheus(...)</code>。</td>
+                </tr>
+                <tr>
+                  <td><strong>3</strong></td>
+                  <td><code>docs/zh/user_guide/api/metrics_interfaces.md</code><br /><span class="inline-note">第 90 行（及英文版对应位置）</span></td>
+                  <td>删改“<code>role</code> 视图不指定 <code>role</code> 参数时……同一指标名会出现多次，属正常现象”的错误说明，更新为“同名指标族共享唯一一组 <code>HELP/TYPE</code>，各角色样本通过 <code>role</code> 标签区分”。</td>
+                </tr>
+                <tr>
+                  <td><strong>4</strong></td>
+                  <td><code>tests/coordinator/core/test_metrics.py</code><br /><span class="inline-note"><code>test_generate_instance_metrics_*</code> &amp; <code>test_get_metrics_role_all</code></span></td>
+                  <td>补充 <code>1P + 1D</code> 双实例输入用例，严格断言 <code>result.count("# HELP vllm:num_requests_running") == 1</code> 且 <code>result.count("# TYPE vllm:num_requests_running") == 1</code>，防止后续回归。</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="code-box">
+            <div class="code-box-head">
+              <span><code>motor/coordinator/metrics/metrics_collector.py</code> 核心修复参考代码（可直接用于提 PR）</span>
+              <button class="copy-btn" type="button" data-copy-target="prPatchCode">复制参考补丁</button>
+            </div>
+            <pre id="prPatchCode"><code># 1. 修复 _generate_instance_metrics（复用已有的 _merge_same_name_metrics 合并多实例同名族）：
+def _generate_instance_metrics(
+    self,
+    collects: dict[int, dict[str, Any]],
+) -&gt; str:
+    instance_metrics = self._aggregate_collects_by_instance(collects)
+    if not instance_metrics:
+        return ""
+    all_metrics: list[Metric] = []
+    for ins_id, metrics_list in instance_metrics.items():
+        role = collects.get(ins_id, {}).get("role", "unknown")
+        for m in metrics_list:
+            all_metrics.append(self._inject_labels(m, instance_id=str(ins_id), role=role))
+    return self._format_prometheus(self._merge_same_name_metrics(all_metrics))
+
+# 2. 修复 _generate_role_metrics（同时保留单 role 文本与合并后的 "__all__" 合规文本）：
+def _generate_role_metrics(
+    self,
+    collects: dict[int, dict[str, Any]],
+) -&gt; dict[str, str]:
+    instance_metrics = self._aggregate_collects_by_instance(collects)
+    role_groups: dict[str, list[list[Metric]]] = {}
+    for ins_id, metrics_list in instance_metrics.items():
+        role = collects.get(ins_id, {}).get("role", "unknown")
+        role_groups.setdefault(role, []).append(metrics_list)
+
+    result: dict[str, str] = {}
+    all_role_labeled: list[Metric] = []
+    ctx = AggregationContext(scope=AggregationScope.ROLE)
+    for role, metrics_lists in role_groups.items():
+        inactive_for_role = self._inactive_instance_metrics_aggregate.get(role, [])
+        if inactive_for_role:
+            metrics_lists = list(metrics_lists) + [inactive_for_role]
+        aggregated = self._aggregation_engine.post_process(self._aggregate_metrics(metrics_lists, ctx=ctx))
+        if aggregated:
+            labeled = [self._inject_labels(m, role=role) for m in aggregated]
+            utilization_metrics = self._motor_computer.compute_role_utilization(collects, role)
+            if utilization_metrics:
+                labeled.extend(self._inject_labels(m, role=role) for m in utilization_metrics)
+            result[role] = self._format_prometheus(labeled)
+            all_role_labeled.extend(labeled)
+    if all_role_labeled:
+        result["__all__"] = self._format_prometheus(self._merge_same_name_metrics(all_role_labeled))
+    return result
+
+# 并在 _get_prometheus_metrics 的 metrics_type == "role" 分支中：
+# if role:
+#     return self._caches["role"].get(role, "")
+# return self._caches["role"].get("__all__", "")</code></pre>
+          </div>
+        </div>
+
+        <!-- 7.3 GitCode Issue 提单模板 -->
+        <div class="action-card">
+          <div class="action-card-head">
+            <div>
+              <span class="action-label">GitCode 社区提单直达模板（<code>Ascend/MindIE-Motor</code>）</span>
+              <h4>7.3 可直接一键复制提交的 Bug Issue 标题与正文</h4>
+            </div>
+            <button class="copy-btn copy-btn-primary" type="button" data-copy-target="issueTitle">一键复制 Issue 标题</button>
+          </div>
+          <div id="issueTitle" class="script-area" style="margin-bottom: 0.9rem;">[Bug] PD分离/多实例场景下，Coordinator GET /metrics?type=instance 与 ?type=role 重复输出同名指标族的 HELP/TYPE，违反 Prometheus 文本规范导致采集器整包丢弃</div>
+
+          <div class="action-card-head" style="margin-bottom: 0.6rem;">
+            <span class="inline-note" style="font-weight: 700;">Issue 正文（标准 Markdown 格式，可直接粘贴至 GitCode 新建 Issue 编辑器）：</span>
+            <button class="copy-btn copy-btn-primary" type="button" data-copy-target="issueBody">一键复制 Issue 正文 (Markdown)</button>
+          </div>
+          <div id="issueBody" class="script-area">### 1. 问题描述
+在 PD 分离（或多实例，实例数 &gt;= 2）部署场景下，请求 Coordinator 观测端口（默认 `1027`）的 `GET /metrics?type=instance` 或未传 `role` 过滤参数的 `GET /metrics?type=role` 时，输出的 Prometheus 文本按实例/角色分段直接拼接，导致**每一个同名指标族（如 `http_request_duration_highr_seconds`、`vllm:num_requests_running` 等）被重复输出多套 `# HELP` 和 `# TYPE` 声明**。
+
+该行为违反了 Prometheus Text Exposition Format 0.0.4 规范（同一指标族在单次响应中只能声明一次 `# HELP` 和 `# TYPE`，且样本行不得与其他指标族交错）。对接使用标准 `github.com/prometheus/common/expfmt`（`TextParser`）的采集器（例如仓库自带观测栈 `examples/features/observability/stack/prometheus/prometheus.yml` 中抓取 `/metrics?type=instance` 的任务，以及 ModelArts AOM `modelarts-metric-collector`）时，会在第二个实例/角色块的首行直接报错：
+`Failed to parse open metrics text, 'text format parsing error in line 460: second HELP line for metric name "http_request_duration_highr_seconds"'`
+导致本轮抓取的全部业务指标被整包丢弃（采集条数归 0）。
+
+### 2. 影响版本
+`v3.1.0`、`v3.2.0`、`3.2.1`、`v3.3.0` 及当前 `master` 分支均存在该问题。
+
+### 3. 根因定位
+1. `motor/coordinator/metrics/metrics_collector.py` 中：
+   - `_generate_instance_metrics` 遍历多个 `ins_id` 将 `Metric` 追加到 `all_metrics` 后直接调用 `self._format_prometheus(all_metrics)`，未按指标名归并同名指标族；
+   - `_generate_role_metrics` 对各 `role` 分别调用 `_format_prometheus` 生成独立文本后，在 `_get_prometheus_metrics`（`type=role` 且无 `role` 过滤）中通过 `"\n".join(parts)` 直接拼接字符串。
+2. 现有单测 `tests/coordinator/core/test_metrics.py` 中的 `test_generate_instance_metrics_basic` / `test_get_metrics_instance` 仅构造了单实例输入，未覆盖多实例/PD 分离下的 `# HELP` / `# TYPE` 唯一性校验。
+
+### 4. 修复建议
+1. `_generate_instance_metrics` 与未指定单角色的 `type=role` 路径复用同文件第 645 行已有的 `MetricsCollector._merge_same_name_metrics(...)` 将同名 `Metric` 族合并后再统一执行 `_format_prometheus` 序列化，确保每个 metric family 仅输出唯一一组 `# HELP` / `# TYPE` 且样本连续不交错。
+2. 同步修正 `docs/zh/user_guide/api/metrics_interfaces.md`（及英文版）中关于 `type=role` 重复出现同名指标的说明，并在 `test_metrics.py` 补充 1P+1D 双实例下 `# HELP` / `# TYPE` 出现次数严格为 1 的单元测试。</div>
         </div>
       </section>
 

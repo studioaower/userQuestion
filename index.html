@@ -79,7 +79,7 @@
         <div>
           <div class="case-meta-row">
             <span class="case-index-badge case-index-badge-green">案例 02 · 可观测性与 AOM 监控采集</span>
-            <span class="case-date">共 6 章 · 含 Prometheus 格式校验器</span>
+            <span class="case-date">共 7 章 · 含 Prometheus 校验器 &amp; Issue 模板</span>
           </div>
           <h3>开启自定义监控采集后 AOM 查不到指标，第 460 行报 <code>second HELP line</code> 解析失败</h3>
           <div class="case-env-pills">
@@ -94,7 +94,7 @@
           <ul class="case-highlights">
             <li><strong>前置背景与截图还原：</strong>讲透 <code>modelarts-metric-collector</code> 三路采集器、<code>expfmt</code> 原子丢弃机制及为何 <code>http_request_duration_highr_seconds</code> 恰在第 460 行首个撞车；1:1 还原群截图乱码日志（<code>3+624+44=671</code>）。</li>
             <li><strong>PD 分离源码审计与跨版本结论：</strong>逐函数对比 <code>metrics_collector.py</code> 五种视图（<code>full/dp/node</code> 字典归并合规 vs <code>instance/role</code> 直接拼接输出双 <code>HELP</code>），给出 <code>3.1.0 / 3.2.0 / 3.2.1 / 3.3.0</code> 精确 Commit 核查矩阵。</li>
-            <li><strong>免升镜像秒级修复：</strong>提供 Coordinator <code>1027</code> 合规接口切换方案、纯原生 <code>awk</code> 同名指标族流式归并管道（防样本交错踩坑），以及在线交互式 Prometheus 校验归并器。</li>
+            <li><strong>免升镜像秒级修复与源码根治：</strong>提供 Coordinator <code>1027</code> 合规接口切换方案、纯原生 <code>awk</code> 同名指标族流式归并管道、在线交互式 Prometheus 校验器，以及明确的 <strong>Bug 定性、<code>_merge_same_name_metrics</code> PR 补丁与 GitCode Issue 提单模板</strong>。</li>
           </ul>
         </div>
         <div class="case-card-footer">
