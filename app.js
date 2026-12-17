@@ -229,7 +229,11 @@
   }
 
   function copyFromElement(el, btn) {
-    var text = el.innerText || el.textContent || "";
+    var tag = (el.tagName || "").toUpperCase();
+    var text =
+      tag === "PRE" || tag === "CODE"
+        ? el.textContent || ""
+        : el.innerText || el.textContent || "";
     var orig = btn.textContent;
     function done() {
       showToast("✅ 已复制到剪贴板");
