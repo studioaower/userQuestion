@@ -67,7 +67,7 @@
         </a>
         <a href="#ch-7" class="nav-link" data-target="ch-7">
           <span class="step-num">第七章</span>
-          <span class="step-label">实战结案：配置修改原理、AISBench 破译 &amp; 2026 显存表</span>
+          <span class="step-label">实战结案：配置原理、2026 显存表 &amp; 零劣化基线对齐</span>
         </a>
         <a href="#ch-8" class="nav-link" data-target="ch-8">
           <span class="step-num">第八章</span>
@@ -1468,7 +1468,7 @@ RUST_LOG=info,kv_conductor=trace ./examples/deployer/coordinator-only.sh --confi
 
         <!-- 7.1 user_config.json 在哪看、重点看哪 5 项 -->
         <div class="context-card">
-          <div class="context-kicker">结案模块 1 / 5 · 配置文件定位</div>
+          <div class="context-kicker">结案模块 1 / 6 · 配置文件定位</div>
           <h4>7.1 <code>user_config.json</code> 在哪里查看、怎么确认现网真实生效值、重点看哪 5 项？</h4>
           <p>
             排查配置时注意区分“部署前手写的原始文件”和“容器内真正正在运行的生效配置”，共有 <strong>3 个标准路径</strong>：
@@ -1506,7 +1506,7 @@ kubectl -n "$NS" get configmap motor-config -o yaml</code></pre>
 
         <!-- 7.2 客户真实配置文件审阅：为什么要这么改 -->
         <div class="context-card">
-          <div class="context-kicker">结案模块 2 / 5 · 配置修改底层因果原理</div>
+          <div class="context-kicker">结案模块 2 / 6 · 配置修改底层因果原理</div>
           <h4>7.2 客户现网 <code>user_config.json</code> 逐项审阅：每一处修改背后的工程原理是什么？</h4>
 
           <div class="sub-box" style="margin-bottom: 1rem">
@@ -1607,7 +1607,7 @@ kubectl -n "$NS" get configmap motor-config -o yaml</code></pre>
         <!-- 7.3 高危镜像回退预警 -->
         <div class="truth-card truth-card-important" style="margin-top: 0; margin-bottom: 1.25rem">
           <div class="truth-header">
-            <span class="truth-badge badge-rose">结案模块 3 / 5 · 客户问题 ② 致命预警</span>
+            <span class="truth-badge badge-rose">结案模块 3 / 6 · 客户问题 ② 致命预警</span>
             <h4>⚠️ 客户问：“从昇腾镜像库重拉原装 <code>mindie-motor:3.2.0-vllm_ascend0.30.0</code> 镜像跑 KV 亲和与故障自恢复是不是都一样？”——绝对不一样，直接跑会部署报错！</h4>
           </div>
           <p>
@@ -1633,7 +1633,7 @@ kubectl -n "$NS" get configmap motor-config -o yaml</code></pre>
 
         <!-- 7.4 流量结构对比图解 + AgentX 数据集 -->
         <div class="context-card">
-          <div class="context-kicker">结案模块 4 / 5 · 流量特征诊断与 AgentX 标准评测集</div>
+          <div class="context-kicker">结案模块 4 / 6 · 流量特征诊断与 AgentX 标准评测集</div>
           <h4>7.4 什么样的业务流量才能跑出 HBM KV 亲和收益？&amp; 测试多轮 Agent 该用什么标准数据集？</h4>
           <p>
             导师在看过客户的压测表现后一针见血地指出：<strong>“客户当前回放的这套数据集结构更像单轮对话/批处理，而不是连续多轮 Agent！”</strong> 为什么单轮流量在 <code>1P × 2DP</code> 下绝对跑不出 HBM 亲和收益？先看下面这张直观的请求结构对比图：
@@ -1741,7 +1741,7 @@ kubectl -n "$NS" get configmap motor-config -o yaml</code></pre>
 
         <!-- 7.5 5GB HBM 容量核算与 2026 热门开源模型单 Token KV Cache 显存速查表 -->
         <div class="context-card">
-          <div class="context-kicker">结案模块 5 / 5 · 单 Token 显存精算与 2026 模型对比表</div>
+          <div class="context-kicker">结案模块 5 / 6 · 单 Token 显存精算与 2026 模型对比表</div>
           <h4>7.5 单卡剩余 <code>5GB HBM</code> 到底能装多少 Tokens？附《2026 热门开源模型单 Token KV Cache 显存占用速查表》</h4>
 
           <!-- 图解 3B：64GiB 显存切分与 TP=8 全卡复制图解 -->
@@ -1876,6 +1876,218 @@ kubectl -n "$NS" get configmap motor-config -o yaml</code></pre>
                 </tr>
               </tbody>
             </table>
+          </div>
+        </div>
+
+        <!-- 7.6 从原生 vllm-ascend 脚本 (run_dp_template.sh) 迁移至 Motor 单开 MemCache 对齐 2.9s 零劣化基线 -->
+        <div id="ch-7-baseline" class="context-card">
+          <div class="context-kicker">结案模块 6 / 6 · 零劣化基线对齐实战</div>
+          <h4>7.6 从原生 <code>vllm-ascend</code> 脚本（<code>run_dp_template.sh</code>）迁移至 Motor 单开 MemCache：如何逐行对齐 <code>2.9s</code> 零劣化基线？</h4>
+          <p>
+            在验证多轮会话 KV 亲和加速之前，最严谨的工程方法论是<strong>先控制单一变量，确保“将原生 <code>vllm-ascend</code> 直拉脚本（<code>run_dp_template.sh</code>）迁移到 MindIE-Motor 框架并单开 MemCache”时不产生任何额外性能损耗（即 <code>avg TTFT</code> 稳定对齐直拉基线 <code>2.9s</code>）</strong>。本节逐文件、精确到行号列出由 <code>vllm_to_motor.py</code> 转换或默认模板带来的隐蔽差异点、底层原因与容器内 10 秒核验命令。
+          </p>
+
+          <!-- 板块 A：三组对照实验递进图解 -->
+          <div class="kva-viz-box">
+            <span class="kva-viz-kicker">板块 A · 实验设计上下文：为什么要拆成 3 组递进对照实验？</span>
+            <h5 class="kva-viz-title">先立住 Motor 框架“零劣化基线”，再切多轮数据集验收 KV 亲和净增量</h5>
+            <div class="md-evo-grid">
+              <div class="md-evo-card is-docker">
+                <span class="md-evo-stage">实验第 1 组 · 原生直拉参考标准</span>
+                <h6>原生 <code>vllm-ascend</code> (<code>run_dp_template.sh</code>) + MemCache</h6>
+                <ul class="md-evo-list">
+                  <li><strong>运行形态：</strong>不经过 Motor 控制面与网关，直接用 Shell 脚本拉起原生 <code>vllm-ascend</code> 进程并挂载宿主 <code>mmc-local.conf</code> 连接 MemCache 池。</li>
+                  <li><strong>实测表现：</strong>高峰 1 小时回放流量下 <strong><code>avg TTFT = 2.9s</code></strong>，作为后续迁移不可退步的黄金参考标尺。</li>
+                </ul>
+                <div class="md-evo-foot">基准锚点：<code>avg TTFT = 2.9s</code></div>
+              </div>
+
+              <div class="md-evo-card is-k8s">
+                <span class="md-evo-stage">实验第 2 组 · 当前首要目标（零劣化对齐）</span>
+                <h6>MindIE-Motor + 纯 MemCache（<code>load_balance</code>）</h6>
+                <ul class="md-evo-list">
+                  <li><strong>运行形态：</strong>将 <code>run_dp_template.sh</code> 转换为 Motor 的 <code>env.json</code> + <code>user_config.json</code>，仅开启 MemCache 池化、关闭 KV 亲和与事件广播，保持普通 <code>load_balance</code> 调度。</li>
+                  <li><strong>验收标准：</strong>同数据集下 <strong><code>avg TTFT</code> 必须同样稳定在 <code>2.9s</code></strong>，严格证明接入 Motor 网关与 NodeManager 框架本身 <strong>0 性能劣化</strong>。</li>
+                </ul>
+                <div class="md-evo-foot">目标：消除配置转换盲区，对齐 <code>2.9s</code></div>
+              </div>
+
+              <div class="md-evo-card is-bare" style="border-top-color: var(--primary);">
+                <span class="md-evo-stage">实验第 3 组 · 对齐后的进阶收益验收</span>
+                <h6>MindIE-Motor + MemCache + HBM KV 亲和（多轮 <code>AgentX</code>）</h6>
+                <ul class="md-evo-list">
+                  <li><strong>运行形态：</strong>在第 2 组确认零劣化后，切换为连续多轮有状态 <code>AgentX</code> 评测集，重新开启 <code>kv_cache_affinity</code> 并配置 <code>load_weight: 0.1</code>、<code>hit_rate_threshold: 0.05</code>（后续可叠加 <code>DP=4, TP=4</code> 扩容 HBM）。</li>
+                  <li><strong>验收价值：</strong>此时测出的 TTFT 下降与 HBM 命中率跃升，才是纯粹、无可争议的 KV 亲和净加速收益。</li>
+                </ul>
+                <div class="md-evo-foot">进阶：在干净基线上量化亲和真实加速比</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 板块 B：逐文件、逐行对照表 -->
+          <h5>板块 B：逐文件、精确到行号修改清单——《对齐 <code>run_dp_template.sh</code> 2.9s 零劣化基线：改哪个文件、改哪一行、为什么》</h5>
+          <p style="font-size: 0.91rem;">
+            对比客户原生 <code>run_dp_template.sh</code>（含配套 <code>mmc-local.conf</code>）与当前 Motor 配置目录中的 3 个核心文件，共有 <strong>7 处精确行号位置</strong>需要修改或核对（修改前务必执行下方板块 D 的时间戳备份）：
+          </p>
+
+          <div class="compare-table-wrap">
+            <table class="clean-table roi-matrix-table">
+              <thead>
+                <tr>
+                  <th style="width: 22%">目标文件与生效路径</th>
+                  <th style="width: 12%">精确行号</th>
+                  <th style="width: 28%">修改前（当前值） → 修改后（目标值）</th>
+                  <th style="width: 38%">为什么必须这么改？（源码链路与性能根因）</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="highlight-tr">
+                  <td rowspan="2">
+                    <strong>文件 1：MemCache 进程内配置</strong><br />
+                    <code>examples/deployer/startup/roles/kv_store_backends/memcache/mmc-local-inprocess.conf</code><br />
+                    <span class="inline-note">（容器内实际生效路径：<code>/usr/local/Ascend/Motor/conf/mmc-local-inprocess.conf</code>）</span>
+                  </td>
+                  <td><strong>第 23 行</strong></td>
+                  <td>
+                    改前：<code>ock.mmc.local_service.protocol = device_sdma</code><br />
+                    <strong>改后：<code>ock.mmc.local_service.protocol = device_rdma</code></strong>
+                  </td>
+                  <td>
+                    模板默认的 <code>device_sdma</code> 仅适用于 Atlas 800I A3 超节点 HCCS 协议；客户集群为 <strong>Atlas 800I A2 RoCE 组网</strong>，必须与原生直拉脚本使用的 <code>mmc-local.conf</code> 严格一致改为 <strong><code>device_rdma</code></strong>，否则底层传输通道失配。
+                  </td>
+                </tr>
+                <tr class="highlight-tr">
+                  <td><strong>第 28 行</strong></td>
+                  <td>
+                    改前：<code>ock.mmc.local_service.dram.size = 0GB</code><br />
+                    <strong>改后：与原生直拉 <code>mmc-local.conf</code> 相同的正数容量（如 <code>16GB</code> 等实际值）</strong>
+                  </td>
+                  <td>
+                    <strong>最隐蔽的池化劣化根因！</strong>Motor 启动脚本 <code>common.sh:325-330</code> 会强制将环境变量 <code>MMC_LOCAL_CONFIG_PATH</code> 覆盖指向该 <code>mmc-local-inprocess.conf</code>（忽略外部旧路径）。若第 28 行维持默认 <code>0GB</code>，本节点 Worker 不会贡献本地 DRAM 池空间，池化读写直接退化！
+                  </td>
+                </tr>
+                <tr>
+                  <td rowspan="2">
+                    <strong>文件 2：环境变量配置</strong><br />
+                    客户配置目录 <code>env.json</code><br />
+                    <span class="inline-note">（全文件共 30 行；改前先带时间戳备份）</span>
+                  </td>
+                  <td><strong>第 18 行后</strong><br /><span class="inline-note">(<code>motor_engine_prefill_env</code> 末尾)</span><br />&amp; <strong>第 27 行后</strong><br /><span class="inline-note">(<code>motor_engine_decode_env</code> 末尾)</span></td>
+                  <td>
+                    在两处末尾各新增一行（注意原第 18、27 行末尾补逗号 <code>,</code>）：<br />
+                    <strong><code>"LD_PRELOAD": "/usr/lib/aarch64-linux-gnu/libjemalloc.so.2"</code></strong>
+                  </td>
+                  <td>
+                    原生直拉脚本 <code>run_dp_template.sh</code> 第 23 行显式导出了 <code>jemalloc</code>，但转换脚本 <code>vllm_to_motor.py:82</code> 默认跳过 <code>LD_PRELOAD</code>，且 Motor 启动链不会自动为引擎补齐该变量。开启 <code>engram cpu_offload</code> 叠加 MemCache 高频主机内存分配时，ARM (<code>aarch64</code>) 架构缺少 <code>jemalloc</code> 极易产生内存碎片与尾延迟抖动（上线前先确认容器内该 <code>.so</code> 文件存在）。
+                  </td>
+                </tr>
+                <tr>
+                  <td><strong>第 3–7 行</strong><br /><span class="inline-note">(<code>motor_common_env</code>，按需可选)</span></td>
+                  <td>
+                    若集群宿主机默认注入了 <code>http_proxy / https_proxy</code>，新增：<br />
+                    <strong><code>"no_proxy": "127.0.0.1,localhost,&lt;集群内网网段&gt;"</code></strong>
+                  </td>
+                  <td>
+                    对齐原生直拉脚本第 11 行设置，防止 Coordinator ↔ Controller ↔ NodeManager ↔ Engine 之间的高频内网 HTTP 请求误绕行外部代理服务器引发超时或额外毫秒级延迟。
+                  </td>
+                </tr>
+                <tr class="highlight-tr">
+                  <td rowspan="4">
+                    <strong>文件 3：主部署配置</strong><br />
+                    客户配置目录 <code>user_config.json</code><br />
+                    <span class="inline-note">（全文件共 206 行；改后必跑 <code>python3 -m json.tool</code> 语法校验）</span>
+                  </td>
+                  <td><strong>第 30 行</strong><br /><span class="inline-note">(<code>scheduler_config</code>)</span></td>
+                  <td>
+                    改前：<code>"prefill_scheduler_type": "kv_cache_affinity"</code><br />
+                    <strong>改后：<code>"prefill_scheduler_type": "load_balance"</code></strong>
+                  </td>
+                  <td>
+                    第 2 组实验目标是测纯 MemCache 零劣化基线，切回标准 <code>load_balance</code> 彻底排除亲和调度分支差异。
+                  </td>
+                </tr>
+                <tr>
+                  <td><strong>第 111–116 行</strong><br /><span class="inline-note">(<code>prefill engine_config</code> 末尾)</span></td>
+                  <td>
+                    <strong>整段删除 <code>"kv-events-config": { ... }</code></strong><br />
+                    <span class="inline-note">（同步删掉第 110 行 <code>},</code> 末尾多余的逗号改为 <code>}</code>）</span>
+                  </td>
+                  <td>
+                    原生直拉脚本未开启 KV 事件发布；删除该段可避免 Prefill 引擎在运行期高频序列化缓存块事件并通过 ZMQ 广播带来的额外 Host CPU 与网络开销。
+                  </td>
+                </tr>
+                <tr>
+                  <td><strong>第 202–205 行</strong><br /><span class="inline-note">(顶层 JSON 末尾)</span></td>
+                  <td>
+                    <strong>整段删除 <code>"kv_conductor_config": { ... }</code></strong><br />
+                    <span class="inline-note">（同步删掉第 201 行 <code>},</code> 末尾多余的逗号改为 <code>}</code>）</span>
+                  </td>
+                  <td>
+                    纯 MemCache 基线无需拉起 <code>kv-conductor</code> Pod，既免去 Coordinator 前置分词与 HTTP 查树开销，也彻底规避旧版 Conductor ZMQ 轮询占核风险。
+                  </td>
+                </tr>
+                <tr>
+                  <td><strong>第 13、46、127 行</strong><br /><span class="inline-note">(<code>weight_mount_path</code> 与 P/D <code>model</code>)</span></td>
+                  <td>
+                    核对两边路径是否指向同一套权重：<br />
+                    直拉第 7 行：<code>/data01/DeepSeek-V4.1-Flash-w8a8</code><br />
+                    当前 JSON：<code>/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8</code>
+                  </td>
+                  <td>
+                    若两个目录存放的是不同日期导出的量化权重版本，会直接改变 <code>dspark</code> 投机解码草稿词接受率与平均输出长度分布，导致两组实验的 <code>2.9s</code> TTFT 失去可比性，务必确认为同一套权重。
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- 板块 C：已对齐无需修改项与严格控制单变量原则 -->
+          <div class="sub-box" style="margin-top: 1rem;">
+            <strong>板块 C：核查确认“已自动对齐、无需手工修改”的 3 项配置 &amp; 严格单变量控制原则</strong>
+            <ul class="eng-list compact-eng-list">
+              <li><strong>已对齐无需修改 1（宿主机 IPC 共享内存）：</strong>客户 <code>env.json</code> 已配置 <code>"MOTOR_ENABLE_IPC_HOST": "1"</code>，<code>deploy.py</code> 会自动为 Engine Pod 开启 <code>hostIPC: true</code>，与原生直拉脚本中 <code>engram dp_shared_memory</code> 所需的共享内存环境完全等价。</li>
+              <li><strong>已对齐无需修改 2（移除调试性能采样）：</strong>原生直拉脚本中用于定位算子耗时的 <code>--profiler-config</code> 已在 Motor 配置中剔除，避免了 Profiler 采样拖慢正式基线。</li>
+              <li><strong>已对齐无需修改 3（网卡、IP、端口与可见卡号）：</strong><code>HCCL_IF_IP</code>、<code>HCCL/GLOO/TP_SOCKET_IFNAME</code>、<code>ASCEND_RT_VISIBLE_DEVICES</code> 及各 DP 端口均由 Motor 的 <code>engine.sh</code> 与 <code>NodeManager</code> 在容器启动时动态探测注入，切勿在 <code>env.json</code> 或 <code>engine_config</code> 中手工硬编码。</li>
+              <li><strong>⚠️ 严格控制单变量原则（先对齐，后调优）：</strong>在第 2 组实验跑出 <code>2.9s</code> 零劣化结论之前，<strong>请保持与 <code>run_dp_template.sh</code> 完全一致的并行度（<code>DP=2, TP=8</code>），暂不要提前改为官方新版典配的 <code>DP=4, TP=4</code>，也暂不要额外开启直拉脚本未设置的 <code>VLLM_USE_V2_MODEL_RUNNER=1</code></strong>——一次只改变“是否接入 Motor 框架”这一个变量，基线验收才最具说服力。</li>
+            </ul>
+          </div>
+
+          <!-- 板块 D：改前备份 + JSON 语法校验 + 10 秒容器内核验命令 -->
+          <h5 style="margin-top: 1.15rem;">板块 D：改前时间戳备份、JSON 语法校验与部署后 10 秒容器内生效核验命令（一键复制）</h5>
+          <div class="code-box">
+            <div class="code-box-head">
+              <span>改前强制备份 + <code>json.tool</code> 语法校验 + <code>kubectl exec</code> 容器内四项配置实锤核验</span>
+              <button class="copy-btn" type="button" data-copy-target="baselineAlignCmds">一键复制核验命令</button>
+            </div>
+            <pre id="baselineAlignCmds"><code># ==================== 1. 修改前强制带时间戳备份 3 个文件 ====================
+TS=$(date +%Y%m%d_%H%M%S)
+cp -a examples/deployer/startup/roles/kv_store_backends/memcache/mmc-local-inprocess.conf \
+      "examples/deployer/startup/roles/kv_store_backends/memcache/mmc-local-inprocess.conf.bak_${TS}"
+cp -a &lt;配置目录&gt;/env.json "&lt;配置目录&gt;/env.json.bak_${TS}"
+cp -a &lt;配置目录&gt;/user_config.json "&lt;配置目录&gt;/user_config.json.bak_${TS}"
+
+# ==================== 2. 修改完 JSON 后强制执行语法校验（防漏删/漏补逗号） ====================
+python3 -m json.tool &lt;配置目录&gt;/env.json &gt; /dev/null &amp;&amp; \
+python3 -m json.tool &lt;配置目录&gt;/user_config.json &gt; /dev/null &amp;&amp; \
+echo "✅ env.json 与 user_config.json 语法校验通过！"
+
+# ==================== 3. 重新部署后 10 秒容器内实锤核验 ====================
+export NS="mindie-motor"
+export PREFILL_POD=$(kubectl -n "$NS" get pods -o name | grep -E "prefill|vllm-p" | head -n 1)
+
+# ① 核验容器内 libjemalloc.so.2 文件存在，且引擎进程已实际加载 LD_PRELOAD 与 no_proxy
+kubectl -n "$NS" exec "$PREFILL_POD" -- bash -c '
+  ls -lh /usr/lib/aarch64-linux-gnu/libjemalloc.so.2
+  echo "--- Engine 进程环境变量核查 (LD_PRELOAD / no_proxy / HCCL 网卡) ---"
+  VLLM_PID=$(pgrep -f "vllm" | head -n 1)
+  tr "\0" "\n" &lt; /proc/${VLLM_PID}/environ | grep -E "^(LD_PRELOAD|no_proxy|NO_PROXY|MMC_LOCAL_CONFIG_PATH|HCCL_IF_IP|HCCL_SOCKET_IFNAME|GLOO_SOCKET_IFNAME|TP_SOCKET_IFNAME)="
+'
+
+# ② 核验容器内实际生效的 mmc-local-inprocess.conf 第 23 行 (device_rdma) 与第 28 行 (dram.size &gt; 0GB)
+kubectl -n "$NS" exec "$PREFILL_POD" -- nl -ba /usr/local/Ascend/Motor/conf/mmc-local-inprocess.conf | grep -E "^\s*(23|28)\s"
+
+# ③ 核验集群内已无多余的 kv-conductor Pod 运行，且 Coordinator 处于纯 load_balance 模式
+kubectl -n "$NS" get pods | grep -i conductor || echo "✅ 已确认无 kv-conductor Pod 运行（纯 MemCache 基线干净）"</code></pre>
           </div>
         </div>
       </section>
