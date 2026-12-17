@@ -1,0 +1,216 @@
+{
+  "version": "v2.0",
+  "motor_deploy_config": {
+    "p_instances_num": 1,
+    "d_instances_num": 1,
+    "single_p_instance_pod_num": 2,
+    "single_d_instance_pod_num": 2,
+    "p_pod_npu_num": 8,
+    "d_pod_npu_num": 8,
+    "image_name": "swr.cn-south-1.myhuaweicloud.com/ascendhub/mindie-motor:3.2.0-vllm_ascend0.30.0-a2-ubuntu22.04-py3.12",
+    "job_id": "mindie-motor",
+    "hardware_type": "800I_A2",
+    "weight_mount_path": "/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8",
+    "deploy_mode": "rbg",
+    "scheduling_queue": "default",
+    "rbg_config": {
+      "name": "vllm",
+      "logical_service_name": "vllm",
+      "gang_scheduling": true,
+      "scheduler_name": "volcano",
+      "restart_policy_by_role": {
+        "prefill": "RecreateRoleInstanceOnPodRestart",
+        "decode": "RecreateRoleInstanceOnPodRestart"
+      }
+    }
+  },
+  "motor_controller_config": {},
+  "motor_coordinator_config": {
+    "inference_workers_config": {
+      "num_workers": 4
+    },
+    "scheduler_config": {
+      "prefill_scheduler_type": "kv_cache_affinity",
+      "decode_scheduler_type": "load_balance",
+      "kv_affinity": {
+        "mode": "unified",
+        "load_weight": 1.0,
+        "hit_rate_threshold": 0.05
+      }
+    }
+  },
+  "kv_cache_store_config": {
+    "backend": "memcache",
+    "port": 50088,
+    "local_service_mode": "inprocess"
+  },
+  "motor_engine_prefill_config": {
+    "engine_type": "vllm",
+    "engine_config": {
+      "data_parallel_size": 2,
+      "tensor_parallel_size": 8,
+      "pipeline_parallel_size": 1,
+      "data_parallel_rpc_port": 9000,
+      "served_model_name": "dsv41",
+      "model": "/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8",
+      "seed": 1024,
+      "enable_expert_parallel": true,
+      "max-model-len": 262144,
+      "block-size": 128,
+      "trust-remote-code": true,
+      "gpu_memory_utilization": 0.9,
+      "quantization": "ascend",
+      "safetensors-load-strategy": "lazy",
+      "tokenizer-mode": "deepseek_v41",
+      "tool-call-parser": "deepseek_v41",
+      "enable-auto-tool-choice": true,
+      "reasoning-parser": "deepseek_v41",
+      "engram-config": {
+        "cpu_offload": true,
+        "dp_shared_memory": true
+      },
+      "kv_transfer_config": {
+        "kv_connector": "MultiConnector",
+        "kv_role": "kv_producer",
+        "kv_port": "30000",
+        "engine_id": "0",
+        "kv_connector_extra_config": {
+          "connectors": [
+            {
+              "kv_connector": "MooncakeHybridConnector",
+              "kv_role": "kv_producer",
+              "kv_port": "30000",
+              "kv_connector_extra_config": {
+                "prefill": {
+                  "dp_size": 2,
+                  "tp_size": 8
+                },
+                "decode": {
+                  "dp_size": 8,
+                  "tp_size": 2
+                }
+              }
+            },
+            {
+              "kv_connector": "AscendStoreConnector",
+              "kv_role": "kv_producer",
+              "kv_connector_extra_config": {
+                "lookup_rpc_port": "0",
+                "backend": "memcache",
+                "use_layerwise": false
+              }
+            }
+          ]
+        }
+      },
+      "max-num-batched-tokens": 16384,
+      "max-num-seqs": 256,
+      "enforce-eager": true,
+      "enable-prefix-caching": true,
+      "speculative-config": {
+        "num_speculative_tokens": 5,
+        "method": "dspark"
+      },
+      "additional-config": {
+        "enable_cpu_binding": true,
+        "enable_dsa_cp": true,
+        "enable_flashcomm1": true,
+        "enable_shared_expert_dp": true
+      },
+      "kv-events-config": {
+        "publisher": "zmq",
+        "enable_kv_cache_events": true,
+        "endpoint": "tcp://*:5557",
+        "replay_endpoint": "tcp://*:6557",
+        "topic": "kv-events"
+      }
+    }
+  },
+  "motor_engine_decode_config": {
+    "engine_type": "vllm",
+    "engine_config": {
+      "data_parallel_size": 8,
+      "tensor_parallel_size": 2,
+      "pipeline_parallel_size": 1,
+      "data_parallel_rpc_port": 9000,
+      "served_model_name": "dsv41",
+      "model": "/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8",
+      "seed": 1024,
+      "enable_expert_parallel": true,
+      "max-model-len": 262144,
+      "block-size": 128,
+      "trust-remote-code": true,
+      "gpu_memory_utilization": 0.9,
+      "quantization": "ascend",
+      "safetensors-load-strategy": "lazy",
+      "tokenizer-mode": "deepseek_v41",
+      "tool-call-parser": "deepseek_v41",
+      "enable-auto-tool-choice": true,
+      "reasoning-parser": "deepseek_v41",
+      "engram-config": {
+        "cpu_offload": true,
+        "dp_shared_memory": true
+      },
+      "kv_transfer_config": {
+        "kv_connector": "MultiConnector",
+        "kv_role": "kv_consumer",
+        "kv_port": "30100",
+        "engine_id": "1",
+        "kv_connector_extra_config": {
+          "connectors": [
+            {
+              "kv_connector": "MooncakeHybridConnector",
+              "kv_role": "kv_consumer",
+              "kv_port": "30100",
+              "kv_connector_extra_config": {
+                "prefill": {
+                  "dp_size": 2,
+                  "tp_size": 8
+                },
+                "decode": {
+                  "dp_size": 8,
+                  "tp_size": 2
+                }
+              }
+            },
+            {
+              "kv_connector": "AscendStoreConnector",
+              "kv_role": "kv_consumer",
+              "kv_connector_extra_config": {
+                "lookup_rpc_port": "0",
+                "backend": "memcache",
+                "use_layerwise": false
+              }
+            }
+          ]
+        }
+      },
+      "max-num-batched-tokens": 400,
+      "max-num-seqs": 64,
+      "async-scheduling": true,
+      "no-enable-prefix-caching": true,
+      "speculative-config": {
+        "num_speculative_tokens": 5,
+        "method": "dspark",
+        "enforce_eager": true
+      },
+      "compilation-config": {
+        "cudagraph_mode": "FULL_DECODE_ONLY"
+      },
+      "additional-config": {
+        "ascend_compilation_config": {
+          "enable_npugraph_ex": true,
+          "enable_static_kernel": false
+        },
+        "enable_cpu_binding": true,
+        "multistream_overlap_shared_expert": true,
+        "recompute_scheduler_enable": true
+      }
+    }
+  },
+  "kv_conductor_config": {
+    "block_size": 128,
+    "http_server_port": 13333,
+    "re_register_interval_sec": 30
+  }
+}
