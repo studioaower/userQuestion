@@ -180,7 +180,7 @@
                 <tr>
                   <td><strong>2. 目录绑定挂载<br />(<code>-v</code> Bind Mount)</strong></td>
                   <td>将宿主机上的真实目录直接映射到容器内部路径。几百 GB 的模型权重无需打进镜像；宿主机昇腾底层驱动库动态映射进容器；容器销毁后宿主机上的运行日志依然保留。</td>
-                  <td>• 权重直挂：<code>-v &lt;weight_<wbr />mount_<wbr />path&<wbr />gt;:&lt;weight_<wbr />mount_<wbr />path&<wbr />gt;</code><br />• 昇腾驱动与工具：<code>-v /<wbr />usr/<wbr />local/<wbr />Ascend/<wbr />driver:<wbr />/<wbr />usr/<wbr />local/<wbr />Ascend/<wbr />driver</code>、<code>-v /<wbr />usr/<wbr />local/<wbr />dcmi:<wbr />/<wbr />usr/<wbr />local/<wbr />dcmi</code><br />• 部署工作区直挂：<code>-v &lt;examples_<wbr />dir&<wbr />gt;:<wbr />/<wbr />usr/<wbr />local/<wbr />Ascend/<wbr />pyMotor/<wbr />examples</code><br />• 时钟对齐：<code>-v /<wbr />etc/<wbr />localtime:<wbr />/<wbr />etc/<wbr />localtime:<wbr />ro</code></td>
+                  <td>• 权重直挂：<code>-v &lt;weight_<wbr />mount_<wbr />path&gt;:&lt;weight_<wbr />mount_<wbr />path&gt;</code><br />• 昇腾驱动与工具：<code>-v /<wbr />usr/<wbr />local/<wbr />Ascend/<wbr />driver:<wbr />/<wbr />usr/<wbr />local/<wbr />Ascend/<wbr />driver</code>、<code>-v /<wbr />usr/<wbr />local/<wbr />dcmi:<wbr />/<wbr />usr/<wbr />local/<wbr />dcmi</code><br />• 部署工作区直挂：<code>-v &lt;examples_<wbr />dir&gt;:<wbr />/<wbr />usr/<wbr />local/<wbr />Ascend/<wbr />pyMotor/<wbr />examples</code><br />• 时钟对齐：<code>-v /<wbr />etc/<wbr />localtime:<wbr />/<wbr />etc/<wbr />localtime:<wbr />ro</code></td>
                 </tr>
                 <tr class="highlight-tr">
                   <td><strong>3. 宿主机网络模式<br />(<code>--net=host</code>)</strong></td>
@@ -305,7 +305,7 @@
                 <tr>
                   <td><strong>6. Ascend Device Plugin<br />（NPU 算力自动分配）</strong></td>
                   <td>运行在每台昇腾节点上的 K8s 设备插件，向集群上报健康 NPU 卡数量；Pod 只需声明需要的卡数，K8s 自动挑选有足够空闲卡的节点、完成设备挂载并注入 <code>ASCEND_<wbr />VISIBLE_<wbr />DEVICES</code>。</td>
-                  <td><code>engine_<wbr />template.<wbr />yaml</code> → <code>resources.<wbr />requests / limits</code>：<br />• Atlas 800I A2 / A3：<code>huawei.<wbr />com/<wbr />Ascend910: &lt;p_<wbr />pod_<wbr />npu_<wbr />num&<wbr />gt;</code>（如 <code>8</code> 或 <code>16</code>）<br />• Ascend 950 (A5)：<code>huawei.<wbr />com/<wbr />npu: &lt;p_<wbr />pod_<wbr />npu_<wbr />num&<wbr />gt;</code></td>
+                  <td><code>engine_<wbr />template.<wbr />yaml</code> → <code>resources.<wbr />requests / limits</code>：<br />• Atlas 800I A2 / A3：<code>huawei.<wbr />com/<wbr />Ascend910: &lt;p_<wbr />pod_<wbr />npu_<wbr />num&gt;</code>（如 <code>8</code> 或 <code>16</code>）<br />• Ascend 950 (A5)：<code>huawei.<wbr />com/<wbr />npu: &lt;p_<wbr />pod_<wbr />npu_<wbr />num&gt;</code></td>
                 </tr>
                 <tr>
                   <td><strong>7. Volcano Gang Scheduling<br />（成组协同防死锁调度）</strong></td>

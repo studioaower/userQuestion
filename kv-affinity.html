@@ -2344,7 +2344,7 @@ kubectl -n "$NS" get configmap motor-config -o yaml</code></pre>
                   <td><strong>第 3–7 行</strong><br /><span class="inline-note">(<code>motor_<wbr />common_<wbr />env</code>，按需可选)</span></td>
                   <td>
                     若集群宿主机默认注入了 <code>http_proxy / https_proxy</code>，新增：<br />
-                    <strong><code>"no_proxy": "127.0.0.1,localhost,&<wbr />lt;集群内网网段&gt;"</code></strong>
+                    <strong><code>"no_proxy": "127.0.0.1,localhost,&lt;集群内网网段&gt;"</code></strong>
                   </td>
                   <td>
                     对齐原生直拉脚本第 11 行设置，防止 Coordinator ↔ Controller ↔ NodeManager ↔ Engine 之间的高频内网 HTTP 请求误绕行外部代理服务器引发超时或额外毫秒级延迟。
@@ -2752,13 +2752,13 @@ kubectl -n "$NS" get pods | grep -i conductor || echo "✅ 已确认无 kv-condu
               <tbody>
                 <tr>
                   <td><strong>E2EL</strong></td>
-                  <td>15147.5&<wbr />nbsp;ms</td>
+                  <td>15147.5&nbsp;ms</td>
                   <td>1224.0&nbsp;ms</td>
                   <td>5770.1&nbsp;ms</td>
-                  <td>14695.8&<wbr />nbsp;ms</td>
-                  <td>36569.0&<wbr />nbsp;ms</td>
-                  <td>126898.8&<wbr />nbsp;ms</td>
-                  <td>377020.4&<wbr />nbsp;ms</td>
+                  <td>14695.8&nbsp;ms</td>
+                  <td>36569.0&nbsp;ms</td>
+                  <td>126898.8&nbsp;ms</td>
+                  <td>377020.4&nbsp;ms</td>
                 </tr>
                 <tr class="highlight-tr">
                   <td><strong>TTFT</strong></td>
@@ -2768,7 +2768,7 @@ kubectl -n "$NS" get pods | grep -i conductor || echo "✅ 已确认无 kv-condu
                   <td>3384.4&nbsp;ms</td>
                   <td>4305.5&nbsp;ms</td>
                   <td>9518.2&nbsp;ms</td>
-                  <td>21083.4&<wbr />nbsp;ms</td>
+                  <td>21083.4&nbsp;ms</td>
                 </tr>
                 <tr>
                   <td><strong>TPOT</strong></td>
@@ -2788,7 +2788,7 @@ kubectl -n "$NS" get pods | grep -i conductor || echo "✅ 已确认无 kv-condu
                   <td>120.4&nbsp;ms</td>
                   <td>123.6&nbsp;ms</td>
                   <td>138.6&nbsp;ms</td>
-                  <td>106562.9&<wbr />nbsp;ms</td>
+                  <td>106562.9&nbsp;ms</td>
                 </tr>
                 <tr>
                   <td><strong>InputTokens</strong></td>
@@ -2812,13 +2812,13 @@ kubectl -n "$NS" get pods | grep -i conductor || echo "✅ 已确认无 kv-condu
                 </tr>
                 <tr>
                   <td><strong>OutputToken<wbr />Throughput</strong></td>
-                  <td>11.9285&<wbr />nbsp;tok/s</td>
+                  <td>11.9285&nbsp;tok/s</td>
                   <td>0.0501&nbsp;tok/s</td>
-                  <td>13.4789&<wbr />nbsp;tok/s</td>
-                  <td>19.8667&<wbr />nbsp;tok/s</td>
-                  <td>22.7760&<wbr />nbsp;tok/s</td>
-                  <td>34.3356&<wbr />nbsp;tok/s</td>
-                  <td>48.5779&<wbr />nbsp;tok/s</td>
+                  <td>13.4789&nbsp;tok/s</td>
+                  <td>19.8667&nbsp;tok/s</td>
+                  <td>22.7760&nbsp;tok/s</td>
+                  <td>34.3356&nbsp;tok/s</td>
+                  <td>48.5779&nbsp;tok/s</td>
                 </tr>
               </tbody>
             </table>
@@ -2835,7 +2835,7 @@ kubectl -n "$NS" get pods | grep -i conductor || echo "✅ 已确认无 kv-condu
                 </tr>
               </thead>
               <tbody>
-                <tr><td><code>Benchmark Duration</code>（压测总耗时）</td><td>total</td><td><code>3712599.6501&<wbr />nbsp;ms</code>（约 61.88 分钟）</td></tr>
+                <tr><td><code>Benchmark Duration</code>（压测总耗时）</td><td>total</td><td><code>3712599.6501&nbsp;ms</code>（约 61.88 分钟）</td></tr>
                 <tr><td><code>Total Requests</code>（总请求数）</td><td>total</td><td><code>12696</code></td></tr>
                 <tr><td><code>Failed Requests</code>（失败请求数）</td><td>total</td><td><code>0</code></td></tr>
                 <tr><td><code>Success Requests</code>（成功请求数）</td><td>total</td><td><code>12696</code></td></tr>
@@ -3177,7 +3177,7 @@ python3 aisbench_test.py \
                 </tr>
                 <tr>
                   <td><strong>平均首字延迟 <code>TTFT Average</code>（预估）</strong></td>
-                  <td><code>2,974.6&<wbr />nbsp;ms</code></td>
+                  <td><code>2,974.6&nbsp;ms</code></td>
                   <td><code>1,000 ~ 1,380&nbsp;ms</code><br /><span class="inline-note">（重算降到 ~12%，但卡在 PCIe/HCCS DMA 排队与 8 卡重复搬运）</span></td>
                   <td><strong><code>680 ~ 950&nbsp;ms</code></strong></td>
                   <td><strong><code>420 ~ 650&nbsp;ms</code></strong><br /><span class="inline-note">（步入亚秒级首响，较原始 2.97s 下降 <strong>78% ~ 85%</strong>）</span></td>
@@ -3258,38 +3258,38 @@ python3 aisbench_test.py \
                 </tr>
                 <tr class="highlight-tr">
                   <td><strong>TTFT Avg</strong><span class="cell-sub">算术均值</span></td>
-                  <td>2,903.8&<wbr />nbsp;ms</td>
-                  <td>2,974.6&<wbr />nbsp;ms<span class="cell-sub">+2.4% (基本持平)</span></td>
-                  <td><strong>4,757.2&<wbr />nbsp;ms (+63.8%!)</strong><span class="cell-sub">被 P99 长尾拉高</span></td>
-                  <td><strong>4,731.3&<wbr />nbsp;ms</strong><span class="cell-sub">同样受宿主页回收拖累</span></td>
+                  <td>2,903.8&nbsp;ms</td>
+                  <td>2,974.6&nbsp;ms<span class="cell-sub">+2.4% (基本持平)</span></td>
+                  <td><strong>4,757.2&nbsp;ms (+63.8%!)</strong><span class="cell-sub">被 P99 长尾拉高</span></td>
+                  <td><strong>4,731.3&nbsp;ms</strong><span class="cell-sub">同样受宿主页回收拖累</span></td>
                 </tr>
                 <tr>
                   <td><strong>TTFT P50</strong><span class="cell-sub">中位数（典型首响）</span></td>
-                  <td>2,560.0&<wbr />nbsp;ms</td>
-                  <td>2,631.8&<wbr />nbsp;ms</td>
-                  <td>2,763.4&<wbr />nbsp;ms<span class="cell-sub">仅 +0.20s!</span></td>
-                  <td>2,763.1&<wbr />nbsp;ms<span class="cell-sub">稳态中位数完全正常</span></td>
+                  <td>2,560.0&nbsp;ms</td>
+                  <td>2,631.8&nbsp;ms</td>
+                  <td>2,763.4&nbsp;ms<span class="cell-sub">仅 +0.20s!</span></td>
+                  <td>2,763.1&nbsp;ms<span class="cell-sub">稳态中位数完全正常</span></td>
                 </tr>
                 <tr>
                   <td><strong>TTFT P75 / P90</strong></td>
-                  <td>3,270.9 / 4,159.8&<wbr />nbsp;ms</td>
-                  <td>3,384.4 / 4,305.5&<wbr />nbsp;ms</td>
-                  <td>3,638.3 / 5,302.9&<wbr />nbsp;ms</td>
-                  <td>3,662.3 / 5,162.9&<wbr />nbsp;ms<span class="cell-sub">P90 下降 -140&nbsp;ms</span></td>
+                  <td>3,270.9 / 4,159.8&nbsp;ms</td>
+                  <td>3,384.4 / 4,305.5&nbsp;ms</td>
+                  <td>3,638.3 / 5,302.9&nbsp;ms</td>
+                  <td>3,662.3 / 5,162.9&nbsp;ms<span class="cell-sub">P90 下降 -140&nbsp;ms</span></td>
                 </tr>
                 <tr class="highlight-tr">
                   <td><strong>TTFT P99</strong><span class="cell-sub">尾延迟悬崖破案项</span></td>
-                  <td><strong>9,218.2&<wbr />nbsp;ms</strong></td>
-                  <td><strong>9,518.2&<wbr />nbsp;ms</strong></td>
-                  <td><strong>71,270.9&<wbr />nbsp;ms (7.7×!)</strong><span class="cell-sub">800GB/机页回收卡顿!</span></td>
-                  <td><strong>70,313.9&<wbr />nbsp;ms</strong><span class="cell-sub">同源宿主内存压力</span></td>
+                  <td><strong>9,218.2&nbsp;ms</strong></td>
+                  <td><strong>9,518.2&nbsp;ms</strong></td>
+                  <td><strong>71,270.9&nbsp;ms (7.7×!)</strong><span class="cell-sub">800GB/机页回收卡顿!</span></td>
+                  <td><strong>70,313.9&nbsp;ms</strong><span class="cell-sub">同源宿主内存压力</span></td>
                 </tr>
                 <tr>
                   <td><strong>TTFT Max</strong></td>
-                  <td>20,859.0&<wbr />nbsp;ms</td>
-                  <td>21,083.4&<wbr />nbsp;ms</td>
-                  <td><strong>86,411.7&<wbr />nbsp;ms (4.1×!)</strong></td>
-                  <td><strong>87,801.8&<wbr />nbsp;ms</strong></td>
+                  <td>20,859.0&nbsp;ms</td>
+                  <td>21,083.4&nbsp;ms</td>
+                  <td><strong>86,411.7&nbsp;ms (4.1×!)</strong></td>
+                  <td><strong>87,801.8&nbsp;ms</strong></td>
                 </tr>
                 <tr>
                   <td><strong>TPOT Avg / P50</strong></td>
@@ -3307,31 +3307,45 @@ python3 aisbench_test.py \
                 </tr>
                 <tr>
                   <td><strong>E2EL Avg</strong><span class="cell-sub">端到端总耗时均值</span></td>
-                  <td>14,193.9&<wbr />nbsp;ms</td>
-                  <td>14,695.9&<wbr />nbsp;ms</td>
-                  <td>17,235.4&<wbr />nbsp;ms</td>
-                  <td><strong>16,796.4&<wbr />nbsp;ms</strong><span class="cell-sub">较纯池化 -439&nbsp;ms</span></td>
+                  <td>14,193.9&nbsp;ms</td>
+                  <td>14,695.9&nbsp;ms</td>
+                  <td>17,235.4&nbsp;ms</td>
+                  <td><strong>16,796.4&nbsp;ms</strong><span class="cell-sub">较纯池化 -439&nbsp;ms</span></td>
                 </tr>
                 <tr>
                   <td><strong>并发度 &amp; 系统总吞吐</strong></td>
-                  <td>并发 48.65<span class="cell-sub">24,334.8&<wbr />nbsp;tok/s (3.427&nbsp;req/s)</span></td>
-                  <td>并发 51.80<span class="cell-sub">24,280.7&<wbr />nbsp;tok/s (3.420&nbsp;req/s)</span></td>
-                  <td>并发 58.79<span class="cell-sub">24,219.9&<wbr />nbsp;tok/s (3.411&nbsp;req/s)</span></td>
-                  <td>并发 57.39<span class="cell-sub">24,262.1&<wbr />nbsp;tok/s (3.417&nbsp;req/s)</span></td>
+                  <td>并发 48.65<span class="cell-sub">24,334.8&nbsp;tok/s (3.427&nbsp;req/s)</span></td>
+                  <td>并发 51.80<span class="cell-sub">24,280.7&nbsp;tok/s (3.420&nbsp;req/s)</span></td>
+                  <td>并发 58.79<span class="cell-sub">24,219.9&nbsp;tok/s (3.411&nbsp;req/s)</span></td>
+                  <td>并发 57.39<span class="cell-sub">24,262.1&nbsp;tok/s (3.417&nbsp;req/s)</span></td>
                 </tr>
                 <tr class="highlight-tr">
-                  <td><strong>本地 HBM 命中率</strong><span class="cell-sub">命中 / 查询 Tokens</span></td>
+                  <td><strong>本地 HBM 命中率</strong><span class="cell-sub">/metrics 脚本（命中 / 查询）</span></td>
                   <td>— (未采集)</td>
                   <td>20.03%<span class="cell-sub">17,238,046 / 86,063,261</span></td>
                   <td><strong>19.42%</strong><span class="cell-sub">16,712,832 / 86,043,261</span></td>
                   <td><strong>25.64% (+6.22&nbsp;pct!)</strong><span class="cell-sub">22,066,166 / 86,043,261 (+535万!)</span></td>
                 </tr>
                 <tr>
-                  <td><strong>MemCache 外部命中率</strong><span class="cell-sub">命中 / 查询 Tokens</span></td>
+                  <td><strong>MemCache 外部命中率</strong><span class="cell-sub">/metrics P+D 聚合（命中 / 查询）</span></td>
                   <td>— (未采集)</td>
                   <td>73.47%<span class="cell-sub">113,774,931 / 154,868,755</span></td>
                   <td><strong>73.44%</strong><span class="cell-sub">114,109,949 / 155,386,387</span></td>
                   <td><strong>72.94%</strong><span class="cell-sub">109,438,973 / 150,039,59x</span></td>
+                </tr>
+                <tr class="highlight-tr">
+                  <td><strong>vLLM P 节点日志 HBM 命中率</strong><span class="cell-sub">重启后取控制台末尾累计值</span></td>
+                  <td><strong>26.5%</strong><span class="cell-sub">P 日志（同机重测复核中）</span></td>
+                  <td>—</td>
+                  <td>P0 26.8% / P1 24.0%<span class="cell-sub"><strong>均 25.4%</strong>（与直拉几乎一致）</span></td>
+                  <td><strong>P0 29.6% / P1 31.0%</strong><span class="cell-sub"><strong>均 30.3% (+4.9&nbsp;pct!)</strong></span></td>
+                </tr>
+                <tr>
+                  <td><strong>vLLM P 节点日志 EXT 池化命中率</strong><span class="cell-sub">单 Prefill 侧真实查池命中</span></td>
+                  <td><strong>37.2%</strong><span class="cell-sub">P 控制台日志</span></td>
+                  <td>—</td>
+                  <td>P0 37.1% / P1 37.1%<span class="cell-sub"><strong>均 37.1%</strong>（与直拉 37.2% 吻合）</span></td>
+                  <td><strong>P0 31.9% / P1 36.4%</strong><span class="cell-sub"><strong>均 34.2% (-2.9&nbsp;pct 转入 HBM)</strong></span></td>
                 </tr>
               </tbody>
             </table>
@@ -3390,7 +3404,8 @@ python3 aisbench_test.py \
 
             <ul class="eng-list compact-eng-list" style="margin-top: 0.65rem;">
               <li><strong>为什么 12-17 会突然出现 <code>71.3s</code> 的 <code>TTFT P99</code> 悬崖？</strong>原生直拉池化基线使用的是独立进程 <code>Standalone MemCache</code>（4 机 × <code>100GB</code> = <code>400GB</code>），而 MindIE-Motor 在 <code>800I_A2</code> 上强制启用 <code>InProcess</code> 模式——<strong>单机 8 张 NPU 卡的每个 Worker 进程都会独立注册一个 DRAM Segment（8 倍乘数！）</strong>。若照搬 <code>dram.size = 100GB</code>，单机声明内存高达 <code>800GB</code>，叠加 <code>engram cpu_offload</code> 权重常驻内存，直接触发 Linux 内核内存水位告警与同步页回收停顿（外加 <code>log_level=info</code> 高频刷盘与 Coordinator 单 Worker 排队）。</li>
-              <li><strong>为什么客户实验 3 的亲和收益在 <code>TTFT Avg</code> 上被掩盖了？</strong>在单轮为主的回放集下，纯 HBM KV 亲和已把所有可跨请求复用的残留会话全部捞回本地卡（从 <code>19.42%</code> 推至单轮数据集理论上限附近的 <strong><code>25.64%</code></strong>），端到端耗时已缩短 <code>439&nbsp;ms</code>；但 <code>70s+</code> 的主机页回收毛刺统治了算术均值方差。只要采用下方<strong>「MindIE-Motor 纯池化零劣化对齐版」</strong>或<strong>「纯 HBM KV 亲和系列方案」</strong>将 <code>InProcess dram.size</code> 校准为 <code>12GB</code>（<code>12GB × 8 = 96GB/机</code>），<code>71.3s</code> 尖刺即刻消除！</li>
+              <li><strong>为什么客户实验 3 的亲和收益在 <code>TTFT Avg</code> 上被掩盖了？</strong>在单轮为主的回放集下，纯 HBM KV 亲和已把所有可跨请求复用的残留会话全部捞回本地卡（<code>/metrics</code> 口径从 <code>19.42%</code> 推至 <strong><code>25.64%</code></strong>，P 节点控制台日志从均 <code>25.4%</code> 推至 <strong><code>30.3% (+4.9&nbsp;pct)</code></strong>），端到端耗时已缩短 <code>439&nbsp;ms</code>；但 <code>70s+</code> 的主机页回收毛刺统治了算术均值方差。只要采用下方<strong>「MindIE-Motor 纯池化零劣化对齐版」</strong>或<strong>「纯 HBM KV 亲和系列方案」</strong>将 <code>InProcess dram.size</code> 校准为 <code>12GB</code>（<code>12GB × 8 = 96GB/机</code>），<code>71.3s</code> 尖刺即刻消除！</li>
+              <li><strong>口径破案：为什么 <code>vLLM</code> P 节点日志显示 <code>EXT = 37.1%</code>，而 <code>/metrics</code> 汇总脚本却算出 <code>73.44%</code>？</strong>这是一道严丝合缝的算术闭环：整轮压测总输入为 <code>8,604 万</code> Token（<code>86,043,261</code>）。在纯池化组中，Prefill 侧未命中本地 HBM 的 <code>6,933 万</code> Token（<code>86,043,261 - 16,712,832</code>）去查外部池，实际命中 <code>37.1%</code>（约 <code>2,572 万</code>）；与此同时，<strong>Decode 端 <code>MultiConnector</code> 也挂载了 <code>AscendStoreConnector</code></strong>，每条请求的 <code>8,604 万</code> 全量 Token 在 Decode 侧走外部池查询（因 Prefill 刚写入完毕，命中率近 <code>100%</code>）。当 <code>/metrics</code> 脚本把 <strong>P + D 双端计数器聚合相加</strong> 时，查询分母变为 <code>6,933 万 + 8,604 万 = 15,537 万</code>（与实测分母 <code>155,386,387</code> 精确吻合！），从而将综合命中率拉高为 <code>73.44%</code>（同理，KV 亲和组 Prefill 未命中降至 <code>6,397 万</code>，加上 Decode <code>8,604 万</code> = <code>15,001 万</code>，与截图分母 <code>150,039,59x</code> 同样精确吻合！）。更重要的是：<strong>P 节点日志证明 Motor 纯池化（<code>HBM 25.4% / EXT 37.1%</code>）与原生直拉（<code>HBM 26.5% / EXT 37.2%</code>）的两级缓存命中率几乎完全一致</strong>，彻底排除了“缓存失效”嫌疑，实锤 <code>TTFT 4.7s</code> 源于 <code>P99 = 71.3s</code> 尾延迟卡顿或同机环境状态漂移（客户正安排同机重测直拉以排除宿主机漂移）；而开启纯 HBM KV 亲和后 P 侧 HBM 净增 <code>+4.9&nbsp;pct</code>（<code>25.4% → 30.3%</code>），原本落入外部池的命中被提前截留在 HBM，故 P 侧 EXT 同步下降 <code>-2.9&nbsp;pct</code>（<code>37.1% → 34.2%</code>）。</li>
             </ul>
           </div>
         </div>
@@ -3424,40 +3439,40 @@ python3 aisbench_test.py \
                   <td><strong>原生直拉池化基线</strong><span class="cell-sub"><code>vLLM-Ascend</code> 直拉 + <code>Standalone MemCache</code> + 代理负载均衡</span></td>
                   <td><code>1.04M</code><span class="cell-sub">1.00×</span></td>
                   <td>HBM: <code>57.29%</code><span class="cell-sub">抖动: 35.95% (343.8K)</span></td>
-                  <td>P50: <code>1,699.1&<wbr />nbsp;ms</code><span class="cell-sub">Warm均: 1,601.7&<wbr />nbsp;ms (基线)</span></td>
-                  <td>Warm P50: <code>1,671.6&<wbr />nbsp;ms</code><span class="cell-sub">TPOT P99: 704.6 · ITL Max: 1,306.7</span></td>
+                  <td>P50: <code>1,699.1&nbsp;ms</code><span class="cell-sub">Warm均: 1,601.7&nbsp;ms (基线)</span></td>
+                  <td>Warm P50: <code>1,671.6&nbsp;ms</code><span class="cell-sub">TPOT P99: 704.6 · ITL Max: 1,306.7</span></td>
                   <td><code>22,992.5</code><span class="cell-sub">tok/s (基线)</span></td>
                 </tr>
                 <tr>
                   <td><strong>MindIE-Motor 纯池化零劣化对齐版</strong><span class="cell-sub"><code>load_<wbr />balance</code> + <code>InProcess</code> 容量对齐 + <code>error</code> 日志</span></td>
                   <td><code>1.04M</code><span class="cell-sub">1.00×</span></td>
                   <td>HBM: <code>51.69%</code><span class="cell-sub">抖动: 42.90% (464.0K)</span></td>
-                  <td>P50: <code>1,634.4&<wbr />nbsp;ms</code> (<strong>-3.8%</strong>)<span class="cell-sub">Warm均: 1,554.5&<wbr />nbsp;ms (<strong>-2.9%</strong>)</span></td>
-                  <td>Warm P50: <code>1,493.9&<wbr />nbsp;ms</code> (<strong>-10.6%</strong>)<span class="cell-sub">694.8 / 863.4&nbsp;ms (-33.9% Max)</span></td>
+                  <td>P50: <code>1,634.4&nbsp;ms</code> (<strong>-3.8%</strong>)<span class="cell-sub">Warm均: 1,554.5&nbsp;ms (<strong>-2.9%</strong>)</span></td>
+                  <td>Warm P50: <code>1,493.9&nbsp;ms</code> (<strong>-10.6%</strong>)<span class="cell-sub">694.8 / 863.4&nbsp;ms (-33.9% Max)</span></td>
                   <td><code>22,595.5</code><span class="cell-sub">tok/s</span></td>
                 </tr>
                 <tr>
                   <td><strong>MindIE-Motor 纯池化进阶调优最优版</strong><span class="cell-sub"><code>load_<wbr />balance</code> + <code>gpu_<wbr />mem=<wbr />0.95</code> + 批处理收敛</span></td>
                   <td><strong><code>1.98M</code></strong><span class="cell-sub"><strong>1.91×</strong></span></td>
                   <td>HBM: <code>50.51%</code><span class="cell-sub">抖动: 44.19% (489.6K)</span></td>
-                  <td>P50: <code>1,467.6&<wbr />nbsp;ms</code> (<strong>-13.6%</strong>)<span class="cell-sub">Warm均: 1,366.5&<wbr />nbsp;ms (<strong>-14.7%</strong>)</span></td>
-                  <td>Warm P50: <code>1,381.1&<wbr />nbsp;ms</code> (<strong>-17.4%</strong>)<span class="cell-sub"><strong>556.5 (-21.0%) / 707.7 (-45.8%)</strong></span></td>
+                  <td>P50: <code>1,467.6&nbsp;ms</code> (<strong>-13.6%</strong>)<span class="cell-sub">Warm均: 1,366.5&nbsp;ms (<strong>-14.7%</strong>)</span></td>
+                  <td>Warm P50: <code>1,381.1&nbsp;ms</code> (<strong>-17.4%</strong>)<span class="cell-sub"><strong>556.5 (-21.0%) / 707.7 (-45.8%)</strong></span></td>
                   <td><code>23,543.0</code><span class="cell-sub">tok/s (+2.4%)</span></td>
                 </tr>
                 <tr class="highlight-tr">
                   <td><strong>MindIE-Motor 纯 HBM KV 亲和综合最优版</strong><span class="cell-sub"><code>kv_<wbr />cache_<wbr />affinity</code> <code>lw=0.3</code> + <code>gpu_<wbr />mem=<wbr />0.95</code>，不改拓扑</span></td>
                   <td><strong><code>1.98M</code></strong><span class="cell-sub"><strong>1.91×</strong></span></td>
                   <td>HBM: <strong><code>72.80%</code></strong> (+22.3&nbsp;pct)<span class="cell-sub">抖动: <strong>0.00% (0 tok)</strong></span></td>
-                  <td>P50: <strong><code>1,315.8&<wbr />nbsp;ms (-22.6%)</code></strong><span class="cell-sub">Warm均: <strong>1,265.2&<wbr />nbsp;ms (-21.0%)</strong></span></td>
-                  <td>Warm P50: <strong><code>1,222.1&<wbr />nbsp;ms (-26.9%)</code></strong><span class="cell-sub"><strong>554.3 (-21.3%) / 589.4 (-54.9%)</strong></span></td>
+                  <td>P50: <strong><code>1,315.8&nbsp;ms (-22.6%)</code></strong><span class="cell-sub">Warm均: <strong>1,265.2&nbsp;ms (-21.0%)</strong></span></td>
+                  <td>Warm P50: <strong><code>1,222.1&nbsp;ms (-26.9%)</code></strong><span class="cell-sub"><strong>554.3 (-21.3%) / 589.4 (-54.9%)</strong></span></td>
                   <td><strong><code>23,717.1</code></strong><span class="cell-sub"><strong>+3.2% (最高)</strong></span></td>
                 </tr>
                 <tr class="highlight-tr">
                   <td><strong>MindIE-Motor 纯 HBM KV 亲和拓扑扩容旗舰版</strong><span class="cell-sub"><code>DP4×TP2</code> / 客户 <code>DP4×TP4</code> + <code>0.96</code> + <code>lw=0.3</code></span></td>
                   <td><strong><code>3.17M</code></strong><span class="cell-sub"><strong>3.06×</strong></span></td>
                   <td>HBM: <strong><code>72.80%</code></strong> (+45.95&nbsp;pct vs 26.85%)<span class="cell-sub">抖动: <strong>0.00% (0 tok)</strong></span></td>
-                  <td>P50: <strong><code>1,244.2&<wbr />nbsp;ms (-26.8% 最低)</code></strong><span class="cell-sub">Warm均: <strong>1,218.5&<wbr />nbsp;ms (-23.9% 最低)</strong></span></td>
-                  <td>Warm P50: <strong><code>1,209.7&<wbr />nbsp;ms (-27.6% 最低)</code></strong><span class="cell-sub">626.9 / 930.2&nbsp;ms</span></td>
+                  <td>P50: <strong><code>1,244.2&nbsp;ms (-26.8% 最低)</code></strong><span class="cell-sub">Warm均: <strong>1,218.5&nbsp;ms (-23.9% 最低)</strong></span></td>
+                  <td>Warm P50: <strong><code>1,209.7&nbsp;ms (-27.6% 最低)</code></strong><span class="cell-sub">626.9 / 930.2&nbsp;ms</span></td>
                   <td><code>23,593.8</code><span class="cell-sub">tok/s (+2.6%)</span></td>
                 </tr>
               </tbody>
@@ -3546,7 +3561,7 @@ python3 aisbench_test.py \
                   <td>Avg: 2,292.8<span class="cell-sub">P50: 1,699.1 · P99: 10,754.9</span></td>
                   <td>Avg: 1,601.7<span class="cell-sub">P50: 1,671.6 · P99: 1,983.3</span></td>
                   <td>HBM: 57.29%<span class="cell-sub">抖动: 35.95% (343.8K)</span></td>
-                  <td><strong>22,992.5&<wbr />nbsp;tok/s</strong><span class="cell-sub">TPOT: 359.6/704.6 · E2EL: 7,686.5/<wbr />19,848.3</span></td>
+                  <td><strong>22,992.5&nbsp;tok/s</strong><span class="cell-sub">TPOT: 359.6/704.6 · E2EL: 7,686.5/<wbr />19,848.3</span></td>
                 </tr>
                 <tr>
                   <td><strong>MindIE-Motor 纯池化网关隔离对照版</strong><span class="cell-sub">Motor <code>load_<wbr />balance (w=4)</code> 接同一套 Standalone 引擎</span></td>
@@ -3554,7 +3569,7 @@ python3 aisbench_test.py \
                   <td>Avg: 2,344.2<span class="cell-sub">P50: 1,752.5 · P99: 10,803.4</span></td>
                   <td>Avg: 1,669.8<span class="cell-sub">P50: 1,704.5 · P99: 2,016.4</span></td>
                   <td>HBM: 52.10%<span class="cell-sub">抖动: 42.51% (455.9K)</span></td>
-                  <td>22,637.8&<wbr />nbsp;tok/s<span class="cell-sub">TPOT: 362.3/705.8 · E2EL: 7,778.5/<wbr />19,894.1</span></td>
+                  <td>22,637.8&nbsp;tok/s<span class="cell-sub">TPOT: 362.3/705.8 · E2EL: 7,778.5/<wbr />19,894.1</span></td>
                 </tr>
                 <tr>
                   <td><strong>MindIE-Motor 纯池化未缩放踩坑复现版</strong><span class="cell-sub">未缩放 <code>InProcess 64GB×8=512GB</code> + <code>info</code> + 孤儿 <code>kv-events</code> + <code>w=1</code></span></td>
@@ -3562,7 +3577,7 @@ python3 aisbench_test.py \
                   <td>Avg: 2,340.7<span class="cell-sub">P50: 1,800.8 · P99: 10,613.0</span></td>
                   <td>Avg: 1,684.3<span class="cell-sub">1,635.6 / <strong>2,662.7 (+34.3%!)</strong></span></td>
                   <td>HBM: 51.85%<span class="cell-sub">抖动: 42.79% (461.3K)</span></td>
-                  <td>22,044.7&<wbr />nbsp;tok/s (-4.1%)<span class="cell-sub"><strong>TPOT: 376.1 (+16.5)</strong>/693.8 · E2EL: 7,981.4/<wbr />19,617.3</span></td>
+                  <td>22,044.7&nbsp;tok/s (-4.1%)<span class="cell-sub"><strong>TPOT: 376.1 (+16.5)</strong>/693.8 · E2EL: 7,981.4/<wbr />19,617.3</span></td>
                 </tr>
                 <tr class="highlight-tr">
                   <td><strong>MindIE-Motor 纯池化零劣化对齐版</strong><span class="cell-sub"><code>load_<wbr />balance (w=4, 关 kv-events)</code> + 对齐 <code>InProcess 8GB×8=64GB</code> + <code>error</code></span></td>
@@ -3570,7 +3585,7 @@ python3 aisbench_test.py \
                   <td><strong>Avg: 2,240.7 (-2.3%)</strong><span class="cell-sub">P50: 1,634.4 (-3.8%) · P99: 10,600.9</span></td>
                   <td><strong>Avg: 1,554.5 (-2.9%)</strong><span class="cell-sub">P50: 1,493.9 · P99: 2,281.8</span></td>
                   <td>HBM: 51.69%<span class="cell-sub">抖动: 42.90% (464.0K)</span></td>
-                  <td>22,595.5&<wbr />nbsp;tok/s<span class="cell-sub">TPOT: 366.5/694.8 · E2EL: 7,738.1/<wbr />19,593.2</span></td>
+                  <td>22,595.5&nbsp;tok/s<span class="cell-sub">TPOT: 366.5/694.8 · E2EL: 7,738.1/<wbr />19,593.2</span></td>
                 </tr>
                 <tr>
                   <td><strong>MindIE-Motor 纯池化进阶调优最优版</strong><span class="cell-sub"><code>load_<wbr />balance</code> + DP2×TP4 <strong><code>gpu_<wbr />mem=<wbr />0.95, batched=<wbr />4096, seqs=32</code></strong></span></td>
@@ -3578,7 +3593,7 @@ python3 aisbench_test.py \
                   <td>Avg: 2,193.1 (-4.3%)<span class="cell-sub">P50: 1,467.6 (-13.6%) · P99: 11,087.5</span></td>
                   <td>Avg: 1,366.5 (-14.7%)<span class="cell-sub">P50: 1,381.1 · P99: 1,944.2</span></td>
                   <td>HBM: 50.51%<span class="cell-sub">抖动: 44.19% (489.6K)</span></td>
-                  <td>23,543.0&<wbr />nbsp;tok/s (+2.4%)<span class="cell-sub"><strong>TPOT: 346.3/556.5 (-21%!)</strong> · E2EL: 7,387.3/<wbr />19,356.2</span></td>
+                  <td>23,543.0&nbsp;tok/s (+2.4%)<span class="cell-sub"><strong>TPOT: 346.3/556.5 (-21%!)</strong> · E2EL: 7,387.3/<wbr />19,356.2</span></td>
                 </tr>
                 <tr>
                   <td><strong>MindIE-Motor 纯 HBM KV 亲和稳健起步版</strong><span class="cell-sub">基线 DP2×TP4 <code>0.90</code> + <code>kv_<wbr />cache_<wbr />affinity (lw=1.0)</code></span></td>
@@ -3586,7 +3601,7 @@ python3 aisbench_test.py \
                   <td>Avg: 2,119.6<span class="cell-sub">P50: 1,378.9 · P99: 11,536.2</span></td>
                   <td>Avg: 1,288.6<span class="cell-sub">P50: 1,289.8 · P99: 2,007.9</span></td>
                   <td><strong>HBM: 72.80% (+21.1)</strong><span class="cell-sub"><strong>抖动: 0.00% (0)</strong></span></td>
-                  <td>22,780.4&<wbr />nbsp;tok/s<span class="cell-sub">TPOT: 372.1/738.6 · E2EL: 7,700.9/<wbr />21,244.5</span></td>
+                  <td>22,780.4&nbsp;tok/s<span class="cell-sub">TPOT: 372.1/738.6 · E2EL: 7,700.9/<wbr />21,244.5</span></td>
                 </tr>
                 <tr>
                   <td><strong>MindIE-Motor 纯 HBM KV 亲和甜点权重消融版</strong><span class="cell-sub">基线 DP2×TP4 <code>0.90</code> + <code>kv_<wbr />cache_<wbr />affinity</code> (<strong><code>lw=0.3</code></strong>)</span></td>
@@ -3594,7 +3609,7 @@ python3 aisbench_test.py \
                   <td><strong>Avg: 2,040.0 (-11.0%)</strong><span class="cell-sub"><strong>P50: 1,337.8 (-21.3%)</strong> · P99: 10,648.1</span></td>
                   <td>Avg: 1,282.3 (-19.9%)<span class="cell-sub">P50: 1,218.2 · P99: 2,153.1</span></td>
                   <td><strong>HBM: 72.80%</strong><span class="cell-sub"><strong>抖动: 0.00% (0)</strong></span></td>
-                  <td>23,301.4&<wbr />nbsp;tok/s<span class="cell-sub">TPOT: 364.0/698.7 · E2EL: 7,500.6/<wbr />19,618.9</span></td>
+                  <td>23,301.4&nbsp;tok/s<span class="cell-sub">TPOT: 364.0/698.7 · E2EL: 7,500.6/<wbr />19,618.9</span></td>
                 </tr>
                 <tr>
                   <td><strong>MindIE-Motor 纯 HBM KV 亲和低权重消融版</strong><span class="cell-sub">基线 DP2×TP4 <code>0.90</code> + <code>kv_<wbr />cache_<wbr />affinity (lw=0.1)</code></span></td>
@@ -3602,7 +3617,7 @@ python3 aisbench_test.py \
                   <td>Avg: 2,072.9<span class="cell-sub">P50: 1,495.2 · P99: 10,654.8</span></td>
                   <td>Avg: 1,326.2<span class="cell-sub">P50: 1,342.7 · P99: 1,858.8</span></td>
                   <td>HBM: 72.80%<span class="cell-sub">抖动: 0.00% (0)</span></td>
-                  <td>23,305.2&<wbr />nbsp;tok/s<span class="cell-sub">TPOT: 363.3/699.3 · E2EL: 7,522.9/<wbr />19,609.2</span></td>
+                  <td>23,305.2&nbsp;tok/s<span class="cell-sub">TPOT: 363.3/699.3 · E2EL: 7,522.9/<wbr />19,609.2</span></td>
                 </tr>
                 <tr class="highlight-tr">
                   <td><strong>MindIE-Motor 纯 HBM KV 亲和综合最优版</strong><span class="cell-sub">调优 DP2×TP4 <code>0.95/<wbr />4096/<wbr />32</code> + <code>kv_<wbr />cache_<wbr />affinity (lw=0.3)</code></span></td>
@@ -3610,7 +3625,7 @@ python3 aisbench_test.py \
                   <td>Avg: 2,104.7 (-8.2%)<span class="cell-sub"><strong>P50: 1,315.8 (-22.6%)</strong> · P99: 10,883.1</span></td>
                   <td>Avg: 1,265.2 (-21.0%)<span class="cell-sub">P50: 1,222.1 · P99: 1,949.8</span></td>
                   <td><strong>HBM: 72.80% (+22.3)</strong><span class="cell-sub"><strong>抖动: 0.00% (0)</strong></span></td>
-                  <td><strong>23,717.1&<wbr />nbsp;tok/s (最高)</strong><span class="cell-sub"><strong>TPOT: 347.7/554.3 · E2EL: 7,320.2/<wbr />19,158.7</strong></span></td>
+                  <td><strong>23,717.1&nbsp;tok/s (最高)</strong><span class="cell-sub"><strong>TPOT: 347.7/554.3 · E2EL: 7,320.2/<wbr />19,158.7</strong></span></td>
                 </tr>
                 <tr>
                   <td><strong>扩容拓扑无亲和对照版</strong><span class="cell-sub"><strong>DP4×TP2 <code>0.96/<wbr />4096/<wbr />16</code> 不开亲和 (<code>load_<wbr />balance</code>)</strong></span></td>
@@ -3618,7 +3633,7 @@ python3 aisbench_test.py \
                   <td>Avg: 2,272.9<span class="cell-sub">P50: 1,563.2 · P99: 9,706.1</span></td>
                   <td>Avg: 1,421.8<span class="cell-sub">P50: 1,468.5 · P99: 2,269.1</span></td>
                   <td><strong>HBM: 26.85% (崩溃!)</strong><span class="cell-sub"><strong>抖动: 60.97% (998.5K!)</strong></span></td>
-                  <td>23,362.1&<wbr />nbsp;tok/s<span class="cell-sub">TPOT: 351.0/599.4 · E2EL: 7,538.1/<wbr />17,275.3</span></td>
+                  <td>23,362.1&nbsp;tok/s<span class="cell-sub">TPOT: 351.0/599.4 · E2EL: 7,538.1/<wbr />17,275.3</span></td>
                 </tr>
                 <tr class="highlight-tr">
                   <td><strong>MindIE-Motor 纯 HBM KV 亲和拓扑扩容旗舰版</strong><span class="cell-sub"><strong>DP4×TP2 <code>0.96/<wbr />4096/<wbr />16</code> (4 独立池) + <code>kv_<wbr />cache_<wbr />affinity (lw=0.3)</code></strong></span></td>
@@ -3626,7 +3641,7 @@ python3 aisbench_test.py \
                   <td>Avg: 2,197.4<span class="cell-sub"><strong>P50: 1,244.2 (-26.8% 最低!)</strong> · 10,326.8</span></td>
                   <td><strong>Avg: 1,218.5 (-23.9% 最低!)</strong><span class="cell-sub"><strong>1,209.7 / 1,854.0 (全场最低!)</strong></span></td>
                   <td><strong>HBM: 72.80% (+45.95)</strong><span class="cell-sub"><strong>抖动: 0.00% (0!)</strong></span></td>
-                  <td>23,593.8&<wbr />nbsp;tok/s<span class="cell-sub">TPOT: 351.0/626.9 · E2EL: 7,462.1/<wbr />18,503.3</span></td>
+                  <td>23,593.8&nbsp;tok/s<span class="cell-sub">TPOT: 351.0/626.9 · E2EL: 7,462.1/<wbr />18,503.3</span></td>
                 </tr>
               </tbody>
             </table>
@@ -3648,59 +3663,59 @@ python3 aisbench_test.py \
               <tbody>
                 <tr>
                   <td><strong>原生直拉池化基线</strong></td>
-                  <td>Avg: 2,658.7&<wbr />nbsp;ms<span class="cell-sub">P50: 2,423.4 · P99: 6,369.5&<wbr />nbsp;ms</span></td>
+                  <td>Avg: 2,658.7&nbsp;ms<span class="cell-sub">P50: 2,423.4 · P99: 6,369.5&nbsp;ms</span></td>
                   <td>856.2&nbsp;ms</td>
-                  <td>14,281.1&<wbr />nbsp;ms</td>
+                  <td>14,281.1&nbsp;ms</td>
                   <td>HBM: 17.32%<span class="cell-sub">池化: 0.48%</span></td>
-                  <td>6,716.0&<wbr />nbsp;tok/s</td>
+                  <td>6,716.0&nbsp;tok/s</td>
                 </tr>
                 <tr>
                   <td><strong>MindIE-Motor 纯池化网关隔离对照版</strong></td>
-                  <td>Avg: 2,590.6&<wbr />nbsp;ms (-2.6%)<span class="cell-sub">P50: 2,220.0 · P99: 5,769.3&<wbr />nbsp;ms</span></td>
+                  <td>Avg: 2,590.6&nbsp;ms (-2.6%)<span class="cell-sub">P50: 2,220.0 · P99: 5,769.3&nbsp;ms</span></td>
                   <td>877.1&nbsp;ms</td>
-                  <td>14,318.2&<wbr />nbsp;ms</td>
+                  <td>14,318.2&nbsp;ms</td>
                   <td>HBM: 17.32%<span class="cell-sub">池化: 0.48%</span></td>
-                  <td>6,703.4&<wbr />nbsp;tok/s</td>
+                  <td>6,703.4&nbsp;tok/s</td>
                 </tr>
                 <tr>
                   <td><strong>MindIE-Motor 纯池化未缩放踩坑复现版</strong></td>
-                  <td>Avg: 2,644.4&<wbr />nbsp;ms<span class="cell-sub">2,232.9 / <strong>P99: 7,365.9 (+15.6%!)</strong></span></td>
-                  <td><strong>2,078.4&<wbr />nbsp;ms</strong><span class="cell-sub">2.4× 劣化!</span></td>
-                  <td>14,309.9&<wbr />nbsp;ms</td>
+                  <td>Avg: 2,644.4&nbsp;ms<span class="cell-sub">2,232.9 / <strong>P99: 7,365.9 (+15.6%!)</strong></span></td>
+                  <td><strong>2,078.4&nbsp;ms</strong><span class="cell-sub">2.4× 劣化!</span></td>
+                  <td>14,309.9&nbsp;ms</td>
                   <td>HBM: 17.32%<span class="cell-sub">池化: 0.48%</span></td>
-                  <td>6,701.1&<wbr />nbsp;tok/s</td>
+                  <td>6,701.1&nbsp;tok/s</td>
                 </tr>
                 <tr class="highlight-tr">
                   <td><strong>MindIE-Motor 纯池化零劣化对齐版</strong></td>
-                  <td><strong>Avg: 2,503.4&<wbr />nbsp;ms (-5.8%)</strong><span class="cell-sub">P50: 2,233.4 · P99: 6,376.8 (+0.1%)</span></td>
+                  <td><strong>Avg: 2,503.4&nbsp;ms (-5.8%)</strong><span class="cell-sub">P50: 2,233.4 · P99: 6,376.8 (+0.1%)</span></td>
                   <td>893.6&nbsp;ms</td>
-                  <td>14,196.1&<wbr />nbsp;ms</td>
+                  <td>14,196.1&nbsp;ms</td>
                   <td>HBM: 17.32%<span class="cell-sub">池化: 0.48%</span></td>
-                  <td>6,740.4&<wbr />nbsp;tok/s</td>
+                  <td>6,740.4&nbsp;tok/s</td>
                 </tr>
                 <tr>
                   <td><strong>MindIE-Motor 纯 HBM KV 亲和稳健起步版</strong></td>
                   <td>—<span class="cell-sub">验证端到端基线</span></td>
-                  <td>1,794.4&<wbr />nbsp;ms</td>
-                  <td>14,096.6&<wbr />nbsp;ms</td>
+                  <td>1,794.4&nbsp;ms</td>
+                  <td>14,096.6&nbsp;ms</td>
                   <td>HBM: 17.51%<span class="cell-sub">池化: 0.24%</span></td>
                   <td>—</td>
                 </tr>
                 <tr class="highlight-tr">
                   <td><strong>MindIE-Motor 纯 HBM KV 亲和综合最优版</strong></td>
-                  <td><strong>Avg: 2,452.3&<wbr />nbsp;ms (-7.8% 最低)</strong><span class="cell-sub"><strong>P50: 2,209.1</strong> · P99: 6,271.3&<wbr />nbsp;ms</span></td>
+                  <td><strong>Avg: 2,452.3&nbsp;ms (-7.8% 最低)</strong><span class="cell-sub"><strong>P50: 2,209.1</strong> · P99: 6,271.3&nbsp;ms</span></td>
                   <td><strong>623.9&nbsp;ms</strong><span class="cell-sub">全场最低</span></td>
-                  <td><strong>13,573.5&<wbr />nbsp;ms</strong><span class="cell-sub">-5.0%</span></td>
+                  <td><strong>13,573.5&nbsp;ms</strong><span class="cell-sub">-5.0%</span></td>
                   <td>HBM: 17.51%<span class="cell-sub">池化: 0.24%</span></td>
-                  <td><strong>7,006.1&<wbr />nbsp;tok/s</strong><span class="cell-sub">+4.3%</span></td>
+                  <td><strong>7,006.1&nbsp;tok/s</strong><span class="cell-sub">+4.3%</span></td>
                 </tr>
                 <tr>
                   <td><strong>MindIE-Motor 纯 HBM KV 亲和拓扑扩容旗舰版</strong><span class="cell-sub"><code>DP4×TP2</code> 单轮冷算 TP=2 折中</span></td>
-                  <td>Avg: 2,782.7&<wbr />nbsp;ms (+4.7%)<span class="cell-sub">P50: 2,439.7 · P99: 5,923.7&<wbr />nbsp;ms</span></td>
-                  <td>1,080.3&<wbr />nbsp;ms</td>
-                  <td>15,508.1&<wbr />nbsp;ms</td>
+                  <td>Avg: 2,782.7&nbsp;ms (+4.7%)<span class="cell-sub">P50: 2,439.7 · P99: 5,923.7&nbsp;ms</span></td>
+                  <td>1,080.3&nbsp;ms</td>
+                  <td>15,508.1&nbsp;ms</td>
                   <td>HBM: 17.15%<span class="cell-sub">池化: 0.24%</span></td>
-                  <td>6,153.2&<wbr />nbsp;tok/s</td>
+                  <td>6,153.2&nbsp;tok/s</td>
                 </tr>
               </tbody>
             </table>

@@ -391,7 +391,7 @@ I1216 15:32:47.741... 78607 container_process.go:42] The length of container lis
                 <td>同样通过 <code>name_<wbr />to_<wbr />meta.<wbr />setdefault(metric.<wbr />name, ...)</code> 全局字典归并所有物理节点的 P/D 样本，每个指标族仅 1 套 <code>HELP/TYPE</code>。</td>
               </tr>
               <tr>
-                <td><code>GET /<wbr />metrics?<wbr />type=<wbr />role&<wbr />amp;role=<wbr />prefill</code><br /><span class="inline-note">（显式过滤单个角色）</span></td>
+                <td><code>GET /<wbr />metrics?<wbr />type=<wbr />role&amp;role=<wbr />prefill</code><br /><span class="inline-note">（显式过滤单个角色）</span></td>
                 <td><code>_<wbr />generate_<wbr />role_<wbr />metrics</code></td>
                 <td><span class="badge-inline badge-ok">单角色不会（合规）</span></td>
                 <td>仅返回 <code>result["prefill"]</code>（或 <code>decode</code>）单角色文本，每个指标族仅出现 1 次。</td>
