@@ -1,0 +1,115 @@
+{
+  "version": "v2.0",
+  "motor_deploy_config": {
+    "deploy_mode": "multi_deployment",
+    "p_instances_num": 1,
+    "d_instances_num": 3,
+    "single_p_instance_pod_num": 1,
+    "single_d_instance_pod_num": 1,
+    "p_pod_npu_num": 1,
+    "d_pod_npu_num": 1,
+    "image_name": "<替换为 Step 0 查到的 MindIE-Motor A3 镜像名>",
+    "job_id": "motor-ab-repro",
+    "hardware_type": "800I_A3",
+    "weight_mount_path": "/mnt/weights/Qwen3-8B"
+  },
+  "motor_controller_config": {
+    "fault_tolerance_config": {
+      "enable_fault_tolerance": true,
+      "enable_kv_migration": true,
+      "kv_migration_timeout_sec": 30
+    }
+  },
+  "motor_coordinator_config": {},
+  "kv_cache_store_config": {
+    "enable": true,
+    "backend": "memcache",
+    "local_service_mode": "standalone",
+    "enable_kv_drain_on_scale_in": true,
+    "kv_cache_store_port": 50088,
+    "mmc_config_store_port": 50089,
+    "mmc_metrics_port": 50090
+  },
+  "motor_engine_prefill_config": {
+    "engine_type": "vllm",
+    "motor_nodemanger_config": {},
+    "engine_config": {
+      "served_model_name": "qwen3-8b",
+      "model": "/mnt/weights/Qwen3-8B",
+      "data_parallel_size": 1,
+      "tensor_parallel_size": 1,
+      "pipeline_parallel_size": 1,
+      "data_parallel_rpc_port": 9000,
+      "max_model_len": 16384,
+      "gpu_memory_utilization": 0.85,
+      "enforce-eager": true,
+      "enable-prefix-caching": true,
+      "kv_transfer_config": {
+        "kv_connector": "MultiConnector",
+        "kv_role": "kv_producer",
+        "engine_id": "0",
+        "kv_connector_extra_config": {
+          "connectors": [
+            {
+              "kv_connector": "MooncakeConnectorV1",
+              "kv_role": "kv_producer",
+              "kv_port": "30001",
+              "kv_buffer_device": "npu",
+              "kv_connector_extra_config": {}
+            },
+            {
+              "kv_connector": "AscendStoreConnector",
+              "kv_role": "kv_producer",
+              "kv_connector_extra_config": {
+                "backend": "memcache",
+                "lookup_rpc_port": "0",
+                "use_layerwise": false
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "motor_engine_decode_config": {
+    "engine_type": "vllm",
+    "motor_nodemanger_config": {},
+    "engine_config": {
+      "served_model_name": "qwen3-8b",
+      "model": "/mnt/weights/Qwen3-8B",
+      "data_parallel_size": 1,
+      "tensor_parallel_size": 1,
+      "pipeline_parallel_size": 1,
+      "data_parallel_rpc_port": 9000,
+      "max_model_len": 16384,
+      "gpu_memory_utilization": 0.85,
+      "enforce-eager": true,
+      "enable-prefix-caching": true,
+      "kv_transfer_config": {
+        "kv_connector": "MultiConnector",
+        "kv_role": "kv_consumer",
+        "engine_id": "1",
+        "kv_connector_extra_config": {
+          "connectors": [
+            {
+              "kv_connector": "MooncakeConnectorV1",
+              "kv_role": "kv_consumer",
+              "kv_port": "30101",
+              "kv_buffer_device": "npu",
+              "kv_connector_extra_config": {}
+            },
+            {
+              "kv_connector": "AscendStoreConnector",
+              "kv_role": "kv_consumer",
+              "kv_connector_extra_config": {
+                "backend": "memcache",
+                "lookup_rpc_port": "1",
+                "use_layerwise": false
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

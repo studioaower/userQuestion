@@ -228,16 +228,37 @@
     }, 2200);
   }
 
-  function copyFromElement(el, btn) {
+  function extractCleanCopyText(el) {
+    if (el.classList && el.classList.contains("cfg-copy-safe")) {
+      var clone = el.cloneNode(true);
+      clone.querySelectorAll(".cfg-cm-wrap").forEach(function (n) {
+        n.remove();
+      });
+      return (clone.textContent || "")
+        .split("\n")
+        .map(function (l) {
+          return l.replace(/[ \t]+$/g, "");
+        })
+        .join("\n")
+        .replace(/^\n+|\n+$/g, "");
+    }
     var tag = (el.tagName || "").toUpperCase();
-    var text =
-      tag === "PRE" || tag === "CODE"
-        ? el.textContent || ""
-        : el.innerText || el.textContent || "";
+    return tag === "PRE" || tag === "CODE"
+      ? el.textContent || ""
+      : el.innerText || el.textContent || "";
+  }
+
+  function copyFromElement(el, btn) {
+    var isCleanCfg = !!(el.classList && el.classList.contains("cfg-copy-safe"));
+    var text = extractCleanCopyText(el);
     var orig = btn.textContent;
     function done() {
-      showToast("✅ 已复制到剪贴板");
-      btn.textContent = "已复制 ✓";
+      showToast(
+        isCleanCfg
+          ? "✅ 已复制纯 JSON（已自动去除中文注释，可直接粘贴保存）"
+          : "✅ 已复制到剪贴板"
+      );
+      btn.textContent = isCleanCfg ? "已复制纯 JSON ✓" : "已复制 ✓";
       setTimeout(function () {
         btn.textContent = orig;
       }, 1800);
@@ -268,11 +289,47 @@
   }
 
   document.querySelectorAll("[data-copy-target]").forEach(function (btn) {
-    btn.addEventListener("click", function () {
+    btn.addEventListener("click", function (ev) {
+      if (btn.closest("summary")) {
+        ev.preventDefault();
+        ev.stopPropagation();
+      }
       var id = btn.getAttribute("data-copy-target");
       var el = document.getElementById(id);
       if (el) copyFromElement(el, btn);
     });
+  });
+
+  // 手动鼠标划选 .cfg-copy-safe 高亮配置块时，同样自动剥离全部 .cfg-cm-wrap 中文注释
+  document.addEventListener("copy", function (e) {
+    var sel = window.getSelection();
+    if (!sel || sel.isCollapsed || sel.rangeCount === 0) return;
+    function closestSafe(n) {
+      while (n && n.nodeType !== 1) n = n.parentNode;
+      return n && n.closest ? n.closest(".cfg-copy-safe") : null;
+    }
+    var range = sel.getRangeAt(0);
+    var anc = range.commonAncestorContainer;
+    var hasSafe =
+      closestSafe(sel.anchorNode) ||
+      closestSafe(sel.focusNode) ||
+      (anc && anc.nodeType === 1 && anc.querySelector && anc.querySelector(".cfg-copy-safe"));
+    if (!hasSafe) return;
+    var frag = range.cloneContents();
+    frag.querySelectorAll(".cfg-cm-wrap").forEach(function (el) {
+      el.remove();
+    });
+    var cleaned = (frag.textContent || "")
+      .split("\n")
+      .map(function (l) {
+        return l.replace(/[ \t]+$/g, "");
+      })
+      .join("\n")
+      .replace(/^\n+|\n+$/g, "");
+    if (e.clipboardData) {
+      e.clipboardData.setData("text/plain", cleaned);
+      e.preventDefault();
+    }
   });
 
   // --------------------------------------------------------------------------

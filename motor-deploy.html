@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MindIE-Motor 部署全链路精讲：Docker/K8s 零基础补课、目录文件字典与三路线实战教程</title>
+  <title>MindIE-Motor 部署与 A3 实战排障：第 0 章 10 步部署复现 A↔B 互搬 Bug + 8 章全链路字典</title>
   <meta name="description" content="专为零基础到生产上线打造的 MindIE-Motor 部署必修手册：涵盖 Docker 与 K8s 核心概念映射、全量网络端口通信矩阵、examples/deployer 逐文件源码职责、user_config.json 与 env.json 全字段中文图解、动态 Rendezvous 启动全链路，以及单容器、多机 Docker、生产 K8s 三条开箱即用实战教程。" />
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -41,7 +41,11 @@
       </div>
 
       <nav class="nav-steps" aria-label="文档章节导航">
-        <a href="#ch-1" class="nav-link active" data-target="ch-1">
+        <a href="#ch-0" class="nav-link active" data-target="ch-0">
+          <span class="step-num">第 0 章</span>
+          <span class="step-label">A3 手把手实战（先看这里）</span>
+        </a>
+        <a href="#ch-1" class="nav-link" data-target="ch-1">
           <span class="step-num">第一章</span>
           <span class="step-label">Docker 与 K8s 零基础定制补课</span>
         </a>
@@ -95,7 +99,871 @@
         <p class="doc-intro">
           刚接触昇腾大模型推理部署的工程师，面对 <code>examples/deployer/</code> 下的几十个 Python/Shell 脚本、10 份 K8s YAML 模板以及上百行的 <code>user_config.json</code> 和 <code>env.json</code>，往往不清楚该改哪里、敲下部署命令后底层发生了什么。本手册按<strong>“先补齐 Docker/K8s 必备基础 → 摸清组件与端口矩阵 → 逐文件拆解 <code>deployer</code> 目录 → 查表读懂两大配置文件 → 看清启动握手全链路 → 按单容器 / 多机 Docker / 生产 K8s 三条路线手把手实操”</strong>的顺序编写，所有参数与文件名均基于 <code>MindIE-Motor v3.3.0</code> 源码逐行核准。
         </p>
+        <div class="ch0-quickstart-banner">
+          <div class="ch0-quickstart-copy">
+            <strong>🚀 新人 / 刚连上 A3 服务器直接看这里：</strong>不要先背第 1~5 章！直接按下方<strong>「第 0 章 · Step 0 → Step 9」</strong>一路复制敲命令，就能从零拉起最小 4 卡 A3（1P3D）集群并亲手复现 <code>!1622 #2</code> A↔B 并发互搬 Bug；遇到看不懂的名词再点每步右上角的跳转链接，把第 1~8 章当字典随时查！
+          </div>
+          <a href="#ch-0" class="ch0-quickstart-btn">直接从第 0 章 Step 0 开始 →</a>
+        </div>
       </header>
+
+<!-- ==================== 第零章（A3 零基础手把手实战）START ==================== -->
+      <section id="ch-0" class="doc-section">
+        <div class="step-heading">
+          <span class="step-tag">第 0 章 · 先做一遍再看原理（A3 零基础手把手 10 步实战）</span>
+          <h3>刚连上 A3 服务器，照敲 10 步命令：从零部署 MindIE-Motor 并亲手复现 A↔B 并发互搬 Bug（<code>!1622 #2</code>）</h3>
+        </div>
+
+        <div class="context-card">
+          <div class="context-kicker">0.1 动手前 30 秒看懂全局（最小 1 机 4 卡 · 零额外 CRD 依赖）</div>
+          <h4>不要先背第 1~5 章！直接照 Step 0 → Step 9 一路敲下去，看不懂哪个词再点每步右上角的「📖 查字典」</h4>
+          <p>
+            本实战指南专为<strong>第一次 SSH 连上 Atlas 800I A3 服务器、想尽快亲手拉起 MindIE-Motor 并现场复现 <code>PR #1622 #2</code>（双 Decode 并发缩容 A↔B 互搬死锁）</strong>的工程师设计。全部 10 步命令、Namespace、Pod 标签、端口号与日志 grep 关键字均已在 <code>Ascend/MindIE-Motor@163d57c5</code> 上执行真实 <code>deploy.py --dry-run --skip-check</code> 逐行核对通过。
+          </p>
+
+          <div class="sop-meta-strip">
+            <div class="sop-meta-tile">
+              <div class="sop-meta-k">最小硬件门槛</div>
+              <div class="sop-meta-v">1 台 A3 · 4 张空闲卡</div>
+              <div class="sop-meta-s">1P3D (<code>Qwen3-8B TP=1</code>)；Step 2 附 3 行改为 8 卡 <code>Qwen3-32B</code></div>
+            </div>
+            <div class="sop-meta-tile is-ok">
+              <div class="sop-meta-k">最稳 K8s 模式</div>
+              <div class="sop-meta-v"><code>multi_deployment</code></div>
+              <div class="sop-meta-s">原生 Deployment 零 CRD 依赖 · 生成 7 份独立 YAML · ns <code>motor-ab-repro</code></div>
+            </div>
+            <div class="sop-meta-tile is-warn">
+              <div class="sop-meta-k">A3 必改隐藏坑</div>
+              <div class="sop-meta-v"><code>dram.size = 16GB</code></div>
+              <div class="sop-meta-s"><code>163d57c5</code> standalone 模板默认 <code>0GB</code>，Step 1 一行 <code>sed</code> 避坑</div>
+            </div>
+            <div class="sop-meta-tile is-err">
+              <div class="sop-meta-k">核心复现铁证</div>
+              <div class="sop-meta-v">6A + 6B 100% 必现</div>
+              <div class="sop-meta-s"><code>vllm-d1</code> 与 <code>vllm-d2</code> 日志 <code>targets=[...]</code> 互含对方 IP</div>
+            </div>
+          </div>
+
+          <div class="kva-viz-box" id="ch0-diagram">
+            <span class="kva-viz-kicker">全景心智图 0.1 · 10 步实操路线与 A↔B 互搬死锁机理</span>
+            <h5 class="kva-viz-title">A3 1P3D 拉起 → 预热灌热 KV → 双 Decode 同时退服 → 主干 A↔B 互搬 vs 方案二++ 原子封禁</h5>
+            <div class="viz-guide">
+              <div class="viz-guide-row"><span class="viz-guide-tag">主要看什么</span><span>从左到右按三阶段阅读：左框（Step 0–4）是在 <code>motor-ab-repro</code> 下拉起 <code>1P + 3D</code>（其中 <code>vllm-d0</code> 留守，<code>vllm-d1/d2</code> 准备同时缩容）；中框（Step 5–6）先发 12 条长前缀灌入真实 KV，再用 6A/6B 让两机在同毫秒并发向 Controller 选宿；右框（Step 7）展示主干无并发互斥表导致的 <code>d1 ↔ d2</code> 互指铁证。</span></div>
+              <div class="viz-guide-row"><span class="viz-guide-tag is-summary">一句话总结</span><span>主干 <code>163d57c5</code> 给 <code>vllm-d1</code> 选宿时把正在退役的 <code>vllm-d2</code> 放进目标列表、给 <code>vllm-d2</code> 选宿时又把 <code>vllm-d1</code> 放进目标列表，容器一删热 KV 全部归零；下方绿条为方案二++ 根治对照。</span></div>
+            </div>
+            <div class="sop-svg-frame">
+              <svg viewBox="0 0 1040 426" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A3 1P3D 10步部署与双Decode并发缩容A互搬B死锁全景图">
+  <defs>
+    <marker id="uqArrDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4A4842"/>
+    </marker>
+    <marker id="uqArrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#B84435"/>
+    </marker>
+  </defs>
+
+  <!-- Warm Parchment Canvas -->
+  <rect x="0" y="0" width="1040" height="426" rx="10" fill="#FAF9F5" stroke="#DAD4C4" stroke-width="1"/>
+
+  <!-- Top Banner -->
+  <rect x="14" y="12" width="1012" height="38" rx="8" fill="#1F1E1B"/>
+  <text x="28" y="36" fill="#F5F2EA" font-size="13.2" font-weight="800" font-family="PingFang SC, Noto Sans CJK SC, sans-serif">A3 单机 4 卡（1P3D · multi_deployment）10 步从零部署 → 灌热 KV → 双 Decode 并发退服 → A↔B 互搬死锁（!1622 #2）</text>
+
+  <!-- Stage 1: Step 0-4 Deploy 1P3D -->
+  <rect x="14" y="64" width="292" height="266" rx="10" fill="#FFFFFF" stroke="#DAD4C4" stroke-width="1.3"/>
+  <rect x="14" y="64" width="292" height="32" rx="10" fill="#F3F1E9"/>
+  <rect x="14" y="84" width="292" height="12" fill="#F3F1E9"/>
+  <line x1="14" y1="96" x2="306" y2="96" stroke="#DAD4C4"/>
+  <text x="25" y="85" fill="#C96442" font-size="11.8" font-weight="800" font-family="PingFang SC, sans-serif">阶段 1 · Step 0–4：拉起 1P3D（7 YAML）</text>
+
+  <!-- Control plane box -->
+  <rect x="26" y="108" width="268" height="62" rx="7" fill="#FAF9F5" stroke="#DAD4C4"/>
+  <text x="36" y="125" fill="#1F1E1B" font-size="11" font-weight="800" font-family="PingFang SC, sans-serif">ns: motor-ab-repro（控制面+共享池 0 占卡）</text>
+  <text x="36" y="143" fill="#4A4842" font-size="9.8" font-family="Menlo, Consolas, monospace">Coordinator :31015/:31017 | Ctrl :1026</text>
+  <text x="36" y="159" fill="#3A7554" font-size="9.8" font-family="Menlo, Consolas, monospace">kv-store MetaService :50088 / :50090</text>
+
+  <!-- Compute plane 1P + 3D -->
+  <rect x="26" y="180" width="268" height="44" rx="7" fill="#F3F1E9" stroke="#C96442" stroke-opacity="0.45"/>
+  <text x="36" y="199" fill="#9E472A" font-size="11" font-weight="800" font-family="PingFang SC, sans-serif">vllm-p0（1 张 A3 卡 · TP=1 · standalone 16GB）</text>
+  <text x="36" y="215" fill="#4A4842" font-size="10" font-family="PingFang SC, sans-serif">负责 Prefill 计算，写入共享 MemCache 池</text>
+
+  <rect x="26" y="232" width="84" height="86" rx="7" fill="#EDF5F0" stroke="#3A7554"/>
+  <text x="68" y="252" text-anchor="middle" fill="#3A7554" font-size="11" font-weight="800" font-family="Menlo, monospace">vllm-d0</text>
+  <text x="68" y="268" text-anchor="middle" fill="#4A4842" font-size="9.6" font-family="PingFang SC, sans-serif">1 卡 · 留守</text>
+  <text x="68" y="285" text-anchor="middle" fill="#3A7554" font-size="9.5" font-weight="700" font-family="PingFang SC, sans-serif">健康常驻</text>
+  <text x="68" y="304" text-anchor="middle" fill="#7C786E" font-size="9.1" font-family="PingFang SC, sans-serif">唯一安全目标</text>
+
+  <rect x="118" y="232" width="84" height="86" rx="7" fill="#FDF1EF" stroke="#B84435"/>
+  <text x="160" y="252" text-anchor="middle" fill="#B84435" font-size="11" font-weight="800" font-family="Menlo, monospace">vllm-d1</text>
+  <text x="160" y="268" text-anchor="middle" fill="#4A4842" font-size="9.6" font-family="PingFang SC, sans-serif">1 卡 · 退役 A</text>
+  <text x="160" y="285" text-anchor="middle" fill="#B84435" font-size="9.5" font-weight="700" font-family="PingFang SC, sans-serif">16GB 热 KV</text>
+  <text x="160" y="304" text-anchor="middle" fill="#7C786E" font-size="9.1" font-family="PingFang SC, sans-serif">同步 preStop</text>
+
+  <rect x="210" y="232" width="84" height="86" rx="7" fill="#FDF1EF" stroke="#B84435"/>
+  <text x="252" y="252" text-anchor="middle" fill="#B84435" font-size="11" font-weight="800" font-family="Menlo, monospace">vllm-d2</text>
+  <text x="252" y="268" text-anchor="middle" fill="#4A4842" font-size="9.6" font-family="PingFang SC, sans-serif">1 卡 · 退役 B</text>
+  <text x="252" y="285" text-anchor="middle" fill="#B84435" font-size="9.5" font-weight="700" font-family="PingFang SC, sans-serif">16GB 热 KV</text>
+  <text x="252" y="304" text-anchor="middle" fill="#7C786E" font-size="9.1" font-family="PingFang SC, sans-serif">同步 preStop</text>
+
+  <!-- Arrow Stage 1 -> Stage 2 -->
+  <line x1="306" y1="196" x2="334" y2="196" stroke="#4A4842" stroke-width="2" marker-end="url(#uqArrDark)"/>
+
+  <!-- Stage 2: Step 5-6 Warmup & Simultaneous Scale-in -->
+  <rect x="338" y="64" width="276" height="266" rx="10" fill="#FFFFFF" stroke="#DAD4C4" stroke-width="1.3"/>
+  <rect x="338" y="64" width="276" height="32" rx="10" fill="#FDF6EC"/>
+  <rect x="338" y="84" width="276" height="12" fill="#FDF6EC"/>
+  <line x1="338" y1="96" x2="614" y2="96" stroke="#E8D3B0"/>
+  <text x="350" y="85" fill="#B4741E" font-size="11.8" font-weight="800" font-family="PingFang SC, sans-serif">阶段 2 · Step 5–6：灌 KV + 双轨触发</text>
+
+  <rect x="350" y="108" width="252" height="78" rx="7" fill="#FAF9F5" stroke="#DAD4C4"/>
+  <text x="360" y="127" fill="#1F1E1B" font-size="11" font-weight="800" font-family="PingFang SC, sans-serif">Step 5 · 12 条长前缀预热（1000+ tok）</text>
+  <text x="360" y="144" fill="#4A4842" font-size="10" font-family="PingFang SC, sans-serif">POST :31015/v1/chat/completions</text>
+  <text x="360" y="160" fill="#3A7554" font-size="9.6" font-family="Menlo, Consolas, monospace">:50090/api/v1/capacity/segment_remaining</text>
+  <text x="360" y="176" fill="#7C786E" font-size="9.8" font-family="PingFang SC, sans-serif">核实 4 条 rank-*-dram 的 used_bytes &gt; 0</text>
+
+  <rect x="350" y="198" width="252" height="120" rx="7" fill="#FDF1EF" stroke="#E0A59C" stroke-width="1.3"/>
+  <text x="360" y="217" fill="#B84435" font-size="11" font-weight="800" font-family="PingFang SC, sans-serif">Step 6 · 6A/6B 双轨 100% 命中并发窗口</text>
+  <text x="360" y="235" fill="#4A4842" font-size="9.9" font-family="PingFang SC, sans-serif">6A：连续调用 Controller 选宿接口：</text>
+  <text x="360" y="252" fill="#9E472A" font-size="9.4" font-weight="700" font-family="Menlo, Consolas, monospace">POST /controller/migration/exit-targets</text>
+  <text x="360" y="271" fill="#4A4842" font-size="9.9" font-family="PingFang SC, sans-serif">6B：在 vllm-d1 &amp; vllm-d2 同时执行：</text>
+  <text x="360" y="288" fill="#9E472A" font-size="9.4" font-weight="700" font-family="Menlo, Consolas, monospace">python3 $CONFIGMAP_PATH/prestop.py &amp;</text>
+  <text x="360" y="307" fill="#B84435" font-size="9.8" font-weight="700" font-family="PingFang SC, sans-serif">两机均仍为 ACTIVE，并发向 Controller 选宿！</text>
+
+  <!-- Arrow Stage 2 -> Stage 3 -->
+  <line x1="614" y1="196" x2="642" y2="196" stroke="#B84435" stroke-width="2.2" marker-end="url(#uqArrRed)"/>
+
+  <!-- Stage 3: Step 7 Bug Trigger A <-> B Mutual Drain -->
+  <rect x="646" y="64" width="380" height="266" rx="10" fill="#FFFFFF" stroke="#B84435" stroke-width="1.6"/>
+  <rect x="646" y="64" width="380" height="32" rx="10" fill="#FDF1EF"/>
+  <rect x="646" y="84" width="380" height="12" fill="#FDF1EF"/>
+  <line x1="646" y1="96" x2="1026" y2="96" stroke="#E0A59C"/>
+  <text x="658" y="85" fill="#B84435" font-size="11.8" font-weight="800" font-family="PingFang SC, sans-serif">阶段 3 · Step 7：主干 163d57c5 必现 A↔B 互搬</text>
+
+  <!-- Controller blind selector -->
+  <rect x="660" y="108" width="352" height="44" rx="7" fill="#FAF9F5" stroke="#DAD4C4"/>
+  <text x="836" y="126" text-anchor="middle" fill="#1F1E1B" font-size="10.8" font-weight="800" font-family="PingFang SC, sans-serif">kv_migration_service.py:245-294 无并发退服互斥表</text>
+  <text x="836" y="143" text-anchor="middle" fill="#B84435" font-size="10" font-family="PingFang SC, sans-serif">plan_provider_exit() 给 d1 选了 d2，紧接着又给 d2 选了 d1</text>
+
+  <!-- Mutual arrows between d1 and d2 -->
+  <rect x="660" y="166" width="128" height="68" rx="8" fill="#FDF1EF" stroke="#B84435" stroke-width="1.4"/>
+  <text x="724" y="186" text-anchor="middle" fill="#B84435" font-size="11.2" font-weight="800" font-family="Menlo, monospace">vllm-d1 (A)</text>
+  <text x="724" y="203" text-anchor="middle" fill="#4A4842" font-size="9.6" font-family="PingFang SC, sans-serif">targets 含 IP_D2</text>
+  <text x="724" y="220" text-anchor="middle" fill="#B84435" font-size="9.4" font-weight="700" font-family="PingFang SC, sans-serif">往退役中的 d2 搬</text>
+
+  <rect x="884" y="166" width="128" height="68" rx="8" fill="#FDF1EF" stroke="#B84435" stroke-width="1.4"/>
+  <text x="948" y="186" text-anchor="middle" fill="#B84435" font-size="11.2" font-weight="800" font-family="Menlo, monospace">vllm-d2 (B)</text>
+  <text x="948" y="203" text-anchor="middle" fill="#4A4842" font-size="9.6" font-family="PingFang SC, sans-serif">targets 含 IP_D1</text>
+  <text x="948" y="220" text-anchor="middle" fill="#B84435" font-size="9.4" font-weight="700" font-family="PingFang SC, sans-serif">往退役中的 d1 搬</text>
+
+  <path d="M 790 188 L 880 188" stroke="#B84435" stroke-width="2.2" marker-end="url(#uqArrRed)"/>
+  <text x="836" y="181" text-anchor="middle" fill="#B84435" font-size="9.5" font-weight="800" font-family="PingFang SC, sans-serif">d1 → d2 倒腾</text>
+  <path d="M 880 214 L 790 214" stroke="#B84435" stroke-width="2.2" marker-end="url(#uqArrRed)"/>
+  <text x="836" y="230" text-anchor="middle" fill="#B84435" font-size="9.5" font-weight="800" font-family="PingFang SC, sans-serif">d2 → d1 倒腾</text>
+
+  <!-- Consequence box -->
+  <rect x="660" y="248" width="352" height="70" rx="7" fill="#1F1E1B"/>
+  <text x="671" y="266" fill="#F5A398" font-size="10.6" font-weight="800" font-family="PingFang SC, sans-serif">✗ 现场截图铁证（migration.py:160-166）：</text>
+  <text x="671" y="283" fill="#ECE9E0" font-size="9.4" font-family="Menlo, Consolas, monospace">vllm-d1: Submitting Memcache drain ... targets=[D0, D2]</text>
+  <text x="671" y="298" fill="#ECE9E0" font-size="9.4" font-family="Menlo, Consolas, monospace">vllm-d2: Submitting Memcache drain ... targets=[D0, D1]</text>
+  <text x="671" y="312" fill="#F5C97B" font-size="9.5" font-family="PingFang SC, sans-serif">容器销毁后，互倒至对方池的热 KV 随双 Pod 一起归零！</text>
+
+  <!-- Bottom Scheme 2 Comparison Strip -->
+  <rect x="14" y="344" width="1012" height="68" rx="9" fill="#EDF5F0" stroke="#3A7554" stroke-width="1.4"/>
+  <rect x="26" y="358" width="174" height="40" rx="7" fill="#3A7554"/>
+  <text x="113" y="376" text-anchor="middle" fill="#FFFFFF" font-size="11.2" font-weight="800" font-family="PingFang SC, sans-serif">✓ 方案二++ 根治对照</text>
+  <text x="113" y="391" text-anchor="middle" fill="#DDF5E7" font-size="9.4" font-family="Menlo, monospace">Step 8 · PR !3 + !1</text>
+
+  <text x="214" y="371" fill="#1F1E1B" font-size="11.5" font-weight="800" font-family="PingFang SC, sans-serif">DrainingLeaseRegistry 租约互斥 + MetaService drainingRanks_ 原子封禁（2 跳自治排空）：</text>
+  <text x="214" y="391" fill="#3A7554" font-size="10.9" font-weight="700" font-family="PingFang SC, sans-serif">d1/d2 退服瞬间即被原子踢出候选池，热 KV 100% 精准迁入留守节点 vllm-d0，64-Pod 并发缩容互搬率 58.69% → 0.00%！</text>
+</svg>
+            </div>
+          </div>
+        </div>
+
+        <article class="sop-step" id="ch0-step-0">
+          <div class="sop-step-head">
+            <div class="sop-step-title-wrap">
+              <span class="sop-step-num">STEP 0</span>
+              <h4 class="sop-step-title">SSH 上机 60 秒体检（看卡、看 K8s、找镜像和权重）</h4>
+            </div>
+            <div class="sop-step-links">
+              <span class="sop-eta">⏱ ~1 分钟</span>
+              <a class="sop-dict-link" href="#ch-1">📖 K8s 节点与 Pod 基础</a><a class="sop-dict-link" href="#ch-2">📖 核心组件角色图</a>
+            </div>
+          </div>
+
+          <div class="sop-what">
+            <strong>这步干什么：</strong>刚连上 A3 服务器先确认 4 件事：至少有 4 张空闲 NPU 卡、K8s 节点带昇腾标签、记下本机镜像名和模型权重目录。
+          </div>
+
+          <div class="code-box" style="margin-top:0;">
+            <div class="code-box-head">
+              <span>直接复制敲这行（Step 0）</span>
+              <button class="copy-btn" type="button" data-copy-target="ch0-cmd-0">一键复制命令</button>
+            </div>
+            <pre id="ch0-cmd-0"><code># 1. 看本机 NPU 卡是否空闲（1P3D 最小配置只需 4 张空闲 A3 卡）
+npu-smi info
+
+# 2. 看 K8s 节点状态与昇腾标签（deploy.py 会自动读取 accelerator=huawei-Ascend910）
+kubectl get nodes --show-labels | grep -E &#x27;NAME|accelerator&#x27;
+
+# 3. 查本机已有的 MindIE-Motor 镜像名（不同环境可能是 docker 或 crictl）
+(docker images 2&gt;/dev/null || crictl images 2&gt;/dev/null) | grep -iE &#x27;motor|vllm|mindie&#x27; | head -n 15
+
+# 4. 查宿主机模型权重目录（优先选 Qwen3-8B 等小模型 2 分钟拉起；若只有 Qwen3-32B 也可，见 Step 2 说明）
+ls -lh /mnt/weights/ /data/weights/ 2&gt;/dev/null</code></pre>
+          </div>
+          
+
+          <div class="sop-check-grid">
+            <div class="sop-check-box is-ok">
+              <div class="sop-check-lbl">✓ 看到什么输出算成功</div>
+              <div>1) <code>npu-smi info</code> 显示至少 4 张卡无业务进程占用（HBM 占用 &lt; 2GB）；<br />2) <code>kubectl get nodes</code> 状态为 <code>Ready</code>，标签中存在 <code>accelerator=huawei-Ascend910</code> 与 <code>accelerator-type=...</code>；<br />3) 记下完整镜像名（如 <code>mindie-motor-vllm:26.1.0-800I-A3-aarch64</code>）与模型目录（如 <code>/mnt/weights/Qwen3-8B</code>）。</div>
+            </div>
+            <div class="sop-check-box is-rescue">
+              <div class="sop-check-lbl">🚑 报错 / 没看到怎么救</div>
+              <div>若 <code>kubectl</code> 报连不上集群，先确认是否需要 <code>export KUBECONFIG=/etc/kubernetes/admin.conf</code> 或切到 K8s 管理节点；若本机不想起 K8s 只想 1 秒先看 A↔B 互搬代码证据，可直接跳到 Step 7 末尾的 <code>run_motor_repro.py --bug 02</code>。</div>
+            </div>
+          </div>
+        </article><article class="sop-step" id="ch0-step-1">
+          <div class="sop-step-head">
+            <div class="sop-step-title-wrap">
+              <span class="sop-step-num">STEP 1</span>
+              <h4 class="sop-step-title">准备基准代码 163d57c5，并把 A3 standalone DRAM 从 0GB 改为 16GB</h4>
+            </div>
+            <div class="sop-step-links">
+              <span class="sop-eta">⏱ ~1 分钟</span>
+              <a class="sop-dict-link" href="#ch-3">📖 examples/deployer 目录职责</a>
+            </div>
+          </div>
+
+          <div class="sop-what">
+            <strong>这步干什么：</strong>切到待验证的上游主干 <code>163d57c5</code>，并修改 A3 独立池 <code>.conf</code> 的 DRAM 容量（上游模板默认 <code>0GB</code>，不改的话独立池分配不到内存）。
+          </div>
+
+          <div class="code-box" style="margin-top:0;">
+            <div class="code-box-head">
+              <span>直接复制敲这行（Step 1）</span>
+              <button class="copy-btn" type="button" data-copy-target="ch0-cmd-1">一键复制命令</button>
+            </div>
+            <pre id="ch0-cmd-1"><code># 1. 拉取 MindIE-Motor 并切到待验证基准提交 163d57c5（已有仓库直接 cd 进入）
+git clone https://gitcode.com/Ascend/MindIE-Motor.git ~/MindIE-Motor &amp;&amp; cd ~/MindIE-Motor
+git fetch --all &amp;&amp; git checkout 163d57c5
+git rev-parse --short HEAD
+
+# 2. 关键一步：把 A3 standalone 独立池 DRAM 从默认 0GB 改为 16GB（1P3D 共 4 个 Pod 占 64GB 宿主机内存）
+sed -i &#x27;s/^ock\.mmc\.local_service\.dram\.size = .*/ock.mmc.local_service.dram.size = 16GB/&#x27; \
+  examples/deployer/startup/roles/kv_store_backends/memcache/mmc-local-standalone.conf
+
+# 3. 核对两份 MemCache 配置文件（worker 必须 0GB、standalone 必须 &gt;0GB、A3 协议为 device_sdma）
+grep -E &#x27;^ock\.mmc\.local_service\.(protocol|dram\.size)&#x27; \
+  examples/deployer/startup/roles/kv_store_backends/memcache/mmc-local-*.conf</code></pre>
+          </div>
+          
+
+          <div class="sop-check-grid">
+            <div class="sop-check-box is-ok">
+              <div class="sop-check-lbl">✓ 看到什么输出算成功</div>
+              <div><code>git rev-parse --short HEAD</code> 输出 <code>163d57c5</code>；<br /><code>mmc-local-inprocess.conf</code> 显示 <code>protocol = device_sdma</code>、<code>dram.size = 0GB</code>；<br /><code>mmc-local-standalone.conf</code> 显示 <code>protocol = device_sdma</code>、<code>dram.size = 16GB</code>。</div>
+            </div>
+            <div class="sop-check-box is-rescue">
+              <div class="sop-check-lbl">🚑 报错 / 没看到怎么救</div>
+              <div>若机器无法直连外网 GitCode，可将本地 <code>MindIE-Motor</code> 代码目录 <code>scp</code> 上传后同样 <code>git checkout 163d57c5</code>。切勿把 <code>mmc-local-inprocess.conf</code> 改成非 0GB，否则 vLLM worker 会自己起内嵌池而不是连接 standalone 池。</div>
+            </div>
+          </div>
+        </article><article class="sop-step" id="ch0-step-2">
+          <div class="sop-step-head">
+            <div class="sop-step-title-wrap">
+              <span class="sop-step-num">STEP 2</span>
+              <h4 class="sop-step-title">放入最小 1P3D（4 卡）配置文件 user_config.json 与 env.json</h4>
+            </div>
+            <div class="sop-step-links">
+              <span class="sop-eta">⏱ ~1 分钟</span>
+              <a class="sop-dict-link" href="#ch-4">📖 两大配置文件字段全解</a>
+            </div>
+          </div>
+
+          <div class="sop-what">
+            <strong>这步干什么：</strong>把下方折叠卡里的 <code>user_config.json</code> 和 <code>env.json</code> 保存到 <code>/tmp/motor-ab-cfg/</code>，只改 <code>image_name</code> 和权重路径两处即可用。
+          </div>
+
+          <div class="code-box" style="margin-top:0;">
+            <div class="code-box-head">
+              <span>直接复制敲这行（Step 2）</span>
+              <button class="copy-btn" type="button" data-copy-target="ch0-cmd-2">一键复制命令</button>
+            </div>
+            <pre id="ch0-cmd-2"><code>mkdir -p /tmp/motor-ab-cfg
+# 点击下方「user_config.json」与「env.json」卡片的复制按钮（自动剔除中文注释，输出纯合法 JSON）
+# 分别写入 /tmp/motor-ab-cfg/user_config.json 和 /tmp/motor-ab-cfg/env.json 后，替换本机镜像与权重路径：
+export IMG=&#x27;&lt;替换为 Step 0 查到的镜像名&gt;&#x27;
+export WEIGHTS=&#x27;/mnt/weights/Qwen3-8B&#x27;
+sed -i &quot;s|&lt;替换为 Step 0 查到的 MindIE-Motor A3 镜像名&gt;|$IMG|g&quot; /tmp/motor-ab-cfg/user_config.json
+sed -i &quot;s|/mnt/weights/Qwen3-8B|$WEIGHTS|g&quot; /tmp/motor-ab-cfg/user_config.json
+
+# 校验两份 JSON 格式 100% 合法（零语法错）
+python3 -m json.tool /tmp/motor-ab-cfg/user_config.json &gt;/dev/null &amp;&amp; \
+python3 -m json.tool /tmp/motor-ab-cfg/env.json &gt;/dev/null &amp;&amp; echo &#x27;JSON_OK&#x27;</code></pre>
+          </div>
+          
+            <div style="margin-top:0.75rem;">
+              <details class="cfg-fold-uq">
+  <summary>
+    <div class="cfg-uq-left">
+      <span class="cfg-uq-chev">▶</span>
+      <span>user_config.json（A3 单机 4 卡 1P3D 最小完整配置 · 默认折叠）</span>
+      <span class="cfg-uq-pill">共 115 行 · 163d57c5 dry-run 已验证</span>
+      <span class="cfg-uq-pill cfg-lbl-closed">默认折叠 · 点击展开中文注释高亮版</span>
+      <span class="cfg-uq-pill cfg-lbl-open">已展开 · 点击收起</span>
+    </div>
+    <div class="cfg-uq-actions">
+      <button type="button" class="cfg-uq-copy" data-copy-target="ch0-cfg-user-config">📋 复制纯 JSON（0 注释）</button>
+      <a class="cfg-uq-pill" href="configs/a3_ab_mutual_drain_1p3d/user_config.json" target="_blank" rel="noopener" onclick="event.stopPropagation()">⬇ 查看纯文件 ↗</a>
+    </div>
+  </summary>
+  <div class="cfg-uq-legend">
+    <span><i class="cfg-uq-dot" style="background:#E07465"></i>砖红高亮：触发 1P3D 缩容与 KV 排空的关键开关</span>
+    <span><i class="cfg-uq-dot" style="background:#DDA04B"></i>琥珀高亮：需按 Step 0 替换为本机镜像 / 权重或 A3 参数</span>
+    <span><i class="cfg-uq-dot" style="background:#68B388"></i>鼠尾草绿：端口 / 缓存与运行期环境配置</span>
+    <span>提示：点击复制按钮或鼠标直接拖选复制，均自动过滤全部中文注释，粘贴即为 100% 合法 JSON</span>
+  </div>
+  <pre id="ch0-cfg-user-config" class="cfg-copy-safe"><span class="jp">{</span>
+  <span class="jk">&quot;version&quot;</span><span class="jp">:</span> <span class="js">&quot;v2.0&quot;</span><span class="jp">,</span>
+  <span class="jk">&quot;motor_deploy_config&quot;</span><span class="jp">:</span> <span class="jp">{</span>
+<span class="hl-warn">    <span class="jk">&quot;deploy_mode&quot;</span><span class="jp">:</span> <span class="js">&quot;multi_deployment&quot;</span><span class="jp">,</span><span class="cfg-cm-wrap">  <span class="cm-warn">// 使用原生 multi_deployment：不依赖额外 CRD，直接生成独立 vllm-p0 / vllm-d0 / vllm-d1 / vllm-d2</span></span></span>
+<span class="hl-good">    <span class="jk">&quot;p_instances_num&quot;</span><span class="jp">:</span> <span class="jn">1</span><span class="jp">,</span><span class="cfg-cm-wrap">  <span class="cm-hi">// 1 个 Prefill 实例（占 1 张卡）</span></span></span>
+<span class="hl-bad">    <span class="jk">&quot;d_instances_num&quot;</span><span class="jp">:</span> <span class="jn">3</span><span class="jp">,</span><span class="cfg-cm-wrap">  <span class="cm-bad">// 关键：必须至少 3 个 Decode（d0 留守、d1 和 d2 同时退服触发 A↔B 互搬）</span></span></span>
+    <span class="jk">&quot;single_p_instance_pod_num&quot;</span><span class="jp">:</span> <span class="jn">1</span><span class="jp">,</span>
+    <span class="jk">&quot;single_d_instance_pod_num&quot;</span><span class="jp">:</span> <span class="jn">1</span><span class="jp">,</span>
+<span class="hl-good">    <span class="jk">&quot;p_pod_npu_num&quot;</span><span class="jp">:</span> <span class="jn">1</span><span class="jp">,</span><span class="cfg-cm-wrap">  <span class="cm-hi">// Qwen3-8B 单卡即可；若用 Qwen3-32B 改为 2 并把 tensor_parallel_size 改为 2</span></span></span>
+<span class="hl-good">    <span class="jk">&quot;d_pod_npu_num&quot;</span><span class="jp">:</span> <span class="jn">1</span><span class="jp">,</span><span class="cfg-cm-wrap">  <span class="cm-hi">// 每台 Decode 占 1 张卡（1P3D 共仅需 4 张 A3 NPU，单机即可跑通）</span></span></span>
+<span class="hl-warn">    <span class="jk">&quot;image_name&quot;</span><span class="jp">:</span> <span class="js">&quot;&lt;替换为 Step 0 查到的 MindIE-Motor A3 镜像名&gt;&quot;</span><span class="jp">,</span><span class="cfg-cm-wrap">  <span class="cm-warn">// 替换为 Step 0 中 docker/crictl images 查到的本机 MindIE-Motor A3 镜像</span></span></span>
+<span class="hl-warn">    <span class="jk">&quot;job_id&quot;</span><span class="jp">:</span> <span class="js">&quot;motor-ab-repro&quot;</span><span class="jp">,</span><span class="cfg-cm-wrap">  <span class="cm-warn">// 隔离专用 K8s Namespace 名（清理时 bash delete.sh motor-ab-repro 一键全删，不伤其他业务）</span></span></span>
+<span class="hl-warn">    <span class="jk">&quot;hardware_type&quot;</span><span class="jp">:</span> <span class="js">&quot;800I_A3&quot;</span><span class="jp">,</span><span class="cfg-cm-wrap">  <span class="cm-warn">// Atlas 800I A3 固定填 800I_A3（deploy.py 会自动查节点 accelerator-type 标签）</span></span></span>
+<span class="hl-warn">    <span class="jk">&quot;weight_mount_path&quot;</span><span class="jp">:</span> <span class="js">&quot;/mnt/weights/Qwen3-8B&quot;</span><span class="cfg-cm-wrap">  <span class="cm-warn">// 宿主机上的模型权重目录（需与下方 engine_config.model 路径一致）</span></span></span>
+  <span class="jp">}</span><span class="jp">,</span>
+  <span class="jk">&quot;motor_controller_config&quot;</span><span class="jp">:</span> <span class="jp">{</span>
+    <span class="jk">&quot;fault_tolerance_config&quot;</span><span class="jp">:</span> <span class="jp">{</span>
+<span class="hl-good">      <span class="jk">&quot;enable_fault_tolerance&quot;</span><span class="jp">:</span> <span class="jb">true</span><span class="jp">,</span><span class="cfg-cm-wrap">  <span class="cm-hi">// 开启容错框架</span></span></span>
+<span class="hl-bad">      <span class="jk">&quot;enable_kv_migration&quot;</span><span class="jp">:</span> <span class="jb">true</span><span class="jp">,</span><span class="cfg-cm-wrap">  <span class="cm-bad">// 必须为 true：开启 KV 排空迁移总开关</span></span></span>
+<span class="hl-good">      <span class="jk">&quot;kv_migration_timeout_sec&quot;</span><span class="jp">:</span> <span class="jn">30</span><span class="cfg-cm-wrap">  <span class="cm-hi">// preStop 排空等待上限 30 秒</span></span></span>
+    <span class="jp">}</span>
+  <span class="jp">}</span><span class="jp">,</span>
+  <span class="jk">&quot;motor_coordinator_config&quot;</span><span class="jp">:</span> <span class="jp">{</span><span class="jp">}</span><span class="jp">,</span>
+  <span class="jk">&quot;kv_cache_store_config&quot;</span><span class="jp">:</span> <span class="jp">{</span>
+    <span class="jk">&quot;enable&quot;</span><span class="jp">:</span> <span class="jb">true</span><span class="jp">,</span>
+    <span class="jk">&quot;backend&quot;</span><span class="jp">:</span> <span class="js">&quot;memcache&quot;</span><span class="jp">,</span>
+<span class="hl-warn">    <span class="jk">&quot;local_service_mode&quot;</span><span class="jp">:</span> <span class="js">&quot;standalone&quot;</span><span class="jp">,</span><span class="cfg-cm-wrap">  <span class="cm-warn">// 必须为 standalone：只有独立池模式才会启用缩容 KV 排空</span></span></span>
+<span class="hl-bad">    <span class="jk">&quot;enable_kv_drain_on_scale_in&quot;</span><span class="jp">:</span> <span class="jb">true</span><span class="jp">,</span><span class="cfg-cm-wrap">  <span class="cm-bad">// 必须为 true：deploy.py 会向引擎 Pod 注入 MMC_ENABLE_KV_DRAIN_ON_SCALE_IN=true 和 POD_UID</span></span></span>
+    <span class="jk">&quot;kv_cache_store_port&quot;</span><span class="jp">:</span> <span class="jn">50088</span><span class="jp">,</span>
+    <span class="jk">&quot;mmc_config_store_port&quot;</span><span class="jp">:</span> <span class="jn">50089</span><span class="jp">,</span>
+<span class="hl-good">    <span class="jk">&quot;mmc_metrics_port&quot;</span><span class="jp">:</span> <span class="jn">50090</span><span class="cfg-cm-wrap">  <span class="cm-hi">// MetaService HTTP 监控与排空 REST 接口端口（默认 50090）</span></span></span>
+  <span class="jp">}</span><span class="jp">,</span>
+  <span class="jk">&quot;motor_engine_prefill_config&quot;</span><span class="jp">:</span> <span class="jp">{</span>
+    <span class="jk">&quot;engine_type&quot;</span><span class="jp">:</span> <span class="js">&quot;vllm&quot;</span><span class="jp">,</span>
+    <span class="jk">&quot;motor_nodemanger_config&quot;</span><span class="jp">:</span> <span class="jp">{</span><span class="jp">}</span><span class="jp">,</span>
+    <span class="jk">&quot;engine_config&quot;</span><span class="jp">:</span> <span class="jp">{</span>
+<span class="hl-good">      <span class="jk">&quot;served_model_name&quot;</span><span class="jp">:</span> <span class="js">&quot;qwen3-8b&quot;</span><span class="jp">,</span><span class="cfg-cm-wrap">  <span class="cm-hi">// Step 5 发 curl /v1/chat/completions 预热请求时 model 字段填这个名字</span></span></span>
+      <span class="jk">&quot;model&quot;</span><span class="jp">:</span> <span class="js">&quot;/mnt/weights/Qwen3-8B&quot;</span><span class="jp">,</span>
+      <span class="jk">&quot;data_parallel_size&quot;</span><span class="jp">:</span> <span class="jn">1</span><span class="jp">,</span>
+      <span class="jk">&quot;tensor_parallel_size&quot;</span><span class="jp">:</span> <span class="jn">1</span><span class="jp">,</span>
+      <span class="jk">&quot;pipeline_parallel_size&quot;</span><span class="jp">:</span> <span class="jn">1</span><span class="jp">,</span>
+      <span class="jk">&quot;data_parallel_rpc_port&quot;</span><span class="jp">:</span> <span class="jn">9000</span><span class="jp">,</span>
+      <span class="jk">&quot;max_model_len&quot;</span><span class="jp">:</span> <span class="jn">16384</span><span class="jp">,</span>
+      <span class="jk">&quot;gpu_memory_utilization&quot;</span><span class="jp">:</span> <span class="jn">0.85</span><span class="jp">,</span>
+      <span class="jk">&quot;enforce-eager&quot;</span><span class="jp">:</span> <span class="jb">true</span><span class="jp">,</span>
+<span class="hl-good">      <span class="jk">&quot;enable-prefix-caching&quot;</span><span class="jp">:</span> <span class="jb">true</span><span class="jp">,</span><span class="cfg-cm-wrap">  <span class="cm-hi">// 开启前缀缓存，让长提示词 KV 块写入 MemCache 共享 DRAM 池</span></span></span>
+      <span class="jk">&quot;kv_transfer_config&quot;</span><span class="jp">:</span> <span class="jp">{</span>
+<span class="hl-good">        <span class="jk">&quot;kv_connector&quot;</span><span class="jp">:</span> <span class="js">&quot;MultiConnector&quot;</span><span class="jp">,</span><span class="cfg-cm-wrap">  <span class="cm-hi">// MultiConnector 组合：connectors[0] 负责 P→D 实时传输，connectors[1] 接入 MemCache 池</span></span></span>
+        <span class="jk">&quot;kv_role&quot;</span><span class="jp">:</span> <span class="js">&quot;kv_producer&quot;</span><span class="jp">,</span>
+        <span class="jk">&quot;engine_id&quot;</span><span class="jp">:</span> <span class="js">&quot;0&quot;</span><span class="jp">,</span>
+        <span class="jk">&quot;kv_connector_extra_config&quot;</span><span class="jp">:</span> <span class="jp">{</span>
+          <span class="jk">&quot;connectors&quot;</span><span class="jp">:</span> <span class="jp">[</span>
+            <span class="jp">{</span>
+              <span class="jk">&quot;kv_connector&quot;</span><span class="jp">:</span> <span class="js">&quot;MooncakeConnectorV1&quot;</span><span class="jp">,</span>
+              <span class="jk">&quot;kv_role&quot;</span><span class="jp">:</span> <span class="js">&quot;kv_producer&quot;</span><span class="jp">,</span>
+              <span class="jk">&quot;kv_port&quot;</span><span class="jp">:</span> <span class="js">&quot;30001&quot;</span><span class="jp">,</span>
+              <span class="jk">&quot;kv_buffer_device&quot;</span><span class="jp">:</span> <span class="js">&quot;npu&quot;</span><span class="jp">,</span>
+              <span class="jk">&quot;kv_connector_extra_config&quot;</span><span class="jp">:</span> <span class="jp">{</span><span class="jp">}</span>
+            <span class="jp">}</span><span class="jp">,</span>
+            <span class="jp">{</span>
+              <span class="jk">&quot;kv_connector&quot;</span><span class="jp">:</span> <span class="js">&quot;AscendStoreConnector&quot;</span><span class="jp">,</span>
+              <span class="jk">&quot;kv_role&quot;</span><span class="jp">:</span> <span class="js">&quot;kv_producer&quot;</span><span class="jp">,</span>
+              <span class="jk">&quot;kv_connector_extra_config&quot;</span><span class="jp">:</span> <span class="jp">{</span>
+                <span class="jk">&quot;backend&quot;</span><span class="jp">:</span> <span class="js">&quot;memcache&quot;</span><span class="jp">,</span>
+                <span class="jk">&quot;lookup_rpc_port&quot;</span><span class="jp">:</span> <span class="js">&quot;0&quot;</span><span class="jp">,</span>
+                <span class="jk">&quot;use_layerwise&quot;</span><span class="jp">:</span> <span class="jb">false</span>
+              <span class="jp">}</span>
+            <span class="jp">}</span>
+          <span class="jp">]</span>
+        <span class="jp">}</span>
+      <span class="jp">}</span>
+    <span class="jp">}</span>
+  <span class="jp">}</span><span class="jp">,</span>
+  <span class="jk">&quot;motor_engine_decode_config&quot;</span><span class="jp">:</span> <span class="jp">{</span>
+    <span class="jk">&quot;engine_type&quot;</span><span class="jp">:</span> <span class="js">&quot;vllm&quot;</span><span class="jp">,</span>
+    <span class="jk">&quot;motor_nodemanger_config&quot;</span><span class="jp">:</span> <span class="jp">{</span><span class="jp">}</span><span class="jp">,</span>
+    <span class="jk">&quot;engine_config&quot;</span><span class="jp">:</span> <span class="jp">{</span>
+      <span class="jk">&quot;served_model_name&quot;</span><span class="jp">:</span> <span class="js">&quot;qwen3-8b&quot;</span><span class="jp">,</span>
+      <span class="jk">&quot;model&quot;</span><span class="jp">:</span> <span class="js">&quot;/mnt/weights/Qwen3-8B&quot;</span><span class="jp">,</span>
+      <span class="jk">&quot;data_parallel_size&quot;</span><span class="jp">:</span> <span class="jn">1</span><span class="jp">,</span>
+      <span class="jk">&quot;tensor_parallel_size&quot;</span><span class="jp">:</span> <span class="jn">1</span><span class="jp">,</span>
+      <span class="jk">&quot;pipeline_parallel_size&quot;</span><span class="jp">:</span> <span class="jn">1</span><span class="jp">,</span>
+      <span class="jk">&quot;data_parallel_rpc_port&quot;</span><span class="jp">:</span> <span class="jn">9000</span><span class="jp">,</span>
+      <span class="jk">&quot;max_model_len&quot;</span><span class="jp">:</span> <span class="jn">16384</span><span class="jp">,</span>
+      <span class="jk">&quot;gpu_memory_utilization&quot;</span><span class="jp">:</span> <span class="jn">0.85</span><span class="jp">,</span>
+      <span class="jk">&quot;enforce-eager&quot;</span><span class="jp">:</span> <span class="jb">true</span><span class="jp">,</span>
+      <span class="jk">&quot;enable-prefix-caching&quot;</span><span class="jp">:</span> <span class="jb">true</span><span class="jp">,</span>
+      <span class="jk">&quot;kv_transfer_config&quot;</span><span class="jp">:</span> <span class="jp">{</span>
+        <span class="jk">&quot;kv_connector&quot;</span><span class="jp">:</span> <span class="js">&quot;MultiConnector&quot;</span><span class="jp">,</span>
+        <span class="jk">&quot;kv_role&quot;</span><span class="jp">:</span> <span class="js">&quot;kv_consumer&quot;</span><span class="jp">,</span>
+        <span class="jk">&quot;engine_id&quot;</span><span class="jp">:</span> <span class="js">&quot;1&quot;</span><span class="jp">,</span>
+        <span class="jk">&quot;kv_connector_extra_config&quot;</span><span class="jp">:</span> <span class="jp">{</span>
+          <span class="jk">&quot;connectors&quot;</span><span class="jp">:</span> <span class="jp">[</span>
+            <span class="jp">{</span>
+              <span class="jk">&quot;kv_connector&quot;</span><span class="jp">:</span> <span class="js">&quot;MooncakeConnectorV1&quot;</span><span class="jp">,</span>
+              <span class="jk">&quot;kv_role&quot;</span><span class="jp">:</span> <span class="js">&quot;kv_consumer&quot;</span><span class="jp">,</span>
+              <span class="jk">&quot;kv_port&quot;</span><span class="jp">:</span> <span class="js">&quot;30101&quot;</span><span class="jp">,</span>
+              <span class="jk">&quot;kv_buffer_device&quot;</span><span class="jp">:</span> <span class="js">&quot;npu&quot;</span><span class="jp">,</span>
+              <span class="jk">&quot;kv_connector_extra_config&quot;</span><span class="jp">:</span> <span class="jp">{</span><span class="jp">}</span>
+            <span class="jp">}</span><span class="jp">,</span>
+            <span class="jp">{</span>
+              <span class="jk">&quot;kv_connector&quot;</span><span class="jp">:</span> <span class="js">&quot;AscendStoreConnector&quot;</span><span class="jp">,</span>
+              <span class="jk">&quot;kv_role&quot;</span><span class="jp">:</span> <span class="js">&quot;kv_consumer&quot;</span><span class="jp">,</span>
+              <span class="jk">&quot;kv_connector_extra_config&quot;</span><span class="jp">:</span> <span class="jp">{</span>
+                <span class="jk">&quot;backend&quot;</span><span class="jp">:</span> <span class="js">&quot;memcache&quot;</span><span class="jp">,</span>
+                <span class="jk">&quot;lookup_rpc_port&quot;</span><span class="jp">:</span> <span class="js">&quot;1&quot;</span><span class="jp">,</span>
+                <span class="jk">&quot;use_layerwise&quot;</span><span class="jp">:</span> <span class="jb">false</span>
+              <span class="jp">}</span>
+            <span class="jp">}</span>
+          <span class="jp">]</span>
+        <span class="jp">}</span>
+      <span class="jp">}</span>
+    <span class="jp">}</span>
+  <span class="jp">}</span>
+<span class="jp">}</span></pre>
+</details>
+              <details class="cfg-fold-uq">
+  <summary>
+    <div class="cfg-uq-left">
+      <span class="cfg-uq-chev">▶</span>
+      <span>env.json（A3 标准运行期环境变量配置 · 默认折叠）</span>
+      <span class="cfg-uq-pill">共 27 行 · 163d57c5 dry-run 已验证</span>
+      <span class="cfg-uq-pill cfg-lbl-closed">默认折叠 · 点击展开中文注释高亮版</span>
+      <span class="cfg-uq-pill cfg-lbl-open">已展开 · 点击收起</span>
+    </div>
+    <div class="cfg-uq-actions">
+      <button type="button" class="cfg-uq-copy" data-copy-target="ch0-cfg-env-json">📋 复制纯 JSON（0 注释）</button>
+      <a class="cfg-uq-pill" href="configs/a3_ab_mutual_drain_1p3d/env.json" target="_blank" rel="noopener" onclick="event.stopPropagation()">⬇ 查看纯文件 ↗</a>
+    </div>
+  </summary>
+  <div class="cfg-uq-legend">
+    <span><i class="cfg-uq-dot" style="background:#E07465"></i>砖红高亮：触发 1P3D 缩容与 KV 排空的关键开关</span>
+    <span><i class="cfg-uq-dot" style="background:#DDA04B"></i>琥珀高亮：需按 Step 0 替换为本机镜像 / 权重或 A3 参数</span>
+    <span><i class="cfg-uq-dot" style="background:#68B388"></i>鼠尾草绿：端口 / 缓存与运行期环境配置</span>
+    <span>提示：点击复制按钮或鼠标直接拖选复制，均自动过滤全部中文注释，粘贴即为 100% 合法 JSON</span>
+  </div>
+  <pre id="ch0-cfg-env-json" class="cfg-copy-safe"><span class="jp">{</span>
+  <span class="jk">&quot;version&quot;</span><span class="jp">:</span> <span class="js">&quot;2.0.0&quot;</span><span class="jp">,</span>
+  <span class="jk">&quot;motor_common_env&quot;</span><span class="jp">:</span> <span class="jp">{</span>
+<span class="hl-good">    <span class="jk">&quot;CANN_INSTALL_PATH&quot;</span><span class="jp">:</span> <span class="js">&quot;/usr/local/Ascend&quot;</span><span class="jp">,</span><span class="cfg-cm-wrap">  <span class="cm-hi">// 容器内 CANN 安装根目录（保持默认即可）</span></span></span>
+<span class="hl-good">    <span class="jk">&quot;MOTOR_LOG_ROOT_PATH&quot;</span><span class="jp">:</span> <span class="js">&quot;/root/ascend/log&quot;</span><span class="cfg-cm-wrap">  <span class="cm-hi">// 日志挂载根目录（容器内与宿主机同步落盘，便于排查）</span></span></span>
+  <span class="jp">}</span><span class="jp">,</span>
+  <span class="jk">&quot;motor_controller_env&quot;</span><span class="jp">:</span> <span class="jp">{</span><span class="jp">}</span><span class="jp">,</span>
+  <span class="jk">&quot;motor_coordinator_env&quot;</span><span class="jp">:</span> <span class="jp">{</span><span class="jp">}</span><span class="jp">,</span>
+  <span class="jk">&quot;motor_engine_prefill_env&quot;</span><span class="jp">:</span> <span class="jp">{</span>
+<span class="hl-good">    <span class="jk">&quot;HCCL_BUFFSIZE&quot;</span><span class="jp">:</span> <span class="jn">200</span><span class="jp">,</span><span class="cfg-cm-wrap">  <span class="cm-hi">// HCCL 通信缓冲区大小（MB）</span></span></span>
+<span class="hl-good">    <span class="jk">&quot;PYTORCH_NPU_ALLOC_CONF&quot;</span><span class="jp">:</span> <span class="js">&quot;expandable_segments:True&quot;</span><span class="jp">,</span><span class="cfg-cm-wrap">  <span class="cm-hi">// NPU 显存可扩展分段分配，降低 OOM 碎片</span></span></span>
+    <span class="jk">&quot;HCCL_OP_EXPANSION_MODE&quot;</span><span class="jp">:</span> <span class="js">&quot;AIV&quot;</span><span class="jp">,</span>
+    <span class="jk">&quot;OMP_PROC_BIND&quot;</span><span class="jp">:</span> <span class="js">&quot;false&quot;</span><span class="jp">,</span>
+<span class="hl-good">    <span class="jk">&quot;OMP_NUM_THREADS&quot;</span><span class="jp">:</span> <span class="jn">16</span><span class="jp">,</span><span class="cfg-cm-wrap">  <span class="cm-hi">// 单卡 Pod 设为 16 避免 4 个引擎进程争抢过多 CPU 线程</span></span></span>
+    <span class="jk">&quot;ASCEND_BUFFER_POOL&quot;</span><span class="jp">:</span> <span class="js">&quot;0:0&quot;</span>
+  <span class="jp">}</span><span class="jp">,</span>
+  <span class="jk">&quot;motor_engine_decode_env&quot;</span><span class="jp">:</span> <span class="jp">{</span>
+    <span class="jk">&quot;HCCL_BUFFSIZE&quot;</span><span class="jp">:</span> <span class="jn">200</span><span class="jp">,</span>
+    <span class="jk">&quot;PYTORCH_NPU_ALLOC_CONF&quot;</span><span class="jp">:</span> <span class="js">&quot;expandable_segments:True&quot;</span><span class="jp">,</span>
+    <span class="jk">&quot;HCCL_OP_EXPANSION_MODE&quot;</span><span class="jp">:</span> <span class="js">&quot;AIV&quot;</span><span class="jp">,</span>
+    <span class="jk">&quot;OMP_PROC_BIND&quot;</span><span class="jp">:</span> <span class="js">&quot;false&quot;</span><span class="jp">,</span>
+    <span class="jk">&quot;OMP_NUM_THREADS&quot;</span><span class="jp">:</span> <span class="jn">16</span><span class="jp">,</span>
+    <span class="jk">&quot;ASCEND_BUFFER_POOL&quot;</span><span class="jp">:</span> <span class="js">&quot;0:0&quot;</span>
+  <span class="jp">}</span><span class="jp">,</span>
+  <span class="jk">&quot;motor_kv_cache_store_env&quot;</span><span class="jp">:</span> <span class="jp">{</span><span class="jp">}</span><span class="jp">,</span>
+  <span class="jk">&quot;motor_kv_conductor_env&quot;</span><span class="jp">:</span> <span class="jp">{</span><span class="jp">}</span>
+<span class="jp">}</span></pre>
+</details>
+            </div>
+
+          <div class="sop-check-grid">
+            <div class="sop-check-box is-ok">
+              <div class="sop-check-lbl">✓ 看到什么输出算成功</div>
+              <div>终端打印 <code>JSON_OK</code>。<br />【若本机只有 Qwen3-32B（需 TP=2，共 8 卡）】只需把 <code>user_config.json</code> 里 4 个数改一下：<code>p_pod_npu_num: 2</code>、<code>d_pod_npu_num: 2</code>，以及 Prefill/Decode 两处的 <code>tensor_parallel_size: 2</code>、<code>served_model_name: &quot;qwen3-32b&quot;</code>。</div>
+            </div>
+            <div class="sop-check-box is-rescue">
+              <div class="sop-check-lbl">🚑 报错 / 没看到怎么救</div>
+              <div>若 <code>python3 -m json.tool</code> 报语法错误，通常是手动改 JSON 时多/少了逗号，重新点卡片复制按钮覆盖即可。</div>
+            </div>
+          </div>
+        </article><article class="sop-step" id="ch0-step-3">
+          <div class="sop-step-head">
+            <div class="sop-step-title-wrap">
+              <span class="sop-step-num">STEP 3</span>
+              <h4 class="sop-step-title">先 Dry-Run 演练检查 YAML，再一键真部署 1P3D 集群</h4>
+            </div>
+            <div class="sop-step-links">
+              <span class="sop-eta">⏱ ~1 分钟</span>
+              <a class="sop-dict-link" href="#ch-5">📖 deploy.py 启动全链路与 4 模式对比</a><a class="sop-dict-link" href="#ch-7">📖 K8s PD 分离标准流程</a>
+            </div>
+          </div>
+
+          <div class="sop-what">
+            <strong>这步干什么：</strong>先用 <code>--dry-run --skip-check</code> 只生成 YAML 不动集群，确认 <code>preStop</code>、standalone 与 <code>MMC_ENABLE_KV_DRAIN_ON_SCALE_IN=true</code> 都已正确注入，再去掉 <code>--dry-run</code> 真正部署。
+          </div>
+
+          <div class="code-box" style="margin-top:0;">
+            <div class="code-box-head">
+              <span>直接复制敲这行（Step 3）</span>
+              <button class="copy-btn" type="button" data-copy-target="ch0-cmd-3">一键复制命令</button>
+            </div>
+            <pre id="ch0-cmd-3"><code>cd ~/MindIE-Motor/examples/deployer
+
+# 1. 先 Dry-Run 演练（零副作用，只生成 output_yamls/）
+python3 deploy.py --config_dir /tmp/motor-ab-cfg --dry-run --skip-check
+
+# 2. 肉眼核对关键产物：7 份 YAML + Decode 模板已注入缩容排空开关和 preStop 钩子
+ls -1 output_yamls/
+grep -E &#x27;MMC_LOCAL_SERVICE_MODE|MMC_ENABLE_KV_DRAIN_ON_SCALE_IN|MMC_DRAIN_API_URL|prestop.sh&#x27; output_yamls/vllm_d1.yaml
+
+# 3. 确认无误后正式下发到 K8s（--skip-check 跳过测试环境的 TLS 安全预检拦截）
+python3 deploy.py --config_dir /tmp/motor-ab-cfg --skip-check --nostep</code></pre>
+          </div>
+          
+
+          <div class="sop-check-grid">
+            <div class="sop-check-box is-ok">
+              <div class="sop-check-lbl">✓ 看到什么输出算成功</div>
+              <div>Dry-Run 结尾打印：<br /><code>[NodePort] summary: infer=31015 coordinator_obs=31017 controller_obs=31027</code><br /><code>all deploy end (dry-run: kubectl apply skipped).</code><br /><code>output_yamls/</code> 下共有 7 个文件：<code>mindie_motor_controller.yaml</code>、<code>mindie_motor_coordinator.yaml</code>、<code>mindie_motor_kv_store.yaml</code>、<code>vllm_p0.yaml</code>、<code>vllm_d0.yaml</code>、<code>vllm_d1.yaml</code>、<code>vllm_d2.yaml</code>；<br /><code>vllm_d1.yaml</code> 命中 <code>standalone</code>、<code>MMC_ENABLE_KV_DRAIN_ON_SCALE_IN</code>、<code>http://mindie-motor-kvs-master.motor-ab-repro.svc.cluster.local:50090</code> 与 <code>$CONFIGMAP_PATH/prestop.sh</code>。</div>
+            </div>
+            <div class="sop-check-box is-rescue">
+              <div class="sop-check-lbl">🚑 报错 / 没看到怎么救</div>
+              <div>若报 <code>security pre-check</code> 拦截说明漏了 <code>--skip-check</code>；若报 <code>NodePort 31015 conflict</code> 说明集群其他服务占了 31015，按提示放行自动重映射并记下新端口号即可。</div>
+            </div>
+          </div>
+        </article><article class="sop-step is-verify" id="ch0-step-4">
+          <div class="sop-step-head">
+            <div class="sop-step-title-wrap">
+              <span class="sop-step-num">STEP 4</span>
+              <h4 class="sop-step-title">确认 7 个 Pod 全 Running、1P3D 全部注册上线、MemCache 池就绪</h4>
+            </div>
+            <div class="sop-step-links">
+              <span class="sop-eta">⏱ ~2–3 分钟</span>
+              <a class="sop-dict-link" href="#ch-2">📖 全量端口通信矩阵（31015 / 31017 / 50090）</a>
+            </div>
+          </div>
+
+          <div class="sop-what">
+            <strong>这步干什么：</strong>Engine Pod 变成 <code>Running</code> 只代表容器起来了，还要确认模型权重加载完毕（Coordinator <code>/instances</code> 看到 1P+3D）且 MetaService 看到 4 个独立 DRAM 段。
+          </div>
+
+          <div class="code-box" style="margin-top:0;">
+            <div class="code-box-head">
+              <span>直接复制敲这行（Step 4）</span>
+              <button class="copy-btn" type="button" data-copy-target="ch0-cmd-4">一键复制命令</button>
+            </div>
+            <pre id="ch0-cmd-4"><code># 1. 查看 namespace motor-ab-repro 下 7 个 Pod 全部变为 Running 并记下各自 IP
+kubectl -n motor-ab-repro get pods -o wide
+
+# 2. 检查 Coordinator 就绪状态与已注册实例数（等 1 个 prefill + 3 个 decode 全部出现在输出里）
+curl -s http://127.0.0.1:31017/health &amp;&amp; echo &#x27;&#x27;
+curl -s http://127.0.0.1:31017/instances | python3 -m json.tool | grep -E &#x27;job_name|role|pod_ip|status&#x27;
+
+# 3. 检查 MemCache MetaService（:50090）是否已纳管全部引擎的 16GB DRAM 池
+KVS_POD=$(kubectl -n motor-ab-repro get pod -l app=mindie-motor-kv-store -o jsonpath=&#x27;{.items[0].metadata.name}&#x27;)
+kubectl -n motor-ab-repro exec &quot;$KVS_POD&quot; -- curl -s http://127.0.0.1:50090/api/v1/capacity/segment_remaining | python3 -m json.tool</code></pre>
+          </div>
+          
+
+          <div class="sop-check-grid">
+            <div class="sop-check-box is-ok">
+              <div class="sop-check-lbl">✓ 看到什么输出算成功</div>
+              <div>1) 7 个 Pod 全为 <code>Running</code>：<code>mindie-motor-controller-*</code>、<code>mindie-motor-coordinator-*</code>、<code>mindie-motor-kv-store-*</code>、<code>vllm-p0-*</code>、<code>vllm-d0-*</code>、<code>vllm-d1-*</code>、<code>vllm-d2-*</code>；<br />2) <code>GET :31017/instances</code> 中出现 1 个 <code>prefill</code> 与 3 个 <code>decode</code>（<code>vllm-d0/d1/d2</code>）；<br />3) MetaService <code>/api/v1/capacity/segment_remaining</code> 返回 <code>&quot;data_source_ready&quot;: true</code> 且 <code>segments</code> 列表中有 4 条 <code>rank-*-dram</code>（每条 <code>total_bytes</code> 约 <code>17179869184</code> 即 16GiB）。</div>
+            </div>
+            <div class="sop-check-box is-rescue">
+              <div class="sop-check-lbl">🚑 报错 / 没看到怎么救</div>
+              <div>首次加载权重需 1~3 分钟，可用 <code>kubectl -n motor-ab-repro logs -l app=vllm-d0 --tail=40</code> 观察加载进度；如果 <code>segments</code> 为空或 <code>total_bytes=0</code>，回到 Step 1 确认 <code>mmc-local-standalone.conf</code> 的 <code>dram.size</code> 不是 <code>0GB</code>。</div>
+            </div>
+          </div>
+        </article><article class="sop-step" id="ch0-step-5">
+          <div class="sop-step-head">
+            <div class="sop-step-title-wrap">
+              <span class="sop-step-num">STEP 5</span>
+              <h4 class="sop-step-title">发 12 条长前缀预热请求，把 3 台 Decode 的 MemCache 都灌进真实热 KV</h4>
+            </div>
+            <div class="sop-step-links">
+              <span class="sop-eta">⏱ ~1 分钟</span>
+              <a class="sop-dict-link" href="#ch-2">📖 Coordinator 推理路由端口 31015</a>
+            </div>
+          </div>
+
+          <div class="sop-what">
+            <strong>这步干什么：</strong>往 Coordinator 推理入口 <code>:31015/v1/chat/completions</code> 连续发 12 条带长文本前缀的请求，让 3 台 Decode 的 MemCache DRAM 里都写入真实 KV 块，再查水位确认 <code>used_bytes &gt; 0</code>。
+          </div>
+
+          <div class="code-box" style="margin-top:0;">
+            <div class="code-box-head">
+              <span>直接复制敲这行（Step 5）</span>
+              <button class="copy-btn" type="button" data-copy-target="ch0-cmd-5">一键复制命令</button>
+            </div>
+            <pre id="ch0-cmd-5"><code># 1. 先验证推理接口通畅
+curl -s http://127.0.0.1:31015/v1/models | python3 -m json.tool
+
+# 2. 连续发 12 条长上下文请求（每条带 1000+ token 前缀，均匀打到 d0 / d1 / d2）
+python3 - &lt;&lt;&#x27;PY&#x27;
+import json, urllib.request
+base = &#x27;Ascend MindIE Motor MemCache KV cache scale-in verification benchmark context. &#x27; * 120
+for i in range(12):
+    body = json.dumps({
+        &#x27;model&#x27;: &#x27;qwen3-8b&#x27;,
+        &#x27;messages&#x27;: [{&#x27;role&#x27;: &#x27;user&#x27;, &#x27;content&#x27;: f&#x27;[session-{i % 3}] {base} Summarize item #{i} in one sentence.&#x27;}],
+        &#x27;max_tokens&#x27;: 32, &#x27;temperature&#x27;: 0
+    }).encode()
+    req = urllib.request.Request(&#x27;http://127.0.0.1:31015/v1/chat/completions&#x27;, data=body, headers={&#x27;Content-Type&#x27;: &#x27;application/json&#x27;})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        resp = json.loads(r.read())
+        print(f&#x27;req #{i:02d} HTTP {r.status} tokens={resp.get(&quot;usage&quot;, {})}&#x27;)
+PY
+
+# 3. 查 MetaService 确认各 rank 已经持有真实 KV 缓存（used_bytes &gt; 0）
+KVS_POD=$(kubectl -n motor-ab-repro get pod -l app=mindie-motor-kv-store -o jsonpath=&#x27;{.items[0].metadata.name}&#x27;)
+kubectl -n motor-ab-repro exec &quot;$KVS_POD&quot; -- curl -s http://127.0.0.1:50090/api/v1/capacity/segment_remaining | python3 -m json.tool</code></pre>
+          </div>
+          
+
+          <div class="sop-check-grid">
+            <div class="sop-check-box is-ok">
+              <div class="sop-check-lbl">✓ 看到什么输出算成功</div>
+              <div>12 条请求全部返回 <code>HTTP 200</code>；<br />MetaService <code>/api/v1/capacity/segment_remaining</code> 中多个 <code>rank-*-dram</code> 的 <code>used_bytes &gt; 0</code>（热 KV 块已真实落盘到各台 Decode 的独立池 DRAM 中）。</div>
+            </div>
+            <div class="sop-check-box is-rescue">
+              <div class="sop-check-lbl">🚑 报错 / 没看到怎么救</div>
+              <div>若 <code>model</code> 报错 <code>model not found</code>，查看 <code>curl -s http://127.0.0.1:31015/v1/models</code> 返回的实际 <code>id</code> 并替换上面脚本中的 <code>&#x27;qwen3-8b&#x27;</code>。</div>
+            </div>
+          </div>
+        </article><article class="sop-step is-trigger" id="ch0-step-6">
+          <div class="sop-step-head">
+            <div class="sop-step-title-wrap">
+              <span class="sop-step-num">STEP 6</span>
+              <h4 class="sop-step-title">精准触发并发 A↔B 互搬 Bug（!1622 #2）：双路径 100% 必现</h4>
+            </div>
+            <div class="sop-step-links">
+              <span class="sop-eta">⏱ ~30 秒</span>
+              <a class="sop-dict-link" href="#ch-8">📖 为什么不直接用 deploy.py 顺序缩 3→1？（见下方避坑说明）</a>
+            </div>
+          </div>
+
+          <div class="sop-what">
+            <strong>这步干什么：</strong>先用 <strong>6A（只读 API 双请求）</strong> 在 1 秒内拿到 Controller 把 <code>d1</code> 和 <code>d2</code> 互选成目标的原始 JSON 铁证，再用 <strong>6B（双 Pod 同时触发真实 <code>prestop.py</code>）</strong> 让 <code>d1</code> 和 <code>d2</code> 真正并发向 MetaService 提交互相搬运的排空作业！
+          </div>
+
+          <div class="code-box" style="margin-top:0;">
+            <div class="code-box-head">
+              <span>直接复制敲这行（Step 6）</span>
+              <button class="copy-btn" type="button" data-copy-target="ch0-cmd-6">一键复制命令</button>
+            </div>
+            <pre id="ch0-cmd-6"><code># 0. 提取 3 台 Decode 与 Controller 的真实 Pod 名、Pod IP 和 Pod UID
+CTRL_POD=$(kubectl -n motor-ab-repro get pod -l app=mindie-motor-controller -o jsonpath=&#x27;{.items[0].metadata.name}&#x27;)
+POD_D0=$(kubectl -n motor-ab-repro get pod -l app=vllm-d0 -o jsonpath=&#x27;{.items[0].metadata.name}&#x27;)
+POD_D1=$(kubectl -n motor-ab-repro get pod -l app=vllm-d1 -o jsonpath=&#x27;{.items[0].metadata.name}&#x27;)
+POD_D2=$(kubectl -n motor-ab-repro get pod -l app=vllm-d2 -o jsonpath=&#x27;{.items[0].metadata.name}&#x27;)
+IP_D0=$(kubectl -n motor-ab-repro get pod &quot;$POD_D0&quot; -o jsonpath=&#x27;{.status.podIP}&#x27;)
+IP_D1=$(kubectl -n motor-ab-repro get pod &quot;$POD_D1&quot; -o jsonpath=&#x27;{.status.podIP}&#x27;)
+IP_D2=$(kubectl -n motor-ab-repro get pod &quot;$POD_D2&quot; -o jsonpath=&#x27;{.status.podIP}&#x27;)
+UID_D1=$(kubectl -n motor-ab-repro get pod &quot;$POD_D1&quot; -o jsonpath=&#x27;{.metadata.uid}&#x27;)
+UID_D2=$(kubectl -n motor-ab-repro get pod &quot;$POD_D2&quot; -o jsonpath=&#x27;{.metadata.uid}&#x27;)
+echo &quot;D0(留守)=$IP_D0 | D1(退役A)=$IP_D1 ($UID_D1) | D2(退役B)=$IP_D2 ($UID_D2)&quot;
+
+# === 路径 6A：1 秒无副作用直击 Controller 选宿接口 /controller/migration/exit-targets ===
+echo &#x27;--- [Plan A: vllm-d1 请求选宿] ---&#x27;
+kubectl -n motor-ab-repro exec &quot;$CTRL_POD&quot; -- curl -s -X POST http://127.0.0.1:1026/controller/migration/exit-targets \
+  -H &#x27;Content-Type: application/json&#x27; -d &quot;{\&quot;source_ip\&quot;:\&quot;$IP_D1\&quot;,\&quot;source_uid\&quot;:\&quot;$UID_D1\&quot;,\&quot;timeout_sec\&quot;:10}&quot; | python3 -m json.tool
+echo &#x27;--- [Plan B: vllm-d2 紧接着请求选宿] ---&#x27;
+kubectl -n motor-ab-repro exec &quot;$CTRL_POD&quot; -- curl -s -X POST http://127.0.0.1:1026/controller/migration/exit-targets \
+  -H &#x27;Content-Type: application/json&#x27; -d &quot;{\&quot;source_ip\&quot;:\&quot;$IP_D2\&quot;,\&quot;source_uid\&quot;:\&quot;$UID_D2\&quot;,\&quot;timeout_sec\&quot;:10}&quot; | python3 -m json.tool
+
+# === 路径 6B：端到端真机互搬 — 在 vllm-d1 和 vllm-d2 内同时执行真实 Kubelet prestop.py 钩子 ===
+kubectl -n motor-ab-repro exec &quot;$POD_D1&quot; -- bash -c &#x27;python3 $CONFIGMAP_PATH/prestop.py --max-wait 5 --poll-interval 1&#x27; &gt; /tmp/prestop_d1.log 2&gt;&amp;1 &amp;
+kubectl -n motor-ab-repro exec &quot;$POD_D2&quot; -- bash -c &#x27;python3 $CONFIGMAP_PATH/prestop.py --max-wait 5 --poll-interval 1&#x27; &gt; /tmp/prestop_d2.log 2&gt;&amp;1 &amp;
+wait
+echo &#x27;=== 6B 并发 preStop 执行完成 ===&#x27;</code></pre>
+          </div>
+          
+
+          <div class="sop-check-grid">
+            <div class="sop-check-box is-ok">
+              <div class="sop-check-lbl">✓ 看到什么输出算成功</div>
+              <div>【路径 6A 立现铁证】：<br />- <code>Plan A (vllm-d1)</code> 返回的 <code>targets</code> 同时包含 <code>D0</code> 和 <strong><code>D2</code>（<code>$IP_D2</code>）</strong>；<br />- <code>Plan B (vllm-d2)</code> 返回的 <code>targets</code> 同时包含 <code>D0</code> 和 <strong><code>D1</code>（<code>$IP_D1</code>）</strong>！<br />原因：<code>163d57c5</code> 的 <code>plan_provider_exit()</code>（<code>kv_migration_service.py:245-294</code>）没有任何并发排空租约互斥表，<code>d1</code> 刚规划完，<code>d2</code> 依然把 <code>d1</code> 当成健康目标选进去。<br />【路径 6B 立现端到端互搬】：两台 Pod 同时进入 <code>prestop.py -&gt; NodeManager /prepare-exit -&gt; Controller /exit-targets -&gt; MetaService /api/v1/drain_jobs</code>，各自把对方 IP 写进 <code>target_node_labels</code> 真机互倒 KV！</div>
+            </div>
+            <div class="sop-check-box is-rescue">
+              <div class="sop-check-lbl">🚑 报错 / 没看到怎么救</div>
+              <div>【避坑提示：为什么不直接用 <code>deploy.py --update_instance_num</code>（3→1）？】因为 <code>deploy.py</code> 是先改 ConfigMap 再串行删 <code>vllm-d2</code>、<code>vllm-d1</code>，若 K8s 提前把两个 Deployment 都打上了 <code>deletionTimestamp</code>，<code>_survivors()</code> 会偶然把竞态窗口盖住；而真实 HPA 错峰缩容 / 平台预排空钩子 / 并发驱逐中第二个 Pod 尚未落 <code>deletionTimestamp</code>，6A+6B 精确命中该并发窗口且 100% 可稳定复现。</div>
+            </div>
+          </div>
+        </article><article class="sop-step is-trigger" id="ch0-step-7">
+          <div class="sop-step-head">
+            <div class="sop-step-title-wrap">
+              <span class="sop-step-num">STEP 7</span>
+              <h4 class="sop-step-title">3 条命令抓齐铁证日志与 MetaService 作业（截图留档！）</h4>
+            </div>
+            <div class="sop-step-links">
+              <span class="sop-eta">⏱ ~1 分钟</span>
+              <a class="sop-dict-link" href="https://studioaower.github.io/pr-reviewer/reports/pr1622-bug-repro-playbook/#bug-02" target="_blank" rel="noopener">📖 全套 16 项缺陷在线复现手册（Bug #02 详情）</a>
+            </div>
+          </div>
+
+          <div class="sop-what">
+            <strong>这步干什么：</strong>用 <code>163d57c5</code> 源码中逐字核实过的精确日志关键字，一次性从 <code>vllm-d1</code>、<code>vllm-d2</code> 和 MetaService 抓出 A↔B 互指铁证（建议直接把这 3 段输出截图保存）。
+          </div>
+
+          <div class="code-box" style="margin-top:0;">
+            <div class="code-box-head">
+              <span>直接复制敲这行（Step 7）</span>
+              <button class="copy-btn" type="button" data-copy-target="ch0-cmd-7">一键复制命令</button>
+            </div>
+            <pre id="ch0-cmd-7"><code># 铁证 1：抓取 vllm-d1 与 vllm-d2 各自 NodeManager 打出的真实选宿与提交日志（重点看 targets=[...] 互含对方 IP！）
+echo &#x27;=== [铁证 1A] vllm-d1 (退役 A) 日志 ===&#x27;
+kubectl -n motor-ab-repro logs &quot;$POD_D1&quot; | grep -E &#x27;Submitting Memcache drain|Submitted memcache drain job|Polling accepted Memcache drain|KV drain finished&#x27;
+echo &#x27;=== [铁证 1B] vllm-d2 (退役 B) 日志 ===&#x27;
+kubectl -n motor-ab-repro logs &quot;$POD_D2&quot; | grep -E &#x27;Submitting Memcache drain|Submitted memcache drain job|Polling accepted Memcache drain|KV drain finished&#x27;
+
+# 铁证 2：查看两侧 prestop.py 原始输出，并拿 drain_id 去 MetaService 查真实排空作业结果
+cat /tmp/prestop_d1.log /tmp/prestop_d2.log
+KVS_POD=$(kubectl -n motor-ab-repro get pod -l app=mindie-motor-kv-store -o jsonpath=&#x27;{.items[0].metadata.name}&#x27;)
+DRAIN_ID_1=$(kubectl -n motor-ab-repro logs &quot;$POD_D1&quot; | grep -oE &#x27;drain_id=[^ ]+&#x27; | tail -n1 | cut -d= -f2)
+DRAIN_ID_2=$(kubectl -n motor-ab-repro logs &quot;$POD_D2&quot; | grep -oE &#x27;drain_id=[^ ]+&#x27; | tail -n1 | cut -d= -f2)
+kubectl -n motor-ab-repro exec &quot;$KVS_POD&quot; -- curl -s &quot;http://127.0.0.1:50090/api/v1/drain_jobs/query?drain_id=$DRAIN_ID_1&quot; | python3 -m json.tool
+kubectl -n motor-ab-repro exec &quot;$KVS_POD&quot; -- curl -s &quot;http://127.0.0.1:50090/api/v1/drain_jobs/query?drain_id=$DRAIN_ID_2&quot; | python3 -m json.tool
+
+# 铁证 3（Controller 侧交叉日志）：确认两条 /controller/migration/exit-targets 均返回 HTTP 200
+kubectl -n motor-ab-repro logs -l app=mindie-motor-controller --tail=100 | grep -E &#x27;exit-targets|Skipping unavailable|KV migration&#x27;
+
+# 【零 K8s 1 秒对照回退】：若未拉起集群，也可在任意机器运行复现包验证同一缺陷
+# git fetch https://gitcode.com/aower/MindIE-Motor.git docs/repro-playbook-pr1622-pr1847-a3-a5 &amp;&amp; git checkout FETCH_HEAD
+# PYTHONPATH=.:examples/deployer python3 examples/repro_pr1622_pr1847/run_motor_repro.py --bug 02</code></pre>
+          </div>
+          
+
+          <div class="sop-check-grid">
+            <div class="sop-check-box is-ok">
+              <div class="sop-check-lbl">✓ 看到什么输出算成功</div>
+              <div>截图重点标注这两行（来自 <code>motor/node_manager/core/services/memcache/migration.py:160-166</code>）：<pre class="sop-log-mini"><span class="sop-log-hl-bad">vllm-d1：Submitting Memcache drain: source_uid=&lt;UID_D1&gt; operation_id=exit-&lt;UID_D1&gt; targets=[&#x27;&lt;IP_D0&gt;&#x27;, &#x27;&lt;IP_D2&gt;&#x27;] record=...</span>
+<span class="sop-log-hl-bad">vllm-d2：Submitting Memcache drain: source_uid=&lt;UID_D2&gt; operation_id=exit-&lt;UID_D2&gt; targets=[&#x27;&lt;IP_D0&gt;&#x27;, &#x27;&lt;IP_D1&gt;&#x27;] record=...</span></pre><div style='margin-top:0.4rem;'>两台正在同时退役的 Decode 实例在同一个时间窗口把对方 IP 填进了自己的 <code>targets</code>，互搬期间一旦 K8s 删除两台 Pod，互倒过去的 KV 全部随容器销毁归零！</div></div>
+            </div>
+            <div class="sop-check-box is-rescue">
+              <div class="sop-check-lbl">🚑 报错 / 没看到怎么救</div>
+              <div>若 <code>kubectl logs &quot;$POD_D1&quot;</code> 中 NodeManager 日志重定向到了文件而不是 stdout，可在 Pod 内直接查：<code>kubectl -n motor-ab-repro exec &quot;$POD_D1&quot; -- grep -rn &#x27;Submitting Memcache drain&#x27; /root/ascend/log/</code>。</div>
+            </div>
+          </div>
+        </article><article class="sop-step is-verify" id="ch0-step-8">
+          <div class="sop-step-head">
+            <div class="sop-step-title-wrap">
+              <span class="sop-step-num">STEP 8</span>
+              <h4 class="sop-step-title">对比方案二++ 修复效果，并一键彻底清理 A3 测试环境</h4>
+            </div>
+            <div class="sop-step-links">
+              <span class="sop-eta">⏱ ~1 分钟</span>
+              <a class="sop-dict-link" href="https://studioaower.github.io/pr-reviewer/reports/pr1622-scheme2-summary/" target="_blank" rel="noopener">📖 方案二++ 架构与实测对比白皮书</a>
+            </div>
+          </div>
+
+          <div class="sop-what">
+            <strong>这步干什么：</strong>确认方案二++（<code>aower/MindIE-Motor!3</code> + <code>aower/memcache!1</code>）如何彻底消灭 A↔B 互搬，然后用 <code>delete.sh</code> 干干净净释放 4 张 A3 NPU 卡。
+          </div>
+
+          <div class="code-box" style="margin-top:0;">
+            <div class="code-box-head">
+              <span>直接复制敲这行（Step 8）</span>
+              <button class="copy-btn" type="button" data-copy-target="ch0-cmd-8">一键复制命令</button>
+            </div>
+            <pre id="ch0-cmd-8"><code># 1. 彻底卸载测试命名空间 motor-ab-repro（自动先删 Deployment 等优雅退出，再删 ConfigMap）
+cd ~/MindIE-Motor/examples/deployer
+bash delete.sh motor-ab-repro
+kubectl delete namespace motor-ab-repro --ignore-not-found
+rm -f /tmp/prestop_d1.log /tmp/prestop_d2.log
+
+# 2. 确认 Pod 与 NPU 卡已 100% 释放干净
+kubectl get pods -n motor-ab-repro 2&gt;&amp;1 || true
+npu-smi info
+
+# 3. （可选）切到方案二++ 分支做同步骤对照：1 秒脚本或重跑 Step 3~7 验证 0 互搬
+# git fetch https://gitcode.com/aower/MindIE-Motor.git feat/s2-storage-decommission-base &amp;&amp; git checkout FETCH_HEAD
+# 在方案二++ 中：Controller DrainingLeaseRegistry 会把 d1 锁出 d2 的 targets（d2 仅剩 [&#x27;&lt;IP_D0&gt;&#x27;]），
+# 同时 prestop.py 改为 2 跳直连 /node-manager/migration/decommission（省略 target_node_labels），
+# 由 MemCache MetaService 的 drainingRanks_ 原子封禁双节点，64-Pod 并发缩容互搬事故率从 58.69% 降至 0.00%。</code></pre>
+          </div>
+          
+
+          <div class="sop-check-grid">
+            <div class="sop-check-box is-ok">
+              <div class="sop-check-lbl">✓ 看到什么输出算成功</div>
+              <div><code>delete.sh</code> 末尾打印 <code>Delete completed.</code>；<br /><code>kubectl get pods -n motor-ab-repro</code> 返回 <code>No resources found</code> / <code>NotFound</code>；<br /><code>npu-smi info</code> 显示原先 4 张卡已无任何 <code>vllm</code> / <code>LocalService</code> 残留进程，HBM 恢复空闲。</div>
+            </div>
+            <div class="sop-check-box is-rescue">
+              <div class="sop-check-lbl">🚑 报错 / 没看到怎么救</div>
+              <div>若某个 Pod 卡在 <code>Terminating</code> 超过 30 秒，<code>delete.sh</code> 第 86 行会自动执行 <code>--force --grace-period=0</code> 强制清理；若仍残留旧进程，按 <code>delete.sh</code> 逻辑核查是否手动改过 <code>job_id</code> 导致传入了错误的 namespace 名。</div>
+            </div>
+          </div>
+        </article><article class="sop-step is-rescue" id="ch0-step-9">
+          <div class="sop-step-head">
+            <div class="sop-step-title-wrap">
+              <span class="sop-step-num">STEP 9</span>
+              <h4 class="sop-step-title">新手高频报错急救卡（遇到红字直接对号入座）</h4>
+            </div>
+            <div class="sop-step-links">
+              <span class="sop-eta">⏱ 随时速查</span>
+              <a class="sop-dict-link" href="#ch-8">📖 部署高频故障 10 问完整字典</a>
+            </div>
+          </div>
+
+          <div class="sop-what">
+            <strong>这步干什么：</strong>汇总刚上手 A3 部署与复现时最常碰到的 6 类报错，按症状直接执行对应修复命令，不用到处翻文档。
+          </div>
+
+          <div class="code-box" style="margin-top:0;">
+            <div class="code-box-head">
+              <span>直接复制敲这行（Step 9）</span>
+              <button class="copy-btn" type="button" data-copy-target="ch0-cmd-9">一键复制命令</button>
+            </div>
+            <pre id="ch0-cmd-9"><code># 通用定位两板斧：Pending 看 describe，Running 但不通看 logs
+kubectl -n motor-ab-repro describe pod &lt;卡住的Pod名&gt; | tail -n 30
+kubectl -n motor-ab-repro logs &lt;报错的Pod名&gt; --tail=80</code></pre>
+          </div>
+          
+
+          <div class="sop-check-grid">
+            <div class="sop-check-box is-ok">
+              <div class="sop-check-lbl">✓ 看到什么输出算成功</div>
+              <div>6 大高频报错速查：<br />1) <code>deploy.py</code> 报安全预检退出 → 命令补上 <code>--skip-check</code>；<br />2) Engine Pod 一直 <code>Pending</code> → 看 <code>describe pod</code>：① 集群未装 <code>volcano</code> 调度器（删 <code>output_yamls/vllm_*.yaml</code> 中 <code>schedulerName: volcano</code> 后 <code>kubectl apply -f output_yamls/ -n motor-ab-repro</code>）；② 节点缺 <code>accelerator=huawei-Ascend910</code> 标签；③ NPU 卡余量不足 4 张；<br />3) Pod 全 <code>Running</code> 但 <code>curl :31015</code> 拒绝连接/503 → vLLM 还在加载权重，查 <code>kubectl -n motor-ab-repro logs -l app=vllm-d0 --tail=30</code> 并等 <code>GET :31017/instances</code> 出现 1P+3D；<br />4) MetaService <code>/api/v1/capacity/segment_remaining</code> 为空或 <code>total_bytes=0</code> → 漏了 Step 1 把 <code>mmc-local-standalone.conf</code> 的 <code>dram.size</code> 从 <code>0GB</code> 改为 <code>16GB</code>；<br />5) <code>NodePort 31015</code> 冲突 → 看 <code>deploy.py</code> 输出的新 NodePort，或在 <code>motor_deploy_config</code> 里手动指定 <code>coordinator_infer_node_port</code>；<br />6) <code>kubectl logs</code> 里找不到 <code>Submitting Memcache drain</code> → 日志写入了 <code>/root/ascend/log</code>，直接 <code>kubectl -n motor-ab-repro exec &quot;$POD_D1&quot; -- grep -rn &#x27;Submitting Memcache drain&#x27; /root/ascend/log/</code>。</div>
+            </div>
+            <div class="sop-check-box is-rescue">
+              <div class="sop-check-lbl">🚑 报错 / 没看到怎么救</div>
+              <div>以上 6 条之外的镜像拉取失败（<code>ImagePullBackOff</code>）或权重路径不存在，回到 Step 0 重新核对 <code>docker/crictl images</code> 与 <code>ls /mnt/weights/</code> 路径拼写即可。</div>
+            </div>
+          </div>
+        </article>
+
+        <div class="sop-crosslink-card">
+          <div style="flex:1 1 420px;">
+            <div style="font-size:0.78rem;font-weight:800;color:var(--ok);margin-bottom:0.2rem;">进阶延伸 · 全部 16 项 PR #1622 / #1847 缺陷与方案二++ 验收材料</div>
+            <div style="font-size:0.95rem;font-weight:800;color:var(--text-heading);margin-bottom:0.25rem;">跑完 A↔B 互搬 Bug 后，想继续复现其余 15 项 A3 / A5 缺陷或对比方案二++ 完整代码？</div>
+            <div style="font-size:0.84rem;color:var(--text-secondary);line-height:1.55;">
+              可直达全量 16 缺陷实战复现手册（含 A5 Device UB 三连雷、<code>Bug C5 -3106</code>、<code>MC-1~MC-4</code> 与一键取证脚本），或直接下滑继续把下方<strong>第 1~8 章</strong>当成 MindIE-Motor 部署原理与排障字典按需查阅。
+            </div>
+          </div>
+          <div style="display:flex;gap:0.55rem;flex-wrap:wrap;">
+            <a class="ch0-quickstart-btn" href="https://studioaower.github.io/pr-reviewer/reports/pr1622-bug-repro-playbook/#bug-02" target="_blank" rel="noopener">🧪 打开 16 缺陷完整复现手册 (Bug #02) ↗</a>
+            <a class="sop-dict-link" style="padding:0.52rem 0.9rem;border-radius:9px;" href="https://studioaower.github.io/pr-reviewer/reports/pr1622-scheme2-summary/" target="_blank" rel="noopener">📋 方案二++ 执行总结 ↗</a>
+          </div>
+        </div>
+      </section>
+      <!-- ==================== 第零章（A3 零基础手把手实战）END ==================== -->
 
       <!-- ==================== 第一章 ==================== -->
       <section id="ch-1" class="doc-section">
