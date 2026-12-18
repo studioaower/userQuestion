@@ -31,7 +31,7 @@
     <button id="themeBtnMobile" class="icon-btn" type="button" aria-label="切换深浅色主题">🌙</button>
   </header>
 
-  <div class="page-container">
+  <div class="page-container app-shell">
     <!-- 左侧固定章节目录 -->
     <aside id="sidebar" class="sidebar">
       <div class="sidebar-header">
@@ -82,7 +82,7 @@
     <div id="sidebarMask" class="sidebar-mask"></div>
 
     <!-- 右侧主文档 -->
-    <main class="doc-main">
+    <main class="doc-main main-content">
       <header class="doc-hero">
         <div class="doc-hero-top">
           <span class="scene-pill">技术复盘与排障指南 · GLM-5.2-W8A8 × 四机 Atlas 800I A3 × MindIE-Motor 3.2.0</span>
@@ -226,7 +226,7 @@
               <tr>
                 <td><strong>部署模型</strong></td>
                 <td><code>glm5.2-w8a8</code></td>
-                <td>对应 Motor 官方典配目录 <code>model_configs/vllm/models/glm_5.2/A3/user_config.json</code>。</td>
+                <td>对应 Motor 官方典配目录 <code>model_<wbr />configs/<wbr />vllm/<wbr />models/<wbr />glm_<wbr />5.2/<wbr />A3/<wbr />user_<wbr />config.<wbr />json</code>。</td>
               </tr>
               <tr>
                 <td><strong>硬件拓扑</strong></td>
@@ -237,13 +237,13 @@
                 <td><strong>软件配套</strong></td>
                 <td><code>vllm 0.23</code>；<code>mindie-motor 3.2.0</code></td>
                 <td>
-                  查 <code>docker/supported_tags.md</code>：官方 <code>Motor 3.1.0</code> 配套 <code>vllm-ascend 0.23.0</code>，官方 <code>Motor 3.2.0</code> 配套 <code>vllm-ascend 0.30.0</code>。客户环境可能为单独替换过 Motor <code>3.2.0</code> 包的混合配套或版本号记录简写（不影响下述指标序列化结论）。
+                  查 <code>docker/<wbr />supported_<wbr />tags.<wbr />md</code>：官方 <code>Motor 3.1.0</code> 配套 <code>vllm-ascend 0.23.0</code>，官方 <code>Motor 3.2.0</code> 配套 <code>vllm-ascend 0.30.0</code>。客户环境可能为单独替换过 Motor <code>3.2.0</code> 包的混合配套或版本号记录简写（不影响下述指标序列化结论）。
                 </td>
               </tr>
               <tr class="highlight-tr">
                 <td><strong>客户核心疑问</strong></td>
                 <td colspan="2">
-                  ① 开启自定义监控指标采集后 AOM 查不到，<code>/dp</code> 把 <code>http_request_duration_highr_seconds</code> 输出了两套 <code>HELP/TYPE</code> 导致整轮指标被丢弃；<br />
+                  ① 开启自定义监控指标采集后 AOM 查不到，<code>/dp</code> 把 <code>http_<wbr />request_<wbr />duration_<wbr />highr_<wbr />seconds</code> 输出了两套 <code>HELP/TYPE</code> 导致整轮指标被丢弃；<br />
                   ② <strong>现网 <code>MindIE-Motor 3.1.0</code> 和 <code>3.2.1</code> 是否也存在这个问题？</strong>
                 </td>
               </tr>
@@ -294,7 +294,7 @@ I1216 15:32:47.741... 78607 container_process.go:42] The length of container lis
             <tbody>
               <tr>
                 <td>
-                  <code>aom_client.go:219</code><br />
+                  <code>aom_<wbr />client.<wbr />go:219</code><br />
                   <code>3 + 624 + 44 = 671 metrics</code>
                 </td>
                 <td><span class="badge-inline badge-ok">AOM 链路正常</span></td>
@@ -304,7 +304,7 @@ I1216 15:32:47.741... 78607 container_process.go:42] The length of container lis
               </tr>
               <tr class="highlight-tr">
                 <td>
-                  <code>user_defined_command.go:57</code><br />
+                  <code>user_<wbr />defined_<wbr />command.<wbr />go:57</code><br />
                   <code>obtained using the command is 0</code>
                 </td>
                 <td><span class="badge-inline badge-err">故障直接根因</span></td>
@@ -314,12 +314,12 @@ I1216 15:32:47.741... 78607 container_process.go:42] The length of container lis
               </tr>
               <tr>
                 <td>
-                  <code>net.go:140</code> (<code>bonding_masters</code>)<br />
+                  <code>net.go:140</code> (<code>bonding_<wbr />masters</code>)<br />
                   <code>mount.go:43</code> (<code>mountstats</code>)
                 </td>
                 <td><span class="badge-inline badge-warn">无关系统噪音</span></td>
                 <td>
-                  Linux 内核在开启网卡绑定驱动后会在 <code>/sys/class/net/</code> 目录下创建一个普通控制文件 <code>bonding_masters</code>，采集器遍历目录拼出 <code>.../statistics/rx_bytes</code> 时必然报 <code>not a directory</code>；<code>mountstats</code> 在未挂载 NFS 时固定退出码为 <code>1</code>。<strong>两者均不影响业务指标采集，排查时无需理会。</strong>
+                  Linux 内核在开启网卡绑定驱动后会在 <code>/<wbr />sys/<wbr />class/<wbr />net/<wbr /></code> 目录下创建一个普通控制文件 <code>bonding_<wbr />masters</code>，采集器遍历目录拼出 <code>.../<wbr />statistics/<wbr />rx_<wbr />bytes</code> 时必然报 <code>not a directory</code>；<code>mountstats</code> 在未挂载 NFS 时固定退出码为 <code>1</code>。<strong>两者均不影响业务指标采集，排查时无需理会。</strong>
                 </td>
               </tr>
             </tbody>
@@ -372,44 +372,44 @@ I1216 15:32:47.741... 78607 container_process.go:42] The length of container lis
             <tbody>
               <tr>
                 <td><code>GET /metrics</code><br /><span class="inline-note">（默认 <code>type=full</code>）</span></td>
-                <td><code>_generate_full_metrics</code></td>
+                <td><code>_<wbr />generate_<wbr />full_<wbr />metrics</code></td>
                 <td><span class="badge-inline badge-ok">不会（严格合规）</span></td>
-                <td>在 <code>_aggregate_metrics</code> 中用字典 <code>aggr_input[metric.name]</code> 将 P、D 所有实例的同名指标聚合为单一 <code>Metric</code> 对象后输出，每个指标族仅 1 套 <code>HELP/TYPE</code>。</td>
+                <td>在 <code>_<wbr />aggregate_<wbr />metrics</code> 中用字典 <code>aggr_input[metric.name]</code> 将 P、D 所有实例的同名指标聚合为单一 <code>Metric</code> 对象后输出，每个指标族仅 1 套 <code>HELP/TYPE</code>。</td>
               </tr>
               <tr>
-                <td><code>GET /metrics?type=dp</code><br /><span class="inline-note">（<strong>单次直调 Coordinator</strong>）</span></td>
-                <td><code>_generate_dp_metrics</code><br />→ <code>_emit_metric_groups</code></td>
+                <td><code>GET /<wbr />metrics?<wbr />type=<wbr />dp</code><br /><span class="inline-note">（<strong>单次直调 Coordinator</strong>）</span></td>
+                <td><code>_<wbr />generate_<wbr />dp_<wbr />metrics</code><br />→ <code>_<wbr />emit_<wbr />metric_<wbr />groups</code></td>
                 <td><span class="badge-inline badge-ok">单次直调不会（合规）</span></td>
                 <td>
-                  使用字典 <strong><code>name_to_meta.setdefault(metric.name, ...)</code></strong> 将 P 实例（<code>DP=1</code>）和 D 实例（<code>DP=16</code>）共 17 个端点的样本全部归并到同一个 <code>metric.name</code> 键下，按字母序输出（第 1 行即为 <code># HELP http_request_duration_highr_seconds</code>），<strong>全篇 6000+ 行中每个指标名严格只输出 1 次 <code>HELP/TYPE</code></strong>。
+                  使用字典 <strong><code>name_<wbr />to_<wbr />meta.<wbr />setdefault(metric.<wbr />name, ...)</code></strong> 将 P 实例（<code>DP=1</code>）和 D 实例（<code>DP=16</code>）共 17 个端点的样本全部归并到同一个 <code>metric.name</code> 键下，按字母序输出（第 1 行即为 <code># HELP http_<wbr />request_<wbr />duration_<wbr />highr_<wbr />seconds</code>），<strong>全篇 6000+ 行中每个指标名严格只输出 1 次 <code>HELP/TYPE</code></strong>。
                 </td>
               </tr>
               <tr>
-                <td><code>GET /metrics?type=node</code></td>
-                <td><code>_generate_node_metrics</code><br />→ <code>_emit_metric_groups</code></td>
+                <td><code>GET /<wbr />metrics?<wbr />type=<wbr />node</code></td>
+                <td><code>_<wbr />generate_<wbr />node_<wbr />metrics</code><br />→ <code>_<wbr />emit_<wbr />metric_<wbr />groups</code></td>
                 <td><span class="badge-inline badge-ok">不会（严格合规）</span></td>
-                <td>同样通过 <code>name_to_meta.setdefault(metric.name, ...)</code> 全局字典归并所有物理节点的 P/D 样本，每个指标族仅 1 套 <code>HELP/TYPE</code>。</td>
+                <td>同样通过 <code>name_<wbr />to_<wbr />meta.<wbr />setdefault(metric.<wbr />name, ...)</code> 全局字典归并所有物理节点的 P/D 样本，每个指标族仅 1 套 <code>HELP/TYPE</code>。</td>
               </tr>
               <tr>
-                <td><code>GET /metrics?type=role&amp;role=prefill</code><br /><span class="inline-note">（显式过滤单个角色）</span></td>
-                <td><code>_generate_role_metrics</code></td>
+                <td><code>GET /<wbr />metrics?<wbr />type=<wbr />role&<wbr />amp;role=<wbr />prefill</code><br /><span class="inline-note">（显式过滤单个角色）</span></td>
+                <td><code>_<wbr />generate_<wbr />role_<wbr />metrics</code></td>
                 <td><span class="badge-inline badge-ok">单角色不会（合规）</span></td>
                 <td>仅返回 <code>result["prefill"]</code>（或 <code>decode</code>）单角色文本，每个指标族仅出现 1 次。</td>
               </tr>
               <tr class="highlight-tr">
-                <td><strong><code>GET /metrics?type=instance</code></strong></td>
-                <td><code>_generate_instance_metrics</code></td>
+                <td><strong><code>GET /<wbr />metrics?<wbr />type=<wbr />instance</code></strong></td>
+                <td><code>_<wbr />generate_<wbr />instance_<wbr />metrics</code></td>
                 <td><span class="badge-inline badge-err">必现两套 HELP/TYPE！</span></td>
                 <td>
-                  <strong>Motor 源码级缺陷：</strong>按 <code>ins_id</code> 循环遍历 Prefill 实例（<code>ins_id=1</code>）和 Decode 实例（<code>ins_id=2</code>），直接将所有 <code>Metric</code> 追加进列表 <code>all_metrics.append(...)</code> 后调用 <code>_format_prometheus(all_metrics)</code>，<strong>漏掉了同名指标族归并</strong>！Prefill 输出完约 459 行后，第 ~460 行 Decode 实例从首指标 <code>http_request_duration_highr_seconds</code> 再次输出第二套 <code>HELP/TYPE</code>！
+                  <strong>Motor 源码级缺陷：</strong>按 <code>ins_id</code> 循环遍历 Prefill 实例（<code>ins_id=1</code>）和 Decode 实例（<code>ins_id=2</code>），直接将所有 <code>Metric</code> 追加进列表 <code>all_<wbr />metrics.<wbr />append(...)</code> 后调用 <code>_<wbr />format_<wbr />prometheus(all_metrics)</code>，<strong>漏掉了同名指标族归并</strong>！Prefill 输出完约 459 行后，第 ~460 行 Decode 实例从首指标 <code>http_<wbr />request_<wbr />duration_<wbr />highr_<wbr />seconds</code> 再次输出第二套 <code>HELP/TYPE</code>！
                 </td>
               </tr>
               <tr class="highlight-tr">
-                <td><strong><code>GET /metrics?type=role</code></strong><br /><span class="inline-note">（未传 <code>&amp;role=</code> 过滤参数）</span></td>
-                <td><code>_generate_role_metrics</code><br />+ <code>"\n".join(parts)</code></td>
+                <td><strong><code>GET /<wbr />metrics?<wbr />type=<wbr />role</code></strong><br /><span class="inline-note">（未传 <code>&amp;role=</code> 过滤参数）</span></td>
+                <td><code>_<wbr />generate_<wbr />role_<wbr />metrics</code><br />+ <code>"\n".join(parts)</code></td>
                 <td><span class="badge-inline badge-err">必现两套 HELP/TYPE！</span></td>
                 <td>
-                  <strong>Motor 源码级缺陷：</strong>先分别为 <code>prefill</code> 和 <code>decode</code> 调用 <code>_format_prometheus</code> 生成两份各自带完整 <code># HELP/# TYPE</code> 的字符串，再在 <code>_get_prometheus_metrics</code> 中用 <code>"\n".join(parts)</code> 直接上下拼接（文档 <code>metrics_interfaces.md:90</code> 误称“同一指标名出现多次属正常现象”，实则违反 Prometheus 规范导致 AOM 整包丢弃）！
+                  <strong>Motor 源码级缺陷：</strong>先分别为 <code>prefill</code> 和 <code>decode</code> 调用 <code>_<wbr />format_<wbr />prometheus</code> 生成两份各自带完整 <code># HELP/# TYPE</code> 的字符串，再在 <code>_<wbr />get_<wbr />prometheus_<wbr />metrics</code> 中用 <code>"\n".join(parts)</code> 直接上下拼接（文档 <code>metrics_<wbr />interfaces.<wbr />md:90</code> 误称“同一指标名出现多次属正常现象”，实则违反 Prometheus 规范导致 AOM 整包丢弃）！
                 </td>
               </tr>
             </tbody>
@@ -508,8 +508,8 @@ def _generate_dp_metrics(self, collects: dict[int, dict[str, Any]]) -> str:
                 <th style="width: 17%;">Motor 发布版本</th>
                 <th style="width: 23%;">源码分支与构建 Commit</th>
                 <th style="width: 18%;">官方配套引擎</th>
-                <th style="width: 21%;">单次直调 Coordinator<br /><code>/metrics?type=dp</code> 或 <code>full</code></th>
-                <th style="width: 21%;">调 <code>type=instance</code> / <code>type=role</code><br />或脚本双端拼接 P+D</th>
+                <th style="width: 21%;">单次直调 Coordinator<br /><code>/<wbr />metrics?<wbr />type=<wbr />dp</code> 或 <code>full</code></th>
+                <th style="width: 21%;">调 <code>type=<wbr />instance</code> / <code>type=role</code><br />或脚本双端拼接 P+D</th>
               </tr>
             </thead>
             <tbody>
@@ -523,7 +523,7 @@ def _generate_dp_metrics(self, collects: dict[int, dict[str, Any]]) -> str:
               <tr>
                 <td><strong><code>3.1.1</code></strong></td>
                 <td><code>master</code> 分支<br /><code>af4b7f755b99</code></td>
-                <td><code>vllm-ascend 0.23.0.post1</code></td>
+                <td><code>vllm-ascend 0.23.0.<wbr />post1</code></td>
                 <td><span class="badge-inline badge-ok">不存在问题（合规）</span></td>
                 <td><span class="badge-inline badge-err">同样存在双 HELP 报错</span></td>
               </tr>
@@ -537,7 +537,7 @@ def _generate_dp_metrics(self, collects: dict[int, dict[str, Any]]) -> str:
               <tr>
                 <td><strong><code>3.2.1</code></strong><br /><span class="inline-note">(2026-12-09)</span></td>
                 <td><code>master</code> 分支<br /><code>48588906c6c3</code></td>
-                <td><code>vllm-ascend 0.30.0.post2</code></td>
+                <td><code>vllm-ascend 0.30.0.<wbr />post2</code></td>
                 <td><span class="badge-inline badge-ok">不存在问题（合规）</span></td>
                 <td><span class="badge-inline badge-err">同样存在双 HELP 报错</span></td>
               </tr>
@@ -818,23 +818,23 @@ curl -s "&lt;原采集URL&gt;" | awk '/^# HELP /{cur=$3;if(!(cur in seen)){seen[
               <tbody>
                 <tr>
                   <td><strong>1</strong></td>
-                  <td><code>motor/coordinator/metrics/metrics_collector.py</code><br /><span class="inline-note"><code>_generate_instance_metrics</code> (L1014-L1026)</span></td>
-                  <td>将末尾 <code>return self._format_prometheus(all_metrics)</code> 改为 <code>return self._format_prometheus(self._merge_same_name_metrics(all_metrics))</code>，使多实例同名的 <code>Metric</code> 样本合并到唯一一组 <code># HELP / # TYPE</code> 下。</td>
+                  <td><code>motor/<wbr />coordinator/<wbr />metrics/<wbr />metrics_<wbr />collector.<wbr />py</code><br /><span class="inline-note"><code>_<wbr />generate_<wbr />instance_<wbr />metrics</code> (L1014-L1026)</span></td>
+                  <td>将末尾 <code>return self.<wbr />_<wbr />format_<wbr />prometheus(all_metrics)</code> 改为 <code>return self.<wbr />_<wbr />format_<wbr />prometheus(self.<wbr />_<wbr />merge_<wbr />same_<wbr />name_<wbr />metrics(all_metrics))</code>，使多实例同名的 <code>Metric</code> 样本合并到唯一一组 <code># HELP / # TYPE</code> 下。</td>
                 </tr>
                 <tr>
                   <td><strong>2</strong></td>
-                  <td><code>motor/coordinator/metrics/metrics_collector.py</code><br /><span class="inline-note"><code>_generate_role_metrics</code> &amp; <code>_get_prometheus_metrics</code> (L882-L888, L1028-L1056)</span></td>
-                  <td>当请求 <code>metrics_type == "role"</code> 且未指定具体 <code>role</code> 参数时，不再将各角色独立渲染的文本用 <code>"\n".join(parts)</code> 直接拼接，而是将各角色带 <code>role="..."</code> 标签的 <code>list[Metric]</code> 汇总经过 <code>self._merge_same_name_metrics(...)</code> 归并后统一调用一次 <code>self._format_prometheus(...)</code>。</td>
+                  <td><code>motor/<wbr />coordinator/<wbr />metrics/<wbr />metrics_<wbr />collector.<wbr />py</code><br /><span class="inline-note"><code>_<wbr />generate_<wbr />role_<wbr />metrics</code> &amp; <code>_<wbr />get_<wbr />prometheus_<wbr />metrics</code> (L882-L888, L1028-L1056)</span></td>
+                  <td>当请求 <code>metrics_<wbr />type == "role"</code> 且未指定具体 <code>role</code> 参数时，不再将各角色独立渲染的文本用 <code>"\n".join(parts)</code> 直接拼接，而是将各角色带 <code>role="..."</code> 标签的 <code>list[Metric]</code> 汇总经过 <code>self.<wbr />_<wbr />merge_<wbr />same_<wbr />name_<wbr />metrics(...)</code> 归并后统一调用一次 <code>self.<wbr />_<wbr />format_<wbr />prometheus(...)</code>。</td>
                 </tr>
                 <tr>
                   <td><strong>3</strong></td>
-                  <td><code>docs/zh/user_guide/api/metrics_interfaces.md</code><br /><span class="inline-note">第 90 行（及英文版对应位置）</span></td>
+                  <td><code>docs/<wbr />zh/<wbr />user_<wbr />guide/<wbr />api/<wbr />metrics_<wbr />interfaces.<wbr />md</code><br /><span class="inline-note">第 90 行（及英文版对应位置）</span></td>
                   <td>删改“<code>role</code> 视图不指定 <code>role</code> 参数时……同一指标名会出现多次，属正常现象”的错误说明，更新为“同名指标族共享唯一一组 <code>HELP/TYPE</code>，各角色样本通过 <code>role</code> 标签区分”。</td>
                 </tr>
                 <tr>
                   <td><strong>4</strong></td>
-                  <td><code>tests/coordinator/core/test_metrics.py</code><br /><span class="inline-note"><code>test_generate_instance_metrics_*</code> &amp; <code>test_get_metrics_role_all</code></span></td>
-                  <td>补充 <code>1P + 1D</code> 双实例输入用例，严格断言 <code>result.count("# HELP vllm:num_requests_running") == 1</code> 且 <code>result.count("# TYPE vllm:num_requests_running") == 1</code>，防止后续回归。</td>
+                  <td><code>tests/<wbr />coordinator/<wbr />core/<wbr />test_<wbr />metrics.<wbr />py</code><br /><span class="inline-note"><code>test_<wbr />generate_<wbr />instance_<wbr />metrics_<wbr />*</code> &amp; <code>test_<wbr />get_<wbr />metrics_<wbr />role_<wbr />all</code></span></td>
+                  <td>补充 <code>1P + 1D</code> 双实例输入用例，严格断言 <code>result.<wbr />count("# HELP vllm:<wbr />num_<wbr />requests_<wbr />running") == 1</code> 且 <code>result.<wbr />count("# TYPE vllm:<wbr />num_<wbr />requests_<wbr />running") == 1</code>，防止后续回归。</td>
                 </tr>
               </tbody>
             </table>

@@ -31,7 +31,7 @@
     <button id="themeBtnMobile" class="icon-btn" type="button" aria-label="切换深浅色主题">🌙</button>
   </header>
 
-  <div class="page-container">
+  <div class="page-container app-shell">
     <!-- 左侧固定章节目录 -->
     <aside id="sidebar" class="sidebar">
       <div class="sidebar-header">
@@ -86,7 +86,7 @@
     <div id="sidebarMask" class="sidebar-mask"></div>
 
     <!-- 右侧主文档 -->
-    <main class="doc-main">
+    <main class="doc-main main-content">
       <header class="doc-hero">
         <div class="doc-hero-top">
           <span class="scene-pill">部署基础必修课 · MindIE-Motor v3.3.0 × vLLM-Ascend / SGLang × Docker &amp; Kubernetes</span>
@@ -168,19 +168,19 @@
                 <tr>
                   <th>Docker 核心概念</th>
                   <th>直白工程定义（解决什么问题）</th>
-                  <th>在 Motor <code>docker_deploy.py</code> 与配置中的真实映射</th>
+                  <th>在 Motor <code>docker_<wbr />deploy.<wbr />py</code> 与配置中的真实映射</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
                   <td><strong>1. 镜像 (Image)<br />vs 容器 (Container)</strong></td>
                   <td><strong>Image</strong> 是打包好操作系统用户态、CANN 工具链、vLLM-Ascend 和 Motor 源码的<strong>只读文件系统快照包</strong>；<strong>Container</strong> 是基于该镜像启动的<strong>隔离运行实例</strong>。停止容器内进程并不会销毁容器本身。</td>
-                  <td>• 镜像指定：<code>user_config.json</code> → <code>motor_deploy_config.image_name</code><br />• 容器命名：<code>docker_deploy.py --container-name motor-single</code></td>
+                  <td>• 镜像指定：<code>user_<wbr />config.<wbr />json</code> → <code>motor_<wbr />deploy_<wbr />config.<wbr />image_<wbr />name</code><br />• 容器命名：<code>docker_<wbr />deploy.<wbr />py --container-name motor-single</code></td>
                 </tr>
                 <tr>
                   <td><strong>2. 目录绑定挂载<br />(<code>-v</code> Bind Mount)</strong></td>
                   <td>将宿主机上的真实目录直接映射到容器内部路径。几百 GB 的模型权重无需打进镜像；宿主机昇腾底层驱动库动态映射进容器；容器销毁后宿主机上的运行日志依然保留。</td>
-                  <td>• 权重直挂：<code>-v &lt;weight_mount_path&gt;:&lt;weight_mount_path&gt;</code><br />• 昇腾驱动与工具：<code>-v /usr/local/Ascend/driver:/usr/local/Ascend/driver</code>、<code>-v /usr/local/dcmi:/usr/local/dcmi</code><br />• 部署工作区直挂：<code>-v &lt;examples_dir&gt;:/usr/local/Ascend/pyMotor/examples</code><br />• 时钟对齐：<code>-v /etc/localtime:/etc/localtime:ro</code></td>
+                  <td>• 权重直挂：<code>-v &lt;weight_<wbr />mount_<wbr />path&<wbr />gt;:&lt;weight_<wbr />mount_<wbr />path&<wbr />gt;</code><br />• 昇腾驱动与工具：<code>-v /<wbr />usr/<wbr />local/<wbr />Ascend/<wbr />driver:<wbr />/<wbr />usr/<wbr />local/<wbr />Ascend/<wbr />driver</code>、<code>-v /<wbr />usr/<wbr />local/<wbr />dcmi:<wbr />/<wbr />usr/<wbr />local/<wbr />dcmi</code><br />• 部署工作区直挂：<code>-v &lt;examples_<wbr />dir&<wbr />gt;:<wbr />/<wbr />usr/<wbr />local/<wbr />Ascend/<wbr />pyMotor/<wbr />examples</code><br />• 时钟对齐：<code>-v /<wbr />etc/<wbr />localtime:<wbr />/<wbr />etc/<wbr />localtime:<wbr />ro</code></td>
                 </tr>
                 <tr class="highlight-tr">
                   <td><strong>3. 宿主机网络模式<br />(<code>--net=host</code>)</strong></td>
@@ -190,17 +190,17 @@
                 <tr class="highlight-tr">
                   <td><strong>4. 共享内存大小<br />(<code>--shm-size</code>)</strong></td>
                   <td>Linux 的 <code>/dev/shm</code> 是基于内存的临时文件系统。<strong>Docker 默认只给容器分配 64MB</strong>！而 PyTorch 多卡 TP/DP 进程间张量共享与昇腾 HCCL 初始化重度依赖 <code>/dev/shm</code>，保持 64MB 启动必报 <code>Bus error (core dumped)</code>。</td>
-                  <td><code>docker_deploy.py</code> 自动读取 <code>motor_deploy_config.dshm_size</code>（默认 <code>"16Gi"</code>，多卡大模型推荐 <code>"32Gi"</code>~<code>"64Gi"</code>）并转换为 <code>--shm-size=16g</code>。</td>
+                  <td><code>docker_<wbr />deploy.<wbr />py</code> 自动读取 <code>motor_<wbr />deploy_<wbr />config.<wbr />dshm_<wbr />size</code>（默认 <code>"16Gi"</code>，多卡大模型推荐 <code>"32Gi"</code>~<code>"64Gi"</code>）并转换为 <code>--shm-size=<wbr />16g</code>。</td>
                 </tr>
                 <tr>
                   <td><strong>5. 昇腾 NPU 设备透传<br />(<code>--device</code>) 与 <code>npu-smi</code></strong></td>
                   <td>将宿主机内核注册的昇腾算力卡字符设备与管理通道节点映射进容器 <code>/dev/</code> 目录，使容器内进程可直接驱动指定物理卡并在容器内执行 <code>npu-smi info</code> 查看显存与健康度。</td>
-                  <td>传 <code>--devices 0,1</code> 时自动映射：<br />• 算力卡：<code>--device=/dev/davinci0 --device=/dev/davinci1</code><br />• 管理与通信设备：<code>--device=/dev/davinci_manager</code>、<code>--device=/dev/devmm_svm</code>（共享虚拟内存）、<code>--device=/dev/hisi_hdc</code>（Host-Device 通道）<br />• 管理命令行：<code>-v /usr/local/sbin/npu-smi:/usr/local/sbin/npu-smi</code>（控制面与 <code>kv_store</code> 容器不挂 <code>/dev/davinci*</code>，零占卡）</td>
+                  <td>传 <code>--devices 0,1</code> 时自动映射：<br />• 算力卡：<code>--device=<wbr />/<wbr />dev/<wbr />davinci0 --device=<wbr />/<wbr />dev/<wbr />davinci1</code><br />• 管理与通信设备：<code>--device=<wbr />/<wbr />dev/<wbr />davinci_<wbr />manager</code>、<code>--device=<wbr />/<wbr />dev/<wbr />devmm_<wbr />svm</code>（共享虚拟内存）、<code>--device=<wbr />/<wbr />dev/<wbr />hisi_<wbr />hdc</code>（Host-Device 通道）<br />• 管理命令行：<code>-v /<wbr />usr/<wbr />local/<wbr />sbin/<wbr />npu-smi:<wbr />/<wbr />usr/<wbr />local/<wbr />sbin/<wbr />npu-smi</code>（控制面与 <code>kv_store</code> 容器不挂 <code>/<wbr />dev/<wbr />davinci*</code>，零占卡）</td>
                 </tr>
                 <tr>
                   <td><strong>6. <code>Ctrl+C</code> 停服不删容器<br />与 <code>--start</code> 原地复拉</strong></td>
                   <td>Motor 将“创建底层容器（<code>--create</code>）”与“在容器内启动推理进程树（<code>--start</code>）”解耦。按 <code>Ctrl+C</code> 时仅回收容器内的 Motor/vLLM 进程树，容器依然存活；修改 JSON 配置后可直接进容器秒级重拉，省去重建容器开销。</td>
-                  <td>• 宿主机一键建容器并启服：不传 <code>--create/--start</code><br />• 仅建空容器：<code>--create</code><br />• 容器内原地启动进程树：<code>docker exec -it &lt;name&gt; bash</code> 后执行终端提示的 <code>docker_deploy.py ... --start</code><br />• 开启跨容器 IPC 共享内存：<code>MOTOR_ENABLE_IPC_HOST=1</code> → <code>--ipc=host</code></td>
+                  <td>• 宿主机一键建容器并启服：不传 <code>--create/<wbr />--start</code><br />• 仅建空容器：<code>--create</code><br />• 容器内原地启动进程树：<code>docker exec -it &lt;name&gt; bash</code> 后执行终端提示的 <code>docker_<wbr />deploy.<wbr />py ... --start</code><br />• 开启跨容器 IPC 共享内存：<code>MOTOR_<wbr />ENABLE_<wbr />IPC_<wbr />HOST=<wbr />1</code> → <code>--ipc=host</code></td>
                 </tr>
               </tbody>
             </table>
@@ -273,19 +273,19 @@
                 <tr>
                   <th>K8s 核心概念</th>
                   <th>直白工程定义</th>
-                  <th>在 Motor <code>yaml_template/*.yaml</code> 与生成器中的真实字段位置</th>
+                  <th>在 Motor <code>yaml_<wbr />template/<wbr />*.yaml</code> 与生成器中的真实字段位置</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
                   <td><strong>1. Node / Namespace /<br />Pod 与 Sidecar</strong></td>
                   <td>• <strong>Node</strong>：集群内的一台物理服务器，通过标签（Label）标记硬件型号。<br />• <strong>Namespace</strong>：集群内的逻辑隔离分区，不同业务部署在不同命名空间互不干扰。<br />• <strong>Pod</strong>：K8s 调度的最小原子单元（内含 1 个主容器 + 可选伴生 <strong>Sidecar</strong> 容器，同 Pod 内共享同一个 IP 与 <code>127.0.0.1</code> 回环网络）。</td>
-                  <td>• <code>metadata.namespace</code> = <code>motor_deploy_config.job_id</code>（默认 <code>mindie-motor</code>）<br />• <code>spec.template.spec.nodeSelector</code>：A2/A3 默认匹配 <code>accelerator: huawei-Ascend910</code>；Ascend 950 匹配 <code>accelerator: huawei-npu</code><br />• <code>single_p_instance_pod_num: 2</code> 表示 1 个跨机 Prefill 实例由 2 个 Engine Pod 组成<br />• 开启 <code>render_config.enable: true</code> 时，<code>lib/generator/render.py</code> 在 Coordinator Pod 内注入 <code>vllm-render</code> Sidecar 容器（走 <code>127.0.0.1:8100</code> 本地通信）</td>
+                  <td>• <code>metadata.<wbr />namespace</code> = <code>motor_<wbr />deploy_<wbr />config.<wbr />job_<wbr />id</code>（默认 <code>mindie-motor</code>）<br />• <code>spec.<wbr />template.<wbr />spec.<wbr />nodeSelector</code>：A2/A3 默认匹配 <code>accelerator: huawei-Ascend910</code>；Ascend 950 匹配 <code>accelerator: huawei-npu</code><br />• <code>single_<wbr />p_<wbr />instance_<wbr />pod_<wbr />num: 2</code> 表示 1 个跨机 Prefill 实例由 2 个 Engine Pod 组成<br />• 开启 <code>render_<wbr />config.<wbr />enable: true</code> 时，<code>lib/<wbr />generator/<wbr />render.<wbr />py</code> 在 Coordinator Pod 内注入 <code>vllm-render</code> Sidecar 容器（走 <code>127.0.0.1:8100</code> 本地通信）</td>
                 </tr>
                 <tr>
                   <td><strong>2. 三类工作负载控制器：<br /><code>Deployment</code> vs<br /><code>InferServiceSet</code> vs<br /><code>RoleBasedGroup (RBG)</code></strong></td>
                   <td>负责维持指定数量的 Pod 持续运行（节点或容器异常时自动重建 Pod）：<br />• <code>Deployment</code>：K8s 原生无状态控制器，零插件依赖。<br />• <code>InferServiceSet</code>：华为 MindCluster Infer Operator 定制 CRD，原生管理“推理服务 → P/D 角色组 → 多 Pod 实例拓扑”。<br />• <code>RoleBasedGroup</code>：云原生多角色协同推理编排 CRD（支持对接 HPA 自动扩缩）。</td>
-                  <td>由 <code>motor_deploy_config.deploy_mode</code> 决定：<br />• <code>"multi_deployment"</code> → 渲染 <code>controller/coordinator/engine_template.yaml</code>（多个原生 <code>kind: Deployment</code>）<br />• <code>"infer_service_set"</code>（默认）→ 渲染 <code>infer_service_template.yaml</code>（单份 <code>kind: InferServiceSet</code>）<br />• <code>"rbg"</code> → 渲染 <code>rbg_template.yaml</code>（<code>kind: RoleBasedGroup</code> + 配套 Service/HPA）</td>
+                  <td>由 <code>motor_<wbr />deploy_<wbr />config.<wbr />deploy_<wbr />mode</code> 决定：<br />• <code>"multi_<wbr />deployment"</code> → 渲染 <code>controller/<wbr />coordinator/<wbr />engine_<wbr />template.<wbr />yaml</code>（多个原生 <code>kind: Deployment</code>）<br />• <code>"infer_<wbr />service_<wbr />set"</code>（默认）→ 渲染 <code>infer_<wbr />service_<wbr />template.<wbr />yaml</code>（单份 <code>kind: InferServiceSet</code>）<br />• <code>"rbg"</code> → 渲染 <code>rbg_<wbr />template.<wbr />yaml</code>（<code>kind: RoleBasedGroup</code> + 配套 Service/HPA）</td>
                 </tr>
                 <tr class="highlight-tr">
                   <td><strong>3. Service：<br /><code>ClusterIP</code> vs <code>NodePort</code><br />与未就绪寻址</strong></td>
@@ -295,27 +295,27 @@
                 <tr>
                   <td><strong>4. ConfigMap<br />(<code>motor-config</code>)<br />与 10 秒免重启热更</strong></td>
                   <td>存储在 K8s 控制面中的配置文件与脚本键值字典，统一以只读目录挂载进所有角色 Pod。当管理员更新 K8s 中的 ConfigMap 时，kubelet 会自动刷新容器内挂载目录的文件内容。</td>
-                  <td><code>deploy.py</code> 创建 <code>ConfigMap/motor-config</code> 并挂载到所有容器的 <code>/mnt/configmap</code>（内含 <code>user_config.json</code>、注入了环境变量的 <code>boot.sh/common.sh/roles/*.sh</code>、<code>probe.*</code>、<code>prestop.*</code>）。容器启动后 <code>common.sh:init_config_sync</code> 后台每 <strong>10 秒</strong>将 <code>/mnt/configmap/user_config.json</code> 同步到可写运行目录，实现 <code>--update_config</code> 免重启热更新。</td>
+                  <td><code>deploy.py</code> 创建 <code>ConfigMap/<wbr />motor-config</code> 并挂载到所有容器的 <code>/<wbr />mnt/<wbr />configmap</code>（内含 <code>user_<wbr />config.<wbr />json</code>、注入了环境变量的 <code>boot.<wbr />sh/<wbr />common.<wbr />sh/<wbr />roles/<wbr />*.sh</code>、<code>probe.*</code>、<code>prestop.*</code>）。容器启动后 <code>common.<wbr />sh:<wbr />init_<wbr />config_<wbr />sync</code> 后台每 <strong>10 秒</strong>将 <code>/<wbr />mnt/<wbr />configmap/<wbr />user_<wbr />config.<wbr />json</code> 同步到可写运行目录，实现 <code>--update_<wbr />config</code> 免重启热更新。</td>
                 </tr>
                 <tr>
                   <td><strong>5. 存储卷体系：<br /><code>hostPath</code> / <code>PVC</code> /<br />内存盘 <code>emptyDir</code></strong></td>
                   <td>• <code>hostPath</code>：挂载所在物理节点的本地目录。<br />• <code>PVC (ReadWriteMany)</code>：挂载跨节点共享网络存储（如 NFS / Ceph / SFS）。<br />• <code>emptyDir (medium: Memory)</code>：K8s 原生内存文件系统卷，等价于 Docker 的 <code>--shm-size</code>。</td>
-                  <td>• <code>hostPath</code>：挂载宿主机昇腾驱动、本地/预挂载 NFS 权重路径 <code>weight_mount_path</code> 及日志路径 <code>MOTOR_LOG_ROOT_PATH</code><br />• 动态共享卷：配置 <code>motor_deploy_config.storage</code> 时渲染 <code>storage_pvc_template.yaml</code>（默认 <code>200Gi</code> <code>ReadWriteMany</code>）<br />• 内存共享盘 <code>dshm</code>：<code>emptyDir: {medium: Memory, sizeLimit: 16Gi}</code> 挂载至 <code>/dev/shm</code></td>
+                  <td>• <code>hostPath</code>：挂载宿主机昇腾驱动、本地/预挂载 NFS 权重路径 <code>weight_<wbr />mount_<wbr />path</code> 及日志路径 <code>MOTOR_<wbr />LOG_<wbr />ROOT_<wbr />PATH</code><br />• 动态共享卷：配置 <code>motor_<wbr />deploy_<wbr />config.<wbr />storage</code> 时渲染 <code>storage_<wbr />pvc_<wbr />template.<wbr />yaml</code>（默认 <code>200Gi</code> <code>ReadWriteMany</code>）<br />• 内存共享盘 <code>dshm</code>：<code>emptyDir: {medium: Memory, sizeLimit: 16Gi}</code> 挂载至 <code>/dev/shm</code></td>
                 </tr>
                 <tr>
                   <td><strong>6. Ascend Device Plugin<br />（NPU 算力自动分配）</strong></td>
-                  <td>运行在每台昇腾节点上的 K8s 设备插件，向集群上报健康 NPU 卡数量；Pod 只需声明需要的卡数，K8s 自动挑选有足够空闲卡的节点、完成设备挂载并注入 <code>ASCEND_VISIBLE_DEVICES</code>。</td>
-                  <td><code>engine_template.yaml</code> → <code>resources.requests / limits</code>：<br />• Atlas 800I A2 / A3：<code>huawei.com/Ascend910: &lt;p_pod_npu_num&gt;</code>（如 <code>8</code> 或 <code>16</code>）<br />• Ascend 950 (A5)：<code>huawei.com/npu: &lt;p_pod_npu_num&gt;</code></td>
+                  <td>运行在每台昇腾节点上的 K8s 设备插件，向集群上报健康 NPU 卡数量；Pod 只需声明需要的卡数，K8s 自动挑选有足够空闲卡的节点、完成设备挂载并注入 <code>ASCEND_<wbr />VISIBLE_<wbr />DEVICES</code>。</td>
+                  <td><code>engine_<wbr />template.<wbr />yaml</code> → <code>resources.<wbr />requests / limits</code>：<br />• Atlas 800I A2 / A3：<code>huawei.<wbr />com/<wbr />Ascend910: &lt;p_<wbr />pod_<wbr />npu_<wbr />num&<wbr />gt;</code>（如 <code>8</code> 或 <code>16</code>）<br />• Ascend 950 (A5)：<code>huawei.<wbr />com/<wbr />npu: &lt;p_<wbr />pod_<wbr />npu_<wbr />num&<wbr />gt;</code></td>
                 </tr>
                 <tr>
                   <td><strong>7. Volcano Gang Scheduling<br />（成组协同防死锁调度）</strong></td>
                   <td>当 1 个跨机实例需要 2 个 8 卡 Pod（共 16 卡）而集群只剩 8 张空闲卡时，若普通调度器先启动 1 个 Pod 占住 8 卡干等另 1 个 Pod，两个并发任务就会互相占一半卡形成永久死锁。<strong>Gang Scheduling（All-or-Nothing）</strong>保证同一组 Pod 要么同时凑齐全部资源一起启动，要么一起排队。</td>
-                  <td><code>infer_service_template.yaml</code> / <code>engine_template.yaml</code> 中指定 <code>schedulerName: volcano</code>，配合 Volcano <code>PodGroup</code>（<code>minMember</code>）及 A3 超节点亲和注解（<code>sp-block</code>）。</td>
+                  <td><code>infer_<wbr />service_<wbr />template.<wbr />yaml</code> / <code>engine_<wbr />template.<wbr />yaml</code> 中指定 <code>schedulerName: volcano</code>，配合 Volcano <code>PodGroup</code>（<code>minMember</code>）及 A3 超节点亲和注解（<code>sp-block</code>）。</td>
                 </tr>
                 <tr>
                   <td><strong>8. 三大健康探针与<br /><code>preStop</code> 优雅排空</strong></td>
-                  <td>• <code>startupProbe</code>：给大模型加载几百 GB 权重留足启动保护期（最长 600s），未完成前不触发存活重启。<br />• <code>readinessProbe</code>：确认具备完整推理能力后才把 Pod 挂入外部流量入口。<br />• <code>livenessProbe</code>：运行期检测进程死锁/假死并自动重启。<br />• <code>lifecycle.preStop</code>：删除或缩容 Pod 前先摘流并等待在途推理请求执行完毕。</td>
-                  <td>• Controller / Coordinator Pod 配齐三类探针，统一调用 <code>/bin/bash /mnt/configmap/probe.sh &lt;role&gt; startup|readiness|liveness</code>（<code>kv_store</code> MemCache 额外以 <code>3s</code> 短超时探 <code>:50090/livez</code> 抓假死）；Engine Pod 默认由 NodeManager→Controller 心跳纳管。<br />• Engine / 单容器 Pod 均配置 <code>preStop</code> 执行 <code>/mnt/configmap/prestop.sh</code>：通知 NodeManager 停接新单 → 每 <code>3s</code> 轮询引擎 <code>waiting/running</code> 清零（默认 15s）→ 可选热 KV 迁移后退出。</td>
+                  <td>• <code>startupProbe</code>：给大模型加载几百 GB 权重留足启动保护期（最长 600s），未完成前不触发存活重启。<br />• <code>readinessProbe</code>：确认具备完整推理能力后才把 Pod 挂入外部流量入口。<br />• <code>livenessProbe</code>：运行期检测进程死锁/假死并自动重启。<br />• <code>lifecycle.<wbr />preStop</code>：删除或缩容 Pod 前先摘流并等待在途推理请求执行完毕。</td>
+                  <td>• Controller / Coordinator Pod 配齐三类探针，统一调用 <code>/bin/bash /<wbr />mnt/<wbr />configmap/<wbr />probe.<wbr />sh &lt;role&gt; startup|readiness|liveness</code>（<code>kv_store</code> MemCache 额外以 <code>3s</code> 短超时探 <code>:50090/<wbr />livez</code> 抓假死）；Engine Pod 默认由 NodeManager→Controller 心跳纳管。<br />• Engine / 单容器 Pod 均配置 <code>preStop</code> 执行 <code>/<wbr />mnt/<wbr />configmap/<wbr />prestop.<wbr />sh</code>：通知 NodeManager 停接新单 → 每 <code>3s</code> 轮询引擎 <code>waiting/<wbr />running</code> 清零（默认 15s）→ 可选热 KV 迁移后退出。</td>
                 </tr>
               </tbody>
             </table>
@@ -552,159 +552,125 @@ kubectl exec -it &lt;pod-name&gt; -n mindie-motor -- bash</code></pre>
             <table class="clean-table roi-matrix-table">
               <thead>
                 <tr>
-                  <th>发起方 (Source)</th>
-                  <th>接收方 (Target)</th>
-                  <th>默认容器端口</th>
-                  <th>单容器错位端口（显式规范 / 自动兜底）</th>
-                  <th>K8s Service 名称、类型与默认 NodePort</th>
+                  <th>通信链路（发起方 → 接收方）</th>
+                  <th>默认端口 / 单容器错位</th>
+                  <th>K8s Service 名称与寻址</th>
                   <th>协议与鉴权</th>
                   <th>核心通信内容与关键接口路径</th>
                 </tr>
               </thead>
               <tbody>
                 <tr class="highlight-tr">
-                  <td>外部业务客户端 / 压测工具</td>
-                  <td><strong>Coordinator</strong>（推理面）</td>
-                  <td><strong><code>1025</code></strong></td>
-                  <td><code>1025</code></td>
-                  <td><code>mindie-motor-coordinator-infer</code><br /><code>NodePort</code> → <strong><code>31015</code></strong></td>
-                  <td>HTTP / HTTPS（可选 <code>infer_tls_config</code> + Bearer API Key）</td>
-                  <td>OpenAI 兼容北向入口：<code>/v1/chat/completions</code>、<code>/v1/completions</code>、<code>/v1/models</code>、<code>/v1/count_tokens</code></td>
+                  <td>外部业务客户端 / 压测工具<span class="cell-sub">→ <strong>Coordinator</strong>（推理面）</span></td>
+                  <td><strong><code>1025</code></strong><span class="cell-sub">单容器：<code>1025</code></span></td>
+                  <td><code>mindie-motor-<wbr />coordinator-infer</code><span class="cell-sub"><code>NodePort</code> → <strong><code>31015</code></strong></span></td>
+                  <td>HTTP / HTTPS<span class="cell-sub">可选 <code>infer_<wbr />tls_<wbr />config</code> + Bearer API Key</span></td>
+                  <td>OpenAI 兼容北向入口：<code>/<wbr />v1/<wbr />chat/<wbr />completions</code>、<code>/<wbr />v1/<wbr />completions</code>、<code>/v1/models</code>、<code>/<wbr />v1/<wbr />count_<wbr />tokens</code></td>
                 </tr>
                 <tr>
-                  <td>Kubelet 探针 / <strong>Controller</strong></td>
-                  <td><strong>Coordinator</strong>（内部管理面）</td>
-                  <td><strong><code>1026</code></strong></td>
-                  <td><code>1026</code></td>
-                  <td><code>mindie-motor-coordinator-mgmt</code><br /><code>ClusterIP</code>（<code>publishNotReadyAddresses: true</code>）</td>
-                  <td>HTTP / HTTPS（探针免鉴权；内部可配 <code>mgmt_tls_config</code>）</td>
-                  <td>探针 <code>GET /startup</code>、<code>/liveness</code>、<code>/readiness</code>；Controller 推送实例路由表 <code>POST /instances/refresh</code></td>
+                  <td>Kubelet 探针 / <strong>Controller</strong><span class="cell-sub">→ <strong>Coordinator</strong>（内部管理面）</span></td>
+                  <td><strong><code>1026</code></strong><span class="cell-sub">单容器：<code>1026</code></span></td>
+                  <td><code>mindie-motor-<wbr />coordinator-mgmt</code><span class="cell-sub"><code>ClusterIP</code>（<code>publishNotReady<wbr />Addresses: true</code>）</span></td>
+                  <td>HTTP / HTTPS<span class="cell-sub">探针免鉴权；内部可配 <code>mgmt_<wbr />tls_<wbr />config</code></span></td>
+                  <td>探针 <code>GET /startup</code>、<code>/liveness</code>、<code>/readiness</code>；Controller 推送实例路由表 <code>POST /<wbr />instances/<wbr />refresh</code></td>
                 </tr>
                 <tr>
-                  <td>运维端 / Prometheus / <strong>Controller</strong></td>
-                  <td><strong>Coordinator</strong>（可观测面）</td>
-                  <td><strong><code>1027</code></strong></td>
-                  <td><code>1027</code></td>
-                  <td><code>mindie-motor-coordinator-obs</code><br /><code>NodePort</code> → <strong><code>31017</code></strong></td>
-                  <td>HTTP / HTTPS（开启管理鉴权时带头 <code>X-Motor-Management-Key</code>）</td>
+                  <td>运维端 / Prometheus / <strong>Controller</strong><span class="cell-sub">→ <strong>Coordinator</strong>（可观测面）</span></td>
+                  <td><strong><code>1027</code></strong><span class="cell-sub">单容器：<code>1027</code></span></td>
+                  <td><code>mindie-motor-<wbr />coordinator-obs</code><span class="cell-sub"><code>NodePort</code> → <strong><code>31017</code></strong></span></td>
+                  <td>HTTP / HTTPS<span class="cell-sub">开启管理鉴权时带头 <code>X-Motor-<wbr />Management-Key</code></span></td>
                   <td>Prometheus 指标抓取 <code>GET /metrics</code>（支持 <code>?type=dp</code> 等视图）、<code>GET /health</code>、外部查活跃实例表 <code>GET /instances</code></td>
                 </tr>
                 <tr>
-                  <td><strong>Coordinator</strong> 主进程</td>
-                  <td><strong>vllm-render</strong>（本地伴生）</td>
-                  <td><strong><code>8100</code></strong></td>
-                  <td><code>8100</code></td>
-                  <td>同 Pod 本地 <code>127.0.0.1:8100</code>（无独立 Service）</td>
+                  <td><strong>Coordinator</strong> 主进程<span class="cell-sub">→ <strong>vllm-render</strong>（本地伴生）</span></td>
+                  <td><strong><code>8100</code></strong><span class="cell-sub">单容器：<code>8100</code></span></td>
+                  <td>同 Pod 本地 <code>127.0.0.1:<wbr />8100</code><span class="cell-sub">无独立 Service</span></td>
                   <td>HTTP</td>
                   <td>高并发请求分词（Tokenize）与 Jinja2 对话模板渲染卸载</td>
                 </tr>
                 <tr>
-                  <td><strong>Decode Engine</strong></td>
-                  <td><strong>Coordinator</strong>（Worker Metaserver）</td>
-                  <td><strong><code>12000 ~ 12000+N-1</code></strong></td>
-                  <td><code>12000+</code></td>
+                  <td><strong>Decode Engine</strong><span class="cell-sub">→ <strong>Coordinator</strong>（Worker Metaserver）</span></td>
+                  <td><strong><code>12000 ~ 12000+N-1</code></strong><span class="cell-sub">单容器：<code>12000+</code></span></td>
                   <td>走 Coordinator Pod IP 直连</td>
                   <td>HTTP</td>
-                  <td>D-Trigger / Layerwise PD 模式下 Decode Worker 回调触发 Prefill：<code>POST /v1/metaserver</code></td>
+                  <td>D-Trigger / Layerwise PD 模式下 Decode Worker 回调触发 Prefill：<code>POST /<wbr />v1/<wbr />metaserver</code></td>
                 </tr>
                 <tr>
-                  <td><strong>NodeManager</strong> / <strong>Coordinator</strong> / 运维</td>
-                  <td><strong>Controller</strong>（控制管理面）</td>
-                  <td><strong><code>1026</code></strong></td>
-                  <td>显式 <strong><code>2026</code></strong>（自动兜底 <code>1036</code>；Docker 多容器自动 <code>2026</code>）</td>
-                  <td><code>mindie-motor-controller-service</code><br /><code>ClusterIP</code></td>
-                  <td>HTTP / HTTPS（支持 <code>mgmt_tls_config</code>）</td>
-                  <td><code>POST /controller/register</code> 实例注册、<code>/controller/heartbeat</code> 心跳上报、故障隔离与恢复 <code>/controller/fault_tolerance/recover</code></td>
+                  <td><strong>NodeManager</strong> / <strong>Coordinator</strong> / 运维<span class="cell-sub">→ <strong>Controller</strong>（控制管理面）</span></td>
+                  <td><strong><code>1026</code></strong><span class="cell-sub">单容器显式 <strong><code>2026</code></strong>（自动兜底 <code>1036</code>；多容器自动 <code>2026</code>）</span></td>
+                  <td><code>mindie-motor-<wbr />controller-service</code><span class="cell-sub"><code>ClusterIP</code></span></td>
+                  <td>HTTP / HTTPS<span class="cell-sub">支持 <code>mgmt_<wbr />tls_<wbr />config</code></span></td>
+                  <td><code>POST /<wbr />controller/<wbr />register</code> 实例注册、<code>/<wbr />controller/<wbr />heartbeat</code> 心跳上报、故障隔离与恢复 <code>/<wbr />controller/<wbr />fault_<wbr />tolerance/<wbr />recover</code></td>
                 </tr>
                 <tr>
-                  <td>运维端 / Prometheus / Kubelet</td>
-                  <td><strong>Controller</strong>（全局可观测面）</td>
-                  <td><strong><code>1027</code></strong></td>
-                  <td>显式 <strong><code>2027</code></strong>（自动兜底 <code>1037</code>；Docker 多容器自动 <code>2027</code>）</td>
-                  <td><code>mindie-motor-controller-observability-service</code><br /><code>NodePort</code> → <strong><code>31027</code></strong></td>
-                  <td>HTTP / HTTPS（支持 <code>X-Motor-Management-Key</code>）</td>
+                  <td>运维端 / Prometheus / Kubelet<span class="cell-sub">→ <strong>Controller</strong>（全局可观测面）</span></td>
+                  <td><strong><code>1027</code></strong><span class="cell-sub">单容器显式 <strong><code>2027</code></strong>（自动兜底 <code>1037</code>；多容器自动 <code>2027</code>）</span></td>
+                  <td><code>mindie-motor-<wbr />controller-<wbr />observability-service</code><span class="cell-sub"><code>NodePort</code> → <strong><code>31027</code></strong></span></td>
+                  <td>HTTP / HTTPS<span class="cell-sub">支持 <code>X-Motor-<wbr />Management-Key</code></span></td>
                   <td>Controller 三大探针；汇总抓取 Coordinator <code>:1027</code> 与 KV Conductor <code>:13333</code> 指标，提供全局拓扑与告警中心</td>
                 </tr>
                 <tr>
-                  <td><strong>Controller</strong> / 本地 <code>prestop.py</code></td>
-                  <td><strong>NodeManager</strong>（引擎容器守护）</td>
-                  <td><strong><code>1026</code></strong></td>
-                  <td>显式 P: <strong><code>3026</code></strong> / D: <strong><code>4026</code></strong>（自动兜底 <code>1046+</code>）</td>
-                  <td>走各 Engine Pod IP 直连（无独立 Service）</td>
+                  <td><strong>Controller</strong> / 本地 <code>prestop.py</code><span class="cell-sub">→ <strong>NodeManager</strong>（引擎容器守护）</span></td>
+                  <td><strong><code>1026</code></strong><span class="cell-sub">单容器显式 P: <strong><code>3026</code></strong> / D: <strong><code>4026</code></strong>（自动兜底 <code>1046+</code>）</span></td>
+                  <td>走各 Engine Pod IP 直连<span class="cell-sub">无独立 Service</span></td>
                   <td>HTTP / HTTPS</td>
-                  <td>接收 Controller <code>POST /node-manager/start</code> 动态组网启动指令；退出前 <code>prestop.py</code> 调用暂停接单与可选热 KV 排空迁移</td>
+                  <td>接收 Controller <code>POST /<wbr />node-manager/<wbr />start</code> 动态组网启动指令；退出前 <code>prestop.py</code> 调用暂停接单与可选热 KV 排空迁移</td>
                 </tr>
                 <tr class="highlight-tr">
-                  <td><strong>Coordinator</strong> / 本地 <strong>NodeManager</strong></td>
-                  <td><strong>vLLM / SGLang Engine</strong>（业务口）</td>
-                  <td><strong><code>10000 + dp_rank</code></strong> (<code>base_port</code>)</td>
-                  <td>P: <code>10000+</code><br />D: <strong><code>11000+</code></strong></td>
+                  <td><strong>Coordinator</strong> / 本地 <strong>NodeManager</strong><span class="cell-sub">→ <strong>vLLM / SGLang Engine</strong>（业务口）</span></td>
+                  <td><strong><code>10000 + dp_rank</code></strong> (<code>base_port</code>)<span class="cell-sub">单容器 P: <code>10000+</code> / D: <strong><code>11000+</code></strong></span></td>
                   <td>走各 Engine Pod IP 直连</td>
                   <td>HTTP</td>
-                  <td>Coordinator 直连指定 DP 端口下发 Prefill（<code>max_tokens=1</code>）与 Decode 流式生成；NodeManager 轮询本地 <code>GET /health</code></td>
+                  <td>Coordinator 直连指定 DP 端口下发 Prefill（<code>max_<wbr />tokens=<wbr />1</code>）与 Decode 流式生成；NodeManager 轮询本地 <code>GET /health</code></td>
                 </tr>
                 <tr>
-                  <td><strong>vLLM</strong> 主 DP0 / 跨机 Master</td>
-                  <td><strong>vLLM</strong> 同实例各 DP / 跨机节点</td>
-                  <td>DP RPC: <strong><code>9000</code></strong><br />跨机 Master: <strong><code>7060</code></strong></td>
-                  <td>P RPC: <code>9000</code><br />D RPC: <strong><code>9100</code></strong></td>
+                  <td><strong>vLLM</strong> 主 DP0 / 跨机 Master<span class="cell-sub">→ <strong>vLLM</strong> 同实例各 DP / 跨机节点</span></td>
+                  <td>DP RPC: <strong><code>9000</code></strong> · 跨机: <strong><code>7060</code></strong><span class="cell-sub">单容器 P RPC: <code>9000</code> / D RPC: <strong><code>9100</code></strong></span></td>
                   <td>同 Pod 内或跨 Engine Pod IP 直连</td>
-                  <td>ZMQ / TCP PyTorch Distributed</td>
+                  <td>ZMQ / TCP<span class="cell-sub">PyTorch Distributed</span></td>
                   <td>Data Parallel 组内状态协调同步（支持 DP 缩容时另用 <code>29500+</code>）与跨机分布式 Rendezvous 握手</td>
                 </tr>
                 <tr>
-                  <td><strong>Decode Engine</strong></td>
-                  <td><strong>Prefill Engine</strong>（PD KV 传输）</td>
-                  <td><strong><code>kv_port ~ kv_port+卡数</code></strong>（常配 <code>20001</code>）</td>
-                  <td>P: <code>20001+</code><br />D: <strong><code>20101+</code></strong></td>
+                  <td><strong>Decode Engine</strong><span class="cell-sub">→ <strong>Prefill Engine</strong>（PD KV 传输）</span></td>
+                  <td><strong><code>kv_port ~ kv_port+卡数</code></strong>（常配 <code>20001</code>）<span class="cell-sub">单容器 P: <code>20001+</code> / D: <strong><code>20101+</code></strong></span></td>
                   <td>跨 Engine Pod IP / 昇腾高速网络直连</td>
-                  <td>TCP 握手 + <strong>HCCS / RoCE / RDMA / UB</strong></td>
+                  <td>TCP 握手<span class="cell-sub"><strong>HCCS / RoCE / RDMA / UB</strong></span></td>
                   <td><code>MooncakeConnectorV1</code> / <code>MultiConnector</code> 点对点将 Prefill 算好的 KV Cache 高速拉取至 Decode 卡 HBM</td>
                 </tr>
                 <tr>
-                  <td><strong>KV Conductor</strong></td>
-                  <td><strong>Prefill / Union Engine</strong>（事件流）</td>
-                  <td>实时: <strong><code>5557 + dp_rank</code></strong><br />重放: <strong><code>6667 + dp_rank</code></strong></td>
-                  <td><code>5557+</code> / <code>6667+</code></td>
+                  <td><strong>KV Conductor</strong><span class="cell-sub">→ <strong>Prefill / Union Engine</strong>（事件流）</span></td>
+                  <td>实时: <strong><code>5557 + dp_rank</code></strong><br />重放: <strong><code>6667 + dp_rank</code></strong><span class="cell-sub">单容器：<code>5557+</code> / <code>6667+</code></span></td>
                   <td>KV Conductor 主动连各 Engine Pod IP</td>
-                  <td><strong>ZMQ</strong>（<code>5557</code> PUB/SUB；<code>6667</code> ROUTER/DEALER）</td>
+                  <td><strong>ZMQ</strong><span class="cell-sub"><code>5557</code> PUB/SUB；<code>6667</code> ROUTER/<wbr />DEALER</span></td>
                   <td>vLLM 实时广播本卡 HBM <code>BlockStored</code> / <code>BlockRemoved</code> 事件，驱动 KV Conductor 更新全局前缀树</td>
                 </tr>
                 <tr>
-                  <td><strong>Coordinator</strong> / <strong>Controller</strong></td>
-                  <td><strong>KV Conductor</strong></td>
-                  <td><strong><code>13333</code></strong></td>
-                  <td><code>13333</code></td>
-                  <td><code>kv-conductor</code><br /><code>ClusterIP</code></td>
-                  <td>HTTP（MsgPack / JSON）</td>
+                  <td><strong>Coordinator</strong> / <strong>Controller</strong><span class="cell-sub">→ <strong>KV Conductor</strong></span></td>
+                  <td><strong><code>13333</code></strong><span class="cell-sub">单容器：<code>13333</code></span></td>
+                  <td><code>kv-conductor</code><span class="cell-sub"><code>ClusterIP</code></span></td>
+                  <td>HTTP<span class="cell-sub">MsgPack / JSON</span></td>
                   <td>注册 DP 端点 <code>/register</code>、前缀最长匹配打分查询 <code>/query</code>、查看已挂树节点 <code>/workers</code>、指标 <code>/metrics</code></td>
                 </tr>
                 <tr>
-                  <td><strong>vLLM Engine</strong> / Kubelet 探针</td>
-                  <td><strong>KV Cache Store</strong>（DRAM 共享池）</td>
-                  <td>Master: <strong><code>50088</code></strong><br />ConfigStore: <strong><code>50089</code></strong><br />Metrics: <strong><code>50090</code></strong></td>
-                  <td><code>50088 / 50089 / 50090</code></td>
-                  <td><code>mindie-motor-kvs-master</code><br /><code>ClusterIP</code></td>
-                  <td>TCP / RDMA / UB + HTTP (<code>:50090</code>)</td>
-                  <td>MemCache / Mooncake 全局内存池块索引注册与高速读写；<code>probe.py</code> 以 3s 短超时探 <code>:50090/livez</code>（回退 <code>/health</code>）</td>
+                  <td><strong>vLLM Engine</strong> / Kubelet 探针<span class="cell-sub">→ <strong>KV Cache Store</strong>（DRAM 共享池）</span></td>
+                  <td>Master: <strong><code>50088</code></strong> · Config: <strong><code>50089</code></strong> · Metrics: <strong><code>50090</code></strong><span class="cell-sub">单容器：<code>50088 / 50089 / 50090</code></span></td>
+                  <td><code>mindie-motor-<wbr />kvs-master</code><span class="cell-sub"><code>ClusterIP</code></span></td>
+                  <td>TCP / RDMA / UB<span class="cell-sub">+ HTTP (<code>:50090</code>)</span></td>
+                  <td>MemCache / Mooncake 全局内存池块索引注册与高速读写；<code>probe.py</code> 以 3s 短超时探 <code>:50090/<wbr />livez</code>（回退 <code>/health</code>）</td>
                 </tr>
                 <tr>
-                  <td><strong>SGLang Engine</strong></td>
-                  <td><strong>MF Store</strong>（仅 SGLang 启用）</td>
-                  <td><strong><code>50089</code></strong></td>
-                  <td><code>50089</code></td>
-                  <td><code>mf-store</code>（Headless <code>ClusterIP: None</code>）</td>
+                  <td><strong>SGLang Engine</strong><span class="cell-sub">→ <strong>MF Store</strong>（仅 SGLang 启用）</span></td>
+                  <td><strong><code>50089</code></strong><span class="cell-sub">单容器：<code>50089</code></span></td>
+                  <td><code>mf-store</code><span class="cell-sub">Headless <code>ClusterIP: None</code></span></td>
                   <td>TCP</td>
-                  <td><code>engine_type="sglang"</code> 时的 MemFabric Store PD 分离 KV 传输协调服务</td>
+                  <td><code>engine_<wbr />type="sglang"</code> 时的 MemFabric Store PD 分离 KV 传输协调服务</td>
                 </tr>
                 <tr>
-                  <td><strong>Controller</strong> / <strong>Coordinator</strong></td>
-                  <td><strong>ETCD</strong>（可选主备高可用）</td>
-                  <td><strong><code>2379</code></strong></td>
-                  <td><code>2379</code></td>
-                  <td>默认 <code>etcd.default.svc.cluster.local</code></td>
-                  <td>gRPC / TLS (<code>etcd_tls_config</code>)</td>
-                  <td>开启 <code>standby_config.enable_master_standby: true</code> 时的主备选主锁（Leader Election）与元数据持久化</td>
+                  <td><strong>Controller</strong> / <strong>Coordinator</strong><span class="cell-sub">→ <strong>ETCD</strong>（可选主备高可用）</span></td>
+                  <td><strong><code>2379</code></strong><span class="cell-sub">单容器：<code>2379</code></span></td>
+                  <td>默认 <code>etcd.<wbr />default.<wbr />svc.<wbr />cluster.<wbr />local</code></td>
+                  <td>gRPC / TLS<span class="cell-sub"><code>etcd_<wbr />tls_<wbr />config</code></span></td>
+                  <td>开启 <code>standby_<wbr />config.<wbr />enable_<wbr />master_<wbr />standby: true</code> 时的主备选主锁（Leader Election）与元数据持久化</td>
                 </tr>
               </tbody>
             </table>
@@ -840,57 +806,57 @@ kubectl exec -it &lt;pod-name&gt; -n mindie-motor -- bash</code></pre>
                 <tr class="highlight-tr">
                   <td><code>deploy.py</code></td>
                   <td>K8s 主入口</td>
-                  <td><strong>精确参数拼写（注意短横线与下划线区分！）</strong>：<br />• 配置指定：<code>--config_dir</code>（别名 <code>--dir</code>），或成对传 <code>--user_config_path</code> (<code>--config</code>) + <code>--env_config_path</code> (<code>--env</code>)；<strong>无参直接运行 <code>python3 deploy.py</code> 自动进入交互式 TUI 向导</strong>。<br />• 预检与部署控制：<code>--dry-run</code>（短横线！仅校验并生成 <code>output_yamls/</code>，不改 shell 不调 <code>kubectl</code>）、<code>--skip-check</code>（短横线！跳过未配推理 TLS 与管理 API Key 的安全拦截）、<code>--auto_log_collect</code>（下划线！部署后自动后台采日志）、<code>--nostep</code>（关闭 tqdm 启动进度条）。<br />• 在线运维变更：<code>--update_config</code>（下划线！按白名单刷新 <code>motor-config</code> ConfigMap）、<code>--update_instance_num</code>（下划线！按差值在线扩缩实例数）、<code>--update_scaling_policy &lt;FILE&gt;</code>（更新弹性策略）。<br />• 配置转换子模式：<code>--mode general_config</code> + <code>--deploy-scenario {separate,hybrid}</code> + <code>--hardware-type {A2,A3}</code> + 可选 <code>--weight-path</code> / <code>--image-name</code>。</td>
+                  <td><strong>精确参数拼写（注意短横线与下划线区分！）</strong>：<br />• 配置指定：<code>--config_<wbr />dir</code>（别名 <code>--dir</code>），或成对传 <code>--user_<wbr />config_<wbr />path</code> (<code>--config</code>) + <code>--env_<wbr />config_<wbr />path</code> (<code>--env</code>)；<strong>无参直接运行 <code>python3 deploy.py</code> 自动进入交互式 TUI 向导</strong>。<br />• 预检与部署控制：<code>--dry-run</code>（短横线！仅校验并生成 <code>output_<wbr />yamls/<wbr /></code>，不改 shell 不调 <code>kubectl</code>）、<code>--skip-check</code>（短横线！跳过未配推理 TLS 与管理 API Key 的安全拦截）、<code>--auto_<wbr />log_<wbr />collect</code>（下划线！部署后自动后台采日志）、<code>--nostep</code>（关闭 tqdm 启动进度条）。<br />• 在线运维变更：<code>--update_<wbr />config</code>（下划线！按白名单刷新 <code>motor-config</code> ConfigMap）、<code>--update_<wbr />instance_<wbr />num</code>（下划线！按差值在线扩缩实例数）、<code>--update_<wbr />scaling_<wbr />policy &lt;FILE&gt;</code>（更新弹性策略）。<br />• 配置转换子模式：<code>--mode general_<wbr />config</code> + <code>--deploy-scenario {separate,hybrid}</code> + <code>--hardware-type {A2,A3}</code> + 可选 <code>--weight-path</code> / <code>--image-name</code>。</td>
                 </tr>
                 <tr class="highlight-tr">
-                  <td><code>docker_deploy.py</code></td>
+                  <td><code>docker_<wbr />deploy.<wbr />py</code></td>
                   <td>Docker 主入口</td>
-                  <td>支持 4 种工作流：① <strong>宿主机一键建容器并前台启服</strong>（省略 <code>--create/--start</code>，传 <code>--config_dir</code>、<code>--container-name</code>、<code>--pod-ip</code>、<code>--nic-name</code> 及可选 <code>--devices</code> / <code>--role</code>）；② <strong><code>--create</code></strong> 仅按硬件模板创建常驻容器；③ <strong><code>--start</code></strong> 在容器内原地拉起进程树并由 PTY 接管日志与 <code>Ctrl+C</code> 两阶段回收；④ <strong><code>--show-commands</code></strong> 自动解析 <code>user_config.json</code> 打印多机完整执行命令清单。同机多引擎容器支持传 <code>--node-manager-port</code>、<code>--data-parallel-rpc-port</code>、<code>--kv-port</code>、<code>--base-port</code> 免改 JSON 覆盖端口。</td>
+                  <td>支持 4 种工作流：① <strong>宿主机一键建容器并前台启服</strong>（省略 <code>--create/<wbr />--start</code>，传 <code>--config_<wbr />dir</code>、<code>--container-name</code>、<code>--pod-ip</code>、<code>--nic-name</code> 及可选 <code>--devices</code> / <code>--role</code>）；② <strong><code>--create</code></strong> 仅按硬件模板创建常驻容器；③ <strong><code>--start</code></strong> 在容器内原地拉起进程树并由 PTY 接管日志与 <code>Ctrl+C</code> 两阶段回收；④ <strong><code>--show-commands</code></strong> 自动解析 <code>user_<wbr />config.<wbr />json</code> 打印多机完整执行命令清单。同机多引擎容器支持传 <code>--node-manager-port</code>、<code>--data-parallel-rpc-port</code>、<code>--kv-port</code>、<code>--base-port</code> 免改 JSON 覆盖端口。</td>
                 </tr>
                 <tr>
                   <td><code>delete.sh</code></td>
                   <td>K8s 卸载清理</td>
-                  <td><strong>注意：<code>deploy.py</code> 没有 <code>--delete</code> 参数！</strong>卸载标准 K8s 部署必须执行 <code>bash ./delete.sh &lt;namespace&gt; [service_id]</code>：按序逆向 <code>kubectl delete -f output_yamls/</code> → 最多等 30s 让 Pod 走完 <code>preStop</code> 并兜底清理卡死 <code>Terminating</code> 的 Pod → 删除 <code>motor-config</code> ConfigMap → 自动清除写入本地 <code>startup/*.sh</code> 的临时环境变量函数块。</td>
+                  <td><strong>注意：<code>deploy.py</code> 没有 <code>--delete</code> 参数！</strong>卸载标准 K8s 部署必须执行 <code>bash ./delete.sh &lt;namespace&gt; [service_id]</code>：按序逆向 <code>kubectl delete -f output_<wbr />yamls/<wbr /></code> → 最多等 30s 让 Pod 走完 <code>preStop</code> 并兜底清理卡死 <code>Terminating</code> 的 Pod → 删除 <code>motor-config</code> ConfigMap → 自动清除写入本地 <code>startup/*.sh</code> 的临时环境变量函数块。</td>
                 </tr>
                 <tr>
-                  <td><code>show_log.sh</code> &amp;<br /><code>log_collect/*</code></td>
+                  <td><code>show_log.sh</code> &amp;<br /><code>log_<wbr />collect/<wbr />*</code></td>
                   <td>K8s 日志归集</td>
-                  <td>读取 <code>log_collect/log_config.ini</code> 中的 <code>name_space</code>，后台运行 <code>log_monitor.py</code> 自动发现该命名空间下所有角色 Pod 并将日志持续归集到本地 <code>log_collect/log/</code> 目录。</td>
+                  <td>读取 <code>log_<wbr />collect/<wbr />log_<wbr />config.<wbr />ini</code> 中的 <code>name_space</code>，后台运行 <code>log_<wbr />monitor.<wbr />py</code> 自动发现该命名空间下所有角色 Pod 并将日志持续归集到本地 <code>log_<wbr />collect/<wbr />log/<wbr /></code> 目录。</td>
                 </tr>
                 <tr>
-                  <td><code>coordinator-only.sh</code> &amp;<br /><code>slurm_deploy.py</code></td>
+                  <td><code>coordinator-only.<wbr />sh</code> &amp;<br /><code>slurm_<wbr />deploy.<wbr />py</code></td>
                   <td>专项环境入口</td>
-                  <td>• <code>coordinator-only.sh</code>：不依赖 K8s 和 Controller，直接通过 <code>--prefill HOST:PORT --decode HOST:PORT</code> 生成静态路由表拉起单进程 Coordinator，适合快速联调已手工跑起来的 vLLM。<br />• <code>slurm_deploy.py</code> + <code>slurm_job.sh</code>：超算中心 Slurm 作业调度器多节点提交入口。</td>
+                  <td>• <code>coordinator-only.<wbr />sh</code>：不依赖 K8s 和 Controller，直接通过 <code>--prefill HOST:PORT --decode HOST:PORT</code> 生成静态路由表拉起单进程 Coordinator，适合快速联调已手工跑起来的 vLLM。<br />• <code>slurm_<wbr />deploy.<wbr />py</code> + <code>slurm_<wbr />job.<wbr />sh</code>：超算中心 Slurm 作业调度器多节点提交入口。</td>
                 </tr>
                 <tr>
-                  <td><code>config_tool/<br />vllm_to_motor.py</code></td>
+                  <td><code>config_<wbr />tool/<wbr /><br />vllm_<wbr />to_<wbr />motor.<wbr />py</code></td>
                   <td>配置转换器</td>
-                  <td>解析 <code>config_tool/input_vllm/</code>（或模板 <code>run_dp_template_*.sh</code>）中的原生 <code>vllm serve</code> 参数与环境变量，自动剥离由 NodeManager 动态注入的 IP/Rank/端口参数，生成合规的 <code>output_config/{user_config.json, env.json}</code>。</td>
+                  <td>解析 <code>config_<wbr />tool/<wbr />input_<wbr />vllm/<wbr /></code>（或模板 <code>run_<wbr />dp_<wbr />template_<wbr />*.sh</code>）中的原生 <code>vllm serve</code> 参数与环境变量，自动剥离由 NodeManager 动态注入的 IP/Rank/端口参数，生成合规的 <code>output_<wbr />config/<wbr />{user_<wbr />config.<wbr />json, env.json}</code>。</td>
                 </tr>
                 <tr>
-                  <td><code>lib/constant.py</code> &amp;<br /><code>lib/config_validator.py</code></td>
+                  <td><code>lib/<wbr />constant.<wbr />py</code> &amp;<br /><code>lib/<wbr />config_<wbr />validator.<wbr />py</code></td>
                   <td>常量与静态校验</td>
-                  <td>• <code>constant.py</code> 定义 <code>VALID_DEPLOY_MODES = ("rbg", "infer_service_set", "multi_deployment", "single_container")</code>、A2/A3/A5 硬件族、默认端口及各机型 <code>docker run</code> 模板。<br />• <code>config_validator.py</code> 执行部署前硬校验：拦截非法 <code>deploy_mode</code>、PD 分离与混部字段共存、实例数越界、KV 亲和缺 <code>kv_conductor_config</code>、非法保留标签等错误并给出可读提示。</td>
+                  <td>• <code>constant.py</code> 定义 <code>VALID_<wbr />DEPLOY_<wbr />MODES = ("rbg", "infer_<wbr />service_<wbr />set", "multi_<wbr />deployment", "single_<wbr />container")</code>、A2/A3/A5 硬件族、默认端口及各机型 <code>docker run</code> 模板。<br />• <code>config_<wbr />validator.<wbr />py</code> 执行部署前硬校验：拦截非法 <code>deploy_mode</code>、PD 分离与混部字段共存、实例数越界、KV 亲和缺 <code>kv_<wbr />conductor_<wbr />config</code>、非法保留标签等错误并给出可读提示。</td>
                 </tr>
                 <tr>
-                  <td><code>lib/generator/*.py</code><br />(11 个模块) &amp; <code>lib/rbg/*.py</code></td>
+                  <td><code>lib/<wbr />generator/<wbr />*.py</code><br />(11 个模块) &amp; <code>lib/rbg/*.py</code></td>
                   <td>YAML 渲染器</td>
-                  <td>含 <code>k8s_utils.py</code>、<code>controller.py</code>、<code>coordinator.py</code>、<code>engine.py</code>、<code>infer_service.py</code>、<code>single_container.py</code>、<code>kv_cache_store.py</code>、<code>kv_conductor.py</code>、<code>mf_store.py</code>、<code>render.py</code>、<code>storage.py</code> 以及 <code>rbg/{config,render,scaling,lifecycle,pods}.py</code>；配合 <code>service_identity.py</code>（多服务隔离）、<code>nodeport_allocator.py</code>（NodePort 冲突自动重分配）、<code>container_ipc.py</code>、<code>a5_host_nic.py</code> 完成全模式渲染与弹性扩缩。</td>
+                  <td>含 <code>k8s_<wbr />utils.<wbr />py</code>、<code>controller.<wbr />py</code>、<code>coordinator.<wbr />py</code>、<code>engine.py</code>、<code>infer_<wbr />service.<wbr />py</code>、<code>single_<wbr />container.<wbr />py</code>、<code>kv_<wbr />cache_<wbr />store.<wbr />py</code>、<code>kv_<wbr />conductor.<wbr />py</code>、<code>mf_store.py</code>、<code>render.py</code>、<code>storage.py</code> 以及 <code>rbg/{config,render,scaling,lifecycle,pods}.py</code>；配合 <code>service_<wbr />identity.<wbr />py</code>（多服务隔离）、<code>nodeport_<wbr />allocator.<wbr />py</code>（NodePort 冲突自动重分配）、<code>container_<wbr />ipc.<wbr />py</code>、<code>a5_<wbr />host_<wbr />nic.<wbr />py</code> 完成全模式渲染与弹性扩缩。</td>
                 </tr>
                 <tr>
-                  <td><code>yaml_template/*.yaml</code><br />(全部 10 份模板)</td>
+                  <td><code>yaml_<wbr />template/<wbr />*.yaml</code><br />(全部 10 份模板)</td>
                   <td>K8s 资源蓝本</td>
-                  <td>① <code>controller_template.yaml</code>（RBAC + Deployment + 1026/31027 双 Service）；② <code>coordinator_template.yaml</code>（Deployment + 31015/1026/31017 三 Service，支持注入 <code>vllm-render</code>）；③ <code>engine_template.yaml</code>（渲染为 <code>vllm-{e,p,d,u}&lt;idx&gt;</code>，带 NPU 资源、<code>/dev/shm</code> 与 <code>preStop</code>）；④ <code>infer_service_template.yaml</code>（单 <code>InferServiceSet</code> CR）；⑤ <code>rbg_template.yaml</code>（单 <code>RoleBasedGroup</code> CR + 8 Service）；⑥ <code>kv_cache_store_template.yaml</code>（<code>:50088</code>）；⑦ <code>kv_conductor_template.yaml</code>（<code>:13333</code>）；⑧ <code>mf_store_template.yaml</code>（<code>:50089</code>）；⑨ <code>single_container_template.yaml</code>（单 Pod 全合一）；⑩ <code>storage_pvc_template.yaml</code>（200Gi RWX PVC）。</td>
+                  <td>① <code>controller_<wbr />template.<wbr />yaml</code>（RBAC + Deployment + 1026/31027 双 Service）；② <code>coordinator_<wbr />template.<wbr />yaml</code>（Deployment + 31015/<wbr />1026/<wbr />31017 三 Service，支持注入 <code>vllm-render</code>）；③ <code>engine_<wbr />template.<wbr />yaml</code>（渲染为 <code>vllm-{e,p,d,u}&lt;idx&gt;</code>，带 NPU 资源、<code>/dev/shm</code> 与 <code>preStop</code>）；④ <code>infer_<wbr />service_<wbr />template.<wbr />yaml</code>（单 <code>InferServiceSet</code> CR）；⑤ <code>rbg_<wbr />template.<wbr />yaml</code>（单 <code>RoleBasedGroup</code> CR + 8 Service）；⑥ <code>kv_<wbr />cache_<wbr />store_<wbr />template.<wbr />yaml</code>（<code>:50088</code>）；⑦ <code>kv_<wbr />conductor_<wbr />template.<wbr />yaml</code>（<code>:13333</code>）；⑧ <code>mf_<wbr />store_<wbr />template.<wbr />yaml</code>（<code>:50089</code>）；⑨ <code>single_<wbr />container_<wbr />template.<wbr />yaml</code>（单 Pod 全合一）；⑩ <code>storage_<wbr />pvc_<wbr />template.<wbr />yaml</code>（200Gi RWX PVC）。</td>
                 </tr>
                 <tr>
-                  <td><code>startup/boot.sh</code>、<br /><code>common.sh</code> &amp; <code>roles/*.sh</code></td>
+                  <td><code>startup/<wbr />boot.<wbr />sh</code>、<br /><code>common.sh</code> &amp; <code>roles/*.sh</code></td>
                   <td>容器内启动链</td>
-                  <td><code>boot.sh</code> 加载 <code>common.sh</code> 初始化 CANN、后台 10s 配置同步器、<code>jemalloc</code> 与日志路径后，按 <code>$ROLE</code> 分发至 9 个角色脚本：<code>controller.sh</code>、<code>coordinator.sh</code>、<code>coordinator_controller.sh</code>、<code>engine.sh</code>（计算卡号与网卡 → 生成 KV 池客户端配置如 <code>mmc-local-*.conf</code> 或 <code>kv_cache_store_config.json</code> → 调 <code>patch_apply.py</code> → 启动 <code>motor.node_manager.main</code>）、<code>all_combine_in_single_container.sh</code>（自动端口错位 + 多进程协同监管）、<code>kv_cache_store.sh</code>、<code>kv_conductor.sh</code>、<code>mf_store.sh</code>、<code>render.sh</code>。</td>
+                  <td><code>boot.sh</code> 加载 <code>common.sh</code> 初始化 CANN、后台 10s 配置同步器、<code>jemalloc</code> 与日志路径后，按 <code>$ROLE</code> 分发至 9 个角色脚本：<code>controller.<wbr />sh</code>、<code>coordinator.<wbr />sh</code>、<code>coordinator_<wbr />controller.<wbr />sh</code>、<code>engine.sh</code>（计算卡号与网卡 → 生成 KV 池客户端配置如 <code>mmc-local-*.conf</code> 或 <code>kv_<wbr />cache_<wbr />store_<wbr />config.<wbr />json</code> → 调 <code>patch_<wbr />apply.<wbr />py</code> → 启动 <code>motor.<wbr />node_<wbr />manager.<wbr />main</code>）、<code>all_<wbr />combine_<wbr />in_<wbr />single_<wbr />container.<wbr />sh</code>（自动端口错位 + 多进程协同监管）、<code>kv_<wbr />cache_<wbr />store.<wbr />sh</code>、<code>kv_<wbr />conductor.<wbr />sh</code>、<code>mf_store.sh</code>、<code>render.sh</code>。</td>
                 </tr>
                 <tr>
                   <td><code>probe/*</code> · <code>prestop/*</code> ·<br /><code>patch/*</code></td>
                   <td>探活、排空与补丁</td>
-                  <td>• <code>probe.py</code>：按角色执行 HTTP/HTTPS 探活（Controller/Coordinator 600s 慢启动容忍；<code>kv_store</code> MemCache 3s 短超时探测 <code>:50090/livez</code> 识别进程 <code>SIGSTOP</code> 假死）。<br />• <code>prestop.py</code>：停接新请求 → 每 3s 轮询引擎在途请求归零 → 可选触发热 KV 排空迁移。<br />• <code>patch_apply.py</code>：按镜像内实际 vLLM/vLLM-Ascend 版本幂等打入 <code>vllm_recompute</code>、<code>shuffle_safetensors</code>、<code>ascend_multi_connector</code>、<code>ascend_store_connector</code>、<code>container_snapshot</code> 5 项补丁（SGLang 自动跳过）。</td>
+                  <td>• <code>probe.py</code>：按角色执行 HTTP/HTTPS 探活（Controller/<wbr />Coordinator 600s 慢启动容忍；<code>kv_store</code> MemCache 3s 短超时探测 <code>:50090/<wbr />livez</code> 识别进程 <code>SIGSTOP</code> 假死）。<br />• <code>prestop.py</code>：停接新请求 → 每 3s 轮询引擎在途请求归零 → 可选触发热 KV 排空迁移。<br />• <code>patch_<wbr />apply.<wbr />py</code>：按镜像内实际 vLLM/<wbr />vLLM-Ascend 版本幂等打入 <code>vllm_<wbr />recompute</code>、<code>shuffle_<wbr />safetensors</code>、<code>ascend_<wbr />multi_<wbr />connector</code>、<code>ascend_<wbr />store_<wbr />connector</code>、<code>container_<wbr />snapshot</code> 5 项补丁（SGLang 自动跳过）。</td>
                 </tr>
               </tbody>
             </table>
@@ -938,40 +904,40 @@ kubectl exec -it &lt;pod-name&gt; -n mindie-motor -- bash</code></pre>
                   <td>固定填 <code>"v2.0"</code>。</td>
                 </tr>
                 <tr class="highlight-tr">
-                  <td><code>motor_deploy_config</code></td>
+                  <td><code>motor_<wbr />deploy_<wbr />config</code></td>
                   <td><strong>必填</strong></td>
                   <td>全局编排模式、实例规模、单 Pod 卡数、镜像、权重与 K8s 端口/存储</td>
-                  <td>• <strong>基础环境</strong>：<code>job_id</code>（对应 K8s <strong>Namespace</strong>，为空时默认 <code>"mindie-motor"</code>）；<code>hardware_type</code>（<code>"800I_A2"</code> / <code>"800T_A2"</code> / <code>"800I_A3"</code> / <code>"800T_A3"</code> / <code>"Ascend950"</code> / <code>"Ascend950-Pod16"</code>）；<code>image_name</code>（容器镜像 Tag）；<code>weight_mount_path</code>（宿主机/共享存储权重挂载父目录）；<code>dshm_size</code>（<code>/dev/shm</code> 大小，默认 <code>"16Gi"</code>，多卡大模型推荐 <code>"32Gi"</code>~<code>"64Gi"</code>）。<br />• <strong>容器编排模式 <code>deploy_mode</code>（<code>v3.3.0</code> 严格仅 4 个合法值）</strong>：<strong><code>"infer_service_set"</code></strong>（默认，MindCluster 生产推荐）、<strong><code>"multi_deployment"</code></strong>（原生 K8s 多 Deployment；<strong>注意老版 <code>v3.2.0</code> 曾写作 <code>"multi_deployment_yaml"</code></strong>）、<strong><code>"rbg"</code></strong>（K8s RoleBasedGroup）、<strong><code>"single_container"</code></strong>（单容器全角色合设）。<br />• <strong>实例与卡数拓扑（PD 分离 vs PD 混部二选一互斥！）</strong>：<br />&nbsp;&nbsp;- PD 分离：<code>p_instances_num</code> / <code>d_instances_num</code>（实例个数）、<code>single_p_instance_pod_num</code> / <code>single_d_instance_pod_num</code>（单实例跨几个 Pod，单机填 <code>1</code>，2 机跨机实例填 <code>2</code>）、<code>p_pod_npu_num</code> / <code>d_pod_npu_num</code>（每 Pod 占几张 NPU 卡）；多模态可选 <code>e_instances_num</code> 等。<br />&nbsp;&nbsp;- PD 混部：<code>hybrid_instances_num</code>、<code>single_hybrid_instance_pod_num</code>、<code>hybrid_pod_npu_num</code>。<br />• <strong>K8s 可选增强</strong>：<code>coordinator_infer_node_port</code> (<code>31015</code>)、<code>coordinator_obs_node_port</code> (<code>31017</code>)、<code>controller_observability_node_port</code> (<code>31027</code>)；各角色 <code>*_node_selector</code>；同 Namespace 多服务隔离 <code>enable_multi_service: true</code> + <code>service_id</code>；安全证书 <code>tls_config</code>；动态 PVC <code>storage</code>；Docker 多机自动发现 <code>service_discovery_config.probe_ips</code>。</td>
+                  <td>• <strong>基础环境</strong>：<code>job_id</code>（对应 K8s <strong>Namespace</strong>，为空时默认 <code>"mindie-motor"</code>）；<code>hardware_<wbr />type</code>（<code>"800I_A2"</code> / <code>"800T_A2"</code> / <code>"800I_A3"</code> / <code>"800T_A3"</code> / <code>"Ascend950"</code> / <code>"Ascend950-Pod16"</code>）；<code>image_name</code>（容器镜像 Tag）；<code>weight_<wbr />mount_<wbr />path</code>（宿主机/共享存储权重挂载父目录）；<code>dshm_size</code>（<code>/dev/shm</code> 大小，默认 <code>"16Gi"</code>，多卡大模型推荐 <code>"32Gi"</code>~<code>"64Gi"</code>）。<br />• <strong>容器编排模式 <code>deploy_mode</code>（<code>v3.3.0</code> 严格仅 4 个合法值）</strong>：<strong><code>"infer_<wbr />service_<wbr />set"</code></strong>（默认，MindCluster 生产推荐）、<strong><code>"multi_<wbr />deployment"</code></strong>（原生 K8s 多 Deployment；<strong>注意老版 <code>v3.2.0</code> 曾写作 <code>"multi_<wbr />deployment_<wbr />yaml"</code></strong>）、<strong><code>"rbg"</code></strong>（K8s RoleBasedGroup）、<strong><code>"single_<wbr />container"</code></strong>（单容器全角色合设）。<br />• <strong>实例与卡数拓扑（PD 分离 vs PD 混部二选一互斥！）</strong>：<br />&nbsp;&nbsp;- PD 分离：<code>p_<wbr />instances_<wbr />num</code> / <code>d_<wbr />instances_<wbr />num</code>（实例个数）、<code>single_<wbr />p_<wbr />instance_<wbr />pod_<wbr />num</code> / <code>single_<wbr />d_<wbr />instance_<wbr />pod_<wbr />num</code>（单实例跨几个 Pod，单机填 <code>1</code>，2 机跨机实例填 <code>2</code>）、<code>p_<wbr />pod_<wbr />npu_<wbr />num</code> / <code>d_<wbr />pod_<wbr />npu_<wbr />num</code>（每 Pod 占几张 NPU 卡）；多模态可选 <code>e_<wbr />instances_<wbr />num</code> 等。<br />&nbsp;&nbsp;- PD 混部：<code>hybrid_<wbr />instances_<wbr />num</code>、<code>single_<wbr />hybrid_<wbr />instance_<wbr />pod_<wbr />num</code>、<code>hybrid_<wbr />pod_<wbr />npu_<wbr />num</code>。<br />• <strong>K8s 可选增强</strong>：<code>coordinator_<wbr />infer_<wbr />node_<wbr />port</code> (<code>31015</code>)、<code>coordinator_<wbr />obs_<wbr />node_<wbr />port</code> (<code>31017</code>)、<code>controller_<wbr />observability_<wbr />node_<wbr />port</code> (<code>31027</code>)；各角色 <code>*_<wbr />node_<wbr />selector</code>；同 Namespace 多服务隔离 <code>enable_<wbr />multi_<wbr />service: true</code> + <code>service_id</code>；安全证书 <code>tls_config</code>；动态 PVC <code>storage</code>；Docker 多机自动发现 <code>service_<wbr />discovery_<wbr />config.<wbr />probe_<wbr />ips</code>。</td>
                 </tr>
                 <tr>
-                  <td><code>motor_controller_config</code></td>
+                  <td><code>motor_<wbr />controller_<wbr />config</code></td>
                   <td><strong>必填</strong></td>
                   <td>集群控制面（注册心跳、实例组装、容错与主备 HA）</td>
-                  <td>• <code>controller_api_host</code>、<code>controller_api_port</code>（默认 <code>1026</code>，单容器显式错位改 <code>2026</code>）、<code>observability_api_port</code>（默认 <code>1027</code>，单容器改 <code>2027</code>）。<br />• 故障容错：<code>enable_fault_tolerance</code> 与 <code>strategy_center</code>（灵衢网络恢复、<code>enable_scale_p2d</code> 缩 P 保 D、MindCluster 重调度）。<br />• 主备与日志：<code>standby_config</code>（<code>enable_master_standby</code>）+ <code>etcd_config</code>（<code>:2379</code>）；<code>logging_config</code>（支持 10s 热更新调日志级别）。</td>
+                  <td>• <code>controller_<wbr />api_<wbr />host</code>、<code>controller_<wbr />api_<wbr />port</code>（默认 <code>1026</code>，单容器显式错位改 <code>2026</code>）、<code>observability_<wbr />api_<wbr />port</code>（默认 <code>1027</code>，单容器改 <code>2027</code>）。<br />• 故障容错：<code>enable_<wbr />fault_<wbr />tolerance</code> 与 <code>strategy_<wbr />center</code>（灵衢网络恢复、<code>enable_<wbr />scale_<wbr />p2d</code> 缩 P 保 D、MindCluster 重调度）。<br />• 主备与日志：<code>standby_<wbr />config</code>（<code>enable_<wbr />master_<wbr />standby</code>）+ <code>etcd_config</code>（<code>:2379</code>）；<code>logging_<wbr />config</code>（支持 10s 热更新调日志级别）。</td>
                 </tr>
                 <tr class="highlight-tr">
-                  <td><code>motor_coordinator_config</code></td>
+                  <td><code>motor_<wbr />coordinator_<wbr />config</code></td>
                   <td><strong>必填</strong></td>
                   <td>数据面推理网关（OpenAI 接口、P/D 调度路由、分词卸载与限流鉴权）</td>
-                  <td>• <strong><code>api_config</code></strong>：<code>coordinator_api_infer_port</code> (<code>1025</code>)、<code>coordinator_api_mgmt_port</code> (<code>1026</code>)、<code>coordinator_obs_port</code> (<code>1027</code>)。<br />• <strong><code>scheduler_config</code></strong>：<br />&nbsp;&nbsp;- <code>deploy_mode</code>（<strong>推理路由拓扑，切勿与顶层编排 <code>deploy_mode</code> 混淆！</strong>）：<code>"pd_separate"</code>（标准 PD 分离）、<code>"pd_disaggregation_single_container"</code>（单容器内 PD 分离）、<code>"cdp_separate"</code>、<code>"pd_hybrid"</code>（混部）、<code>"single_node"</code>。<br />&nbsp;&nbsp;- <code>prefill_scheduler_type</code> / <code>decode_scheduler_type</code>：<code>"load_balance"</code>（默认最少负载）、<code>"round_robin"</code>、<code>"kv_cache_affinity"</code>（Prefill 纯 HBM KV 亲和）。<br />&nbsp;&nbsp;- <code>kv_affinity</code>（开启 <code>kv_cache_affinity</code> 时配）：<code>conductor_service</code>（如 <code>"http://kv-conductor.mindie-motor.svc.cluster.local:13333"</code>）、<code>load_weight</code>（默认 <code>1.0</code>，<strong>叠加 MemCache 池化时推荐调小至 <code>0.1</code></strong>）、<code>hit_rate_threshold</code>、<code>timeout</code>。<br />• <strong>性能与安全</strong>：<code>render_config</code>（<code>enable</code>、<code>endpoint: "http://127.0.0.1:8100"</code>）、<code>inference_workers_config</code>（<code>num_workers</code>、<code>worker_metaserver_base_port: 12000</code>）、<code>request_limit</code>、<code>timeout_config</code>、<code>exception_config</code>、<code>api_key_config</code>、<code>mgmt_api_key_config</code>（<code>enable_api_key</code> + <code>api_key_file</code>）。</td>
+                  <td>• <strong><code>api_config</code></strong>：<code>coordinator_<wbr />api_<wbr />infer_<wbr />port</code> (<code>1025</code>)、<code>coordinator_<wbr />api_<wbr />mgmt_<wbr />port</code> (<code>1026</code>)、<code>coordinator_<wbr />obs_<wbr />port</code> (<code>1027</code>)。<br />• <strong><code>scheduler_<wbr />config</code></strong>：<br />&nbsp;&nbsp;- <code>deploy_mode</code>（<strong>推理路由拓扑，切勿与顶层编排 <code>deploy_mode</code> 混淆！</strong>）：<code>"pd_separate"</code>（标准 PD 分离）、<code>"pd_<wbr />disaggregation_<wbr />single_<wbr />container"</code>（单容器内 PD 分离）、<code>"cdp_<wbr />separate"</code>、<code>"pd_hybrid"</code>（混部）、<code>"single_node"</code>。<br />&nbsp;&nbsp;- <code>prefill_<wbr />scheduler_<wbr />type</code> / <code>decode_<wbr />scheduler_<wbr />type</code>：<code>"load_<wbr />balance"</code>（默认最少负载）、<code>"round_robin"</code>、<code>"kv_<wbr />cache_<wbr />affinity"</code>（Prefill 纯 HBM KV 亲和）。<br />&nbsp;&nbsp;- <code>kv_affinity</code>（开启 <code>kv_<wbr />cache_<wbr />affinity</code> 时配）：<code>conductor_<wbr />service</code>（如 <code>"http:<wbr />/<wbr />/<wbr />kv-conductor.<wbr />mindie-motor.<wbr />svc.<wbr />cluster.<wbr />local:13333"</code>）、<code>load_weight</code>（默认 <code>1.0</code>，<strong>叠加 MemCache 池化时推荐调小至 <code>0.1</code></strong>）、<code>hit_<wbr />rate_<wbr />threshold</code>、<code>timeout</code>。<br />• <strong>性能与安全</strong>：<code>render_<wbr />config</code>（<code>enable</code>、<code>endpoint: "http:<wbr />/<wbr />/<wbr />127.0.0.1:8100"</code>）、<code>inference_<wbr />workers_<wbr />config</code>（<code>num_workers</code>、<code>worker_<wbr />metaserver_<wbr />base_<wbr />port: 12000</code>）、<code>request_<wbr />limit</code>、<code>timeout_<wbr />config</code>、<code>exception_<wbr />config</code>、<code>api_<wbr />key_<wbr />config</code>、<code>mgmt_<wbr />api_<wbr />key_<wbr />config</code>（<code>enable_<wbr />api_<wbr />key</code> + <code>api_<wbr />key_<wbr />file</code>）。</td>
                 </tr>
                 <tr>
-                  <td><code>kv_cache_store_config</code></td>
+                  <td><code>kv_<wbr />cache_<wbr />store_<wbr />config</code></td>
                   <td>可选</td>
                   <td>跨实例全局 DRAM KV 缓存池（配了才拉起 <code>kv-store</code>）</td>
-                  <td><code>kv_connector_type</code>（<code>"Memcache"</code> / <code>"Mooncake"</code> / <code>"Yuanrong"</code>）、<code>deploy_pod</code>（默认 <code>true</code>）、<code>protocol</code>（<code>"tcp"</code> / <code>"rdma"</code> / <code>"ub"</code>）、<code>port</code> (<code>50088</code>)、<code>config_store_port</code> (<code>50089</code>)、<code>metrics_port</code> (<code>50090</code>)、淘汰高低水位 <code>evict_threshold_high / low</code>。</td>
+                  <td><code>kv_<wbr />connector_<wbr />type</code>（<code>"Memcache"</code> / <code>"Mooncake"</code> / <code>"Yuanrong"</code>）、<code>deploy_pod</code>（默认 <code>true</code>）、<code>protocol</code>（<code>"tcp"</code> / <code>"rdma"</code> / <code>"ub"</code>）、<code>port</code> (<code>50088</code>)、<code>config_<wbr />store_<wbr />port</code> (<code>50089</code>)、<code>metrics_<wbr />port</code> (<code>50090</code>)、淘汰高低水位 <code>evict_<wbr />threshold_<wbr />high / low</code>。</td>
                 </tr>
                 <tr>
-                  <td><code>kv_conductor_config</code></td>
+                  <td><code>kv_<wbr />conductor_<wbr />config</code></td>
                   <td>可选</td>
-                  <td>全集群 HBM 前缀索引服务（开 <code>kv_cache_affinity</code> 时必填）</td>
-                  <td><code>http_server_port</code>（默认 <strong><code>13333</code></strong>，必填）、GC 周期参数，以及 <code>model_configs</code> 数组：<code>model_path</code>（必须与 Engine <code>model_path</code> 严格一致）、<code>block_size</code>（必须与 vLLM <code>block-size</code> 一致，通常 <code>128</code>）；ZMQ 端点由生成器按 DP 数自动填充 <code>5557+dp</code> 与 <code>6667+dp</code>。</td>
+                  <td>全集群 HBM 前缀索引服务（开 <code>kv_<wbr />cache_<wbr />affinity</code> 时必填）</td>
+                  <td><code>http_<wbr />server_<wbr />port</code>（默认 <strong><code>13333</code></strong>，必填）、GC 周期参数，以及 <code>model_<wbr />configs</code> 数组：<code>model_path</code>（必须与 Engine <code>model_path</code> 严格一致）、<code>block_size</code>（必须与 vLLM <code>block-size</code> 一致，通常 <code>128</code>）；ZMQ 端点由生成器按 DP 数自动填充 <code>5557+dp</code> 与 <code>6667+dp</code>。</td>
                 </tr>
                 <tr class="highlight-tr">
-                  <td><code>motor_engine_prefill_config</code><br /><code>motor_engine_decode_config</code><br /><code>motor_engine_union_config</code></td>
+                  <td><code>motor_<wbr />engine_<wbr />prefill_<wbr />config</code><br /><code>motor_<wbr />engine_<wbr />decode_<wbr />config</code><br /><code>motor_<wbr />engine_<wbr />union_<wbr />config</code></td>
                   <td>按拓扑必填（分离填 P+D；混部填 Union）</td>
                   <td>各角色引擎的并行度、vLLM 透传参数与 NodeManager 端口配置</td>
-                  <td>• <code>engine_type</code>：<code>"vllm"</code>（默认）或 <code>"sglang"</code>（SGLang 另配顶层 <code>mf_store_config</code>；多模态可选 <code>motor_engine_encode_config</code>；弹性伸缩可选顶层 <code>scaling_policy</code>）。<br />• <strong><code>model_config</code></strong>：<code>model_name</code>（客户端请求 <code>model</code> 字段必须与此一致！）、<code>model_path</code>（容器内权重绝对路径，必须在 <code>weight_mount_path</code> 下）、<code>npu_mem_utils</code>（默认 <code>0.9</code>）、<code>prefill_parallel_config / decode_parallel_config / union_parallel_config</code>（<code>dp_size</code>, <code>tp_size</code>, <code>pp_size</code>, <code>ep_size</code>, <code>enable_ep</code>, <code>dp_rpc_port: 9000</code>）。<br />• <strong><code>engine_config</code></strong>：原样透传给 <code>vllm serve</code> 的键值字典，如 <code>max-model-len</code>、<code>max-num-seqs</code>、<code>max-num-batched-tokens</code>、<code>block-size</code>、<code>compilation-config</code>、<code>speculative-config</code>、<code>kv_transfer_config</code>（P 设 <code>"kv_role": "kv_producer"</code>，D 设 <code>"kv_consumer"</code>，混部设 <code>"kv_both"</code>，<code>"kv_port": "20001"</code>）、开启 KV 亲和时 P 端配 <code>kv-events-config</code>（ZMQ <code>5557/6667</code>）。<br />• <strong><code>motor_nodemanger_config</code>（注意源码键名少一个 <code>a</code>！）</strong>：<code>api_config.node_manager_port</code>（默认 <code>1026</code>，单容器 P 改 <code>3026</code> / D 改 <code>4026</code>）、<code>endpoint_config.base_port</code>（默认 <code>10000</code>，单容器 D 改 <code>11000</code>）、<code>vllm_startup_acceleration_config</code>。</td>
+                  <td>• <code>engine_type</code>：<code>"vllm"</code>（默认）或 <code>"sglang"</code>（SGLang 另配顶层 <code>mf_<wbr />store_<wbr />config</code>；多模态可选 <code>motor_<wbr />engine_<wbr />encode_<wbr />config</code>；弹性伸缩可选顶层 <code>scaling_<wbr />policy</code>）。<br />• <strong><code>model_<wbr />config</code></strong>：<code>model_name</code>（客户端请求 <code>model</code> 字段必须与此一致！）、<code>model_path</code>（容器内权重绝对路径，必须在 <code>weight_<wbr />mount_<wbr />path</code> 下）、<code>npu_<wbr />mem_<wbr />utils</code>（默认 <code>0.9</code>）、<code>prefill_<wbr />parallel_<wbr />config / decode_<wbr />parallel_<wbr />config / union_<wbr />parallel_<wbr />config</code>（<code>dp_size</code>, <code>tp_size</code>, <code>pp_size</code>, <code>ep_size</code>, <code>enable_ep</code>, <code>dp_<wbr />rpc_<wbr />port: 9000</code>）。<br />• <strong><code>engine_<wbr />config</code></strong>：原样透传给 <code>vllm serve</code> 的键值字典，如 <code>max-model-len</code>、<code>max-num-seqs</code>、<code>max-num-batched-tokens</code>、<code>block-size</code>、<code>compilation-config</code>、<code>speculative-config</code>、<code>kv_<wbr />transfer_<wbr />config</code>（P 设 <code>"kv_role": "kv_producer"</code>，D 设 <code>"kv_consumer"</code>，混部设 <code>"kv_both"</code>，<code>"kv_port": "20001"</code>）、开启 KV 亲和时 P 端配 <code>kv-events-config</code>（ZMQ <code>5557/6667</code>）。<br />• <strong><code>motor_<wbr />nodemanger_<wbr />config</code>（注意源码键名少一个 <code>a</code>！）</strong>：<code>api_<wbr />config.<wbr />node_<wbr />manager_<wbr />port</code>（默认 <code>1026</code>，单容器 P 改 <code>3026</code> / D 改 <code>4026</code>）、<code>endpoint_<wbr />config.<wbr />base_<wbr />port</code>（默认 <code>10000</code>，单容器 D 改 <code>11000</code>）、<code>vllm_<wbr />startup_<wbr />acceleration_<wbr />config</code>。</td>
                 </tr>
               </tbody>
             </table>
@@ -1062,99 +1028,99 @@ kubectl exec -it &lt;pod-name&gt; -n mindie-motor -- bash</code></pre>
               <tbody>
                 <tr class="highlight-tr">
                   <td><strong><code>PYTHONHASHSEED</code></strong></td>
-                  <td><code>motor_common_env</code></td>
+                  <td><code>motor_<wbr />common_<wbr />env</code></td>
                   <td><strong><code>"0"</code></strong></td>
-                  <td><strong>缓存与亲和生命线！</strong>Python 默认每次启动随机化哈希种子。开启 Prefix Caching、MemCache/Mooncake 池化或 HBM KV 亲和时，Coordinator、KV Conductor 与所有 vLLM DP 进程必须固定为同一个值 <code>"0"</code>，否则相同 Prompt 算出的 Block Hash 完全不同，命中率直接归零！</td>
+                  <td><strong>缓存与亲和生命线！</strong>Python 默认每次启动随机化哈希种子。开启 Prefix Caching、MemCache/<wbr />Mooncake 池化或 HBM KV 亲和时，Coordinator、KV Conductor 与所有 vLLM DP 进程必须固定为同一个值 <code>"0"</code>，否则相同 Prompt 算出的 Block Hash 完全不同，命中率直接归零！</td>
                 </tr>
                 <tr>
-                  <td><code>CANN_INSTALL_PATH</code></td>
-                  <td><code>motor_common_env</code></td>
-                  <td><code>"/usr/local/Ascend/ascend-toolkit"</code></td>
-                  <td>容器内昇腾 CANN 工具链安装路径，<code>common.sh:setup_ascend_env</code> 启动时自动 <code>source $CANN_INSTALL_PATH/set_env.sh</code>。</td>
+                  <td><code>CANN_<wbr />INSTALL_<wbr />PATH</code></td>
+                  <td><code>motor_<wbr />common_<wbr />env</code></td>
+                  <td><code>"/<wbr />usr/<wbr />local/<wbr />Ascend/<wbr />ascend-toolkit"</code></td>
+                  <td>容器内昇腾 CANN 工具链安装路径，<code>common.<wbr />sh:<wbr />setup_<wbr />ascend_<wbr />env</code> 启动时自动 <code>source $CANN_<wbr />INSTALL_<wbr />PATH/<wbr />set_<wbr />env.<wbr />sh</code>。</td>
                 </tr>
                 <tr>
-                  <td><code>MOTOR_LOG_ROOT_PATH</code></td>
-                  <td><code>motor_common_env</code></td>
-                  <td><code>"/root/ascend/log"</code></td>
+                  <td><code>MOTOR_<wbr />LOG_<wbr />ROOT_<wbr />PATH</code></td>
+                  <td><code>motor_<wbr />common_<wbr />env</code></td>
+                  <td><code>"/<wbr />root/<wbr />ascend/<wbr />log"</code></td>
                   <td>全组件运行日志落盘根目录；K8s 模式下自动在宿主机挂载同路径 <code>hostPath</code>，按 <code>&lt;job_id&gt;/&lt;role&gt;/&lt;pod&gt;</code> 归档。</td>
                 </tr>
                 <tr>
-                  <td><code>MOTOR_ENABLE_IPC_HOST</code></td>
-                  <td><code>motor_common_env</code></td>
+                  <td><code>MOTOR_<wbr />ENABLE_<wbr />IPC_<wbr />HOST</code></td>
+                  <td><code>motor_<wbr />common_<wbr />env</code></td>
                   <td><code>"0"</code> 或 <code>"1"</code></td>
-                  <td>设为 <code>"1"</code> 时自动为 Engine 开启 K8s <code>hostIPC: true</code> / Docker <code>--ipc=host</code>，用于同机跨容器 POSIX/System V 共享内存零拷贝场景。</td>
+                  <td>设为 <code>"1"</code> 时自动为 Engine 开启 K8s <code>hostIPC: true</code> / Docker <code>--ipc=host</code>，用于同机跨容器 POSIX/<wbr />System V 共享内存零拷贝场景。</td>
                 </tr>
                 <tr>
-                  <td><code>HCCL_BUFFSIZE</code></td>
+                  <td><code>HCCL_<wbr />BUFFSIZE</code></td>
                   <td><code>engine_*_env</code></td>
                   <td><code>"256"</code> ~ <code>"1024"</code></td>
                   <td>昇腾集合通信库（HCCL）单通信域共享缓存大小（单位 MB）。DeepSeek 等大 EP（16~64 卡 All2All）常需 <code>500~1024</code>；注意调得过大会挤占单卡可用于 KV Cache 的剩余 HBM 显存。</td>
                 </tr>
                 <tr>
-                  <td><code>HCCL_CONNECT_TIMEOUT</code></td>
+                  <td><code>HCCL_<wbr />CONNECT_<wbr />TIMEOUT</code></td>
                   <td><code>engine_*_env</code></td>
                   <td><code>"1800"</code> ~ <code>"3600"</code></td>
                   <td>跨卡/跨机 HCCL 通信域首次建链握手超时秒数。千亿模型分片加载权重与图编译耗时较长，建议不低于 <code>1800</code>（30 分钟）。</td>
                 </tr>
                 <tr>
-                  <td><code>HCCL_EXEC_TIMEOUT</code></td>
+                  <td><code>HCCL_<wbr />EXEC_<wbr />TIMEOUT</code></td>
                   <td><code>engine_*_env</code></td>
                   <td><code>"1800"</code> ~ <code>"3600"</code></td>
                   <td>HCCL 集合通信算子执行看门狗超时秒数，防止超长上下文 Prefill 高峰排队期间触发远端通信卡误报超时中断。</td>
                 </tr>
                 <tr>
-                  <td><code>HCCL_OP_EXPANSION_MODE</code></td>
+                  <td><code>HCCL_<wbr />OP_<wbr />EXPANSION_<wbr />MODE</code></td>
                   <td><code>engine_*_env</code></td>
                   <td><code>"AIV"</code></td>
                   <td>将集合通信算子展开卸载到昇腾 AI Vector 核上执行，减少通信对矩阵计算 AI Cube 核的争抢。</td>
                 </tr>
                 <tr>
-                  <td><code>HCCL_INTRA_ROCE_ENABLE</code></td>
+                  <td><code>HCCL_<wbr />INTRA_<wbr />ROCE_<wbr />ENABLE</code></td>
                   <td><code>engine_*_env</code> (A3)</td>
                   <td><code>"1"</code></td>
                   <td>Atlas 800I A3 16 卡超节点机型开启节点内/节点间 RoCE 协同通信的关键使能开关。</td>
                 </tr>
                 <tr class="highlight-tr">
-                  <td><code>PYTORCH_NPU_ALLOC_CONF</code></td>
+                  <td><code>PYTORCH_<wbr />NPU_<wbr />ALLOC_<wbr />CONF</code></td>
                   <td><code>engine_*_env</code></td>
-                  <td><code>"expandable_segments:True"</code></td>
+                  <td><code>"expandable_<wbr />segments:<wbr />True"</code></td>
                   <td>启用昇腾 PyTorch 虚拟显存可扩展段分配器，显著消除长短序列混合推理时的 HBM 内存碎片与假性 OOM。</td>
                 </tr>
                 <tr>
-                  <td><code>VLLM_USE_V2_MODEL_RUNNER</code></td>
+                  <td><code>VLLM_<wbr />USE_<wbr />V2_<wbr />MODEL_<wbr />RUNNER</code></td>
                   <td><code>engine_*_env</code></td>
                   <td><code>"1"</code></td>
                   <td>启用 <code>vllm-ascend</code> V2 高性能 Model Runner 执行路径（深度适配异步调度与 ACLGraph 分段图编译）。</td>
                 </tr>
                 <tr>
-                  <td><code>VLLM_ENGINE_READY_TIMEOUT_S</code></td>
+                  <td><code>VLLM_<wbr />ENGINE_<wbr />READY_<wbr />TIMEOUT_<wbr />S</code></td>
                   <td><code>engine_*_env</code></td>
                   <td><code>"1800"</code></td>
                   <td>引擎初始化加载大模型权重与首次图编译的最大等待秒数。</td>
                 </tr>
                 <tr>
-                  <td><code>VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS</code></td>
+                  <td><code>VLLM_<wbr />EXECUTE_<wbr />MODEL_<wbr />TIMEOUT_<wbr />SECONDS</code></td>
                   <td><code>engine_*_env</code></td>
                   <td><code>"300"</code></td>
-                  <td>vLLM 单步模型执行中止超时；<strong><code>deploy.py:sync_decode_first_token_timeout_from_env()</code> 会自动读取此值同步对齐 Coordinator 的流式 Decode 超时阈值</strong>，避免两边超时不一致！</td>
+                  <td>vLLM 单步模型执行中止超时；<strong><code>deploy.<wbr />py:<wbr />sync_<wbr />decode_<wbr />first_<wbr />token_<wbr />timeout_<wbr />from_<wbr />env()</code> 会自动读取此值同步对齐 Coordinator 的流式 Decode 超时阈值</strong>，避免两边超时不一致！</td>
                 </tr>
                 <tr>
-                  <td><code>TASK_QUEUE_ENABLE</code></td>
+                  <td><code>TASK_<wbr />QUEUE_<wbr />ENABLE</code></td>
                   <td><code>engine_*_env</code></td>
                   <td><code>"2"</code>（或 <code>"1"</code>）</td>
                   <td>CANN 算子下发任务队列流水线优化等级（<code>"2"</code> 开启二级异步流水下发，大幅降低 Host CPU 下发空泡）。</td>
                 </tr>
                 <tr>
-                  <td><code>OMP_PROC_BIND</code> /<br /><code>OMP_NUM_THREADS</code></td>
+                  <td><code>OMP_<wbr />PROC_<wbr />BIND</code> /<br /><code>OMP_<wbr />NUM_<wbr />THREADS</code></td>
                   <td><code>engine_*_env</code></td>
                   <td><code>"false"</code> / <code>"10"~"16"</code></td>
                   <td>约束每个 DP 进程的 Host CPU OpenMP 线程数与绑核行为，避免单机多 DP 进程争抢同一组物理 CPU 核导致调度抖动。</td>
                 </tr>
                 <tr>
-                  <td><code>ENABLE_ASCEND_NIC_OVERLAY</code></td>
-                  <td><code>motor_common_env</code> (950)</td>
+                  <td><code>ENABLE_<wbr />ASCEND_<wbr />NIC_<wbr />OVERLAY</code></td>
+                  <td><code>motor_<wbr />common_<wbr />env</code> (950)</td>
                   <td><code>"1"</code></td>
-                  <td>Ascend 950 (A5) 集群开启宿主机网卡 Overlay 透传，由 <code>update_a5_host_nic_overlay_from_env</code> 自动注入 Pod Spec。</td>
+                  <td>Ascend 950 (A5) 集群开启宿主机网卡 Overlay 透传，由 <code>update_<wbr />a5_<wbr />host_<wbr />nic_<wbr />overlay_<wbr />from_<wbr />env</code> 自动注入 Pod Spec。</td>
                 </tr>
               </tbody>
             </table>
@@ -1307,9 +1273,9 @@ python3 deploy.py --mode general_config \
               <thead>
                 <tr>
                   <th>对比维度</th>
-                  <th><code>"single_container"</code></th>
-                  <th><code>"multi_deployment"</code><br /><span class="inline-note">(3.2.0 旧名 multi_deployment_yaml)</span></th>
-                  <th><code>"infer_service_set"</code>（默认）</th>
+                  <th><code>"single_<wbr />container"</code></th>
+                  <th><code>"multi_<wbr />deployment"</code><br /><span class="inline-note">(3.2.0 旧名 multi_<wbr />deployment_<wbr />yaml)</span></th>
+                  <th><code>"infer_<wbr />service_<wbr />set"</code>（默认）</th>
                   <th><code>"rbg"</code></th>
                 </tr>
               </thead>
@@ -1323,16 +1289,16 @@ python3 deploy.py --mode general_config \
                 </tr>
                 <tr>
                   <td><strong>集群前置 CRD 依赖</strong></td>
-                  <td><strong>零额外 CRD</strong>（纯 Docker <code>docker_deploy.py</code> 或标准 K8s 均可直接运行）</td>
+                  <td><strong>零额外 CRD</strong>（纯 Docker <code>docker_<wbr />deploy.<wbr />py</code> 或标准 K8s 均可直接运行）</td>
                   <td><strong>零额外 CRD</strong>（仅用原生 K8s <code>Deployment + Service + ConfigMap</code>，任何标准 K8s 开箱即用）</td>
-                  <td>需安装华为 <strong>MindCluster Infer Operator</strong>（<code>mindcluster.huawei.com/v1</code>）+ Volcano</td>
-                  <td>需安装 <strong>RBG Operator</strong>（<code>workloads.x-k8s.io/v1alpha2</code> <code>RoleBasedGroup</code> 与 <code>ScalingAdapter</code>）</td>
+                  <td>需安装华为 <strong>MindCluster Infer Operator</strong>（<code>mindcluster.<wbr />huawei.<wbr />com/<wbr />v1</code>）+ Volcano</td>
+                  <td>需安装 <strong>RBG Operator</strong>（<code>workloads.<wbr />x-k8s.<wbr />io/<wbr />v1alpha2</code> <code>RoleBasedGroup</code> 与 <code>ScalingAdapter</code>）</td>
                 </tr>
                 <tr>
-                  <td><strong><code>output_yamls/</code> 产物</strong></td>
-                  <td><code>mindie_motor_single_container.yaml</code>（Docker 模式写 <code>motor_workspace/</code>）</td>
-                  <td><code>mindie_motor_controller.yaml</code>、<code>mindie_motor_coordinator.yaml</code>、<code>vllm_{e,p,d,u}&lt;idx&gt;.yaml</code> 及可选组件 YAML</td>
-                  <td><code>infer_service.yaml</code>（多服务隔离时位于 <code>&lt;ns&gt;/service&lt;N&gt;/infer_service.yaml</code>）+ 可选 PVC</td>
+                  <td><strong><code>output_<wbr />yamls/<wbr /></code> 产物</strong></td>
+                  <td><code>mindie_<wbr />motor_<wbr />single_<wbr />container.<wbr />yaml</code>（Docker 模式写 <code>motor_<wbr />workspace/<wbr /></code>）</td>
+                  <td><code>mindie_<wbr />motor_<wbr />controller.<wbr />yaml</code>、<code>mindie_<wbr />motor_<wbr />coordinator.<wbr />yaml</code>、<code>vllm_{e,p,d,u}&lt;idx&gt;.yaml</code> 及可选组件 YAML</td>
+                  <td><code>infer_<wbr />service.<wbr />yaml</code>（多服务隔离时位于 <code>&lt;ns&gt;/service&lt;N&gt;/<wbr />infer_<wbr />service.<wbr />yaml</code>）+ 可选 PVC</td>
                   <td><code>&lt;ns&gt;/&lt;rbg_name&gt;/</code> 下 5 个文件：<code>prerequisites</code> / <code>services</code> / <code>policy</code> / <code>rbg</code> / <code>hpas.yaml</code></td>
                 </tr>
                 <tr>
@@ -1343,7 +1309,7 @@ python3 deploy.py --mode general_config \
                   <td><strong>原生强支持</strong>（按 RoleInstance 粒度协同编排多 Pod 实例与拓扑亲和）</td>
                 </tr>
                 <tr>
-                  <td><strong>同 Namespace 多服务<br />(<code>enable_multi_service</code>)</strong></td>
+                  <td><strong>同 Namespace 多服务<br />(<code>enable_<wbr />multi_<wbr />service</code>)</strong></td>
                   <td>不支持</td>
                   <td>不支持（采用全局固定资源命名）</td>
                   <td><strong>支持</strong>（按 <code>service_id</code> 隔离 ConfigMap、Service 与 InferServiceSet）</td>
@@ -1352,14 +1318,14 @@ python3 deploy.py --mode general_config \
                 <tr>
                   <td><strong>扩缩容与故障恢复</strong></td>
                   <td>整体容器级重启；不支持按角色独立扩缩</td>
-                  <td>支持 <code>--update_instance_num</code> 差量增删实例 Deployment（优先回收 Pending 实例）；Pod 级独立自愈</td>
-                  <td>支持 <code>--update_instance_num</code>、<code>--update_scaling_policy</code> 及 MindCluster 硬件故障感知重调度</td>
-                  <td>支持带 UID 并发保护的 <code>--update_instance_num</code> 原地 Patch 及 <code>ScalingAdapter</code> + K8s HPA 自动弹性</td>
+                  <td>支持 <code>--update_<wbr />instance_<wbr />num</code> 差量增删实例 Deployment（优先回收 Pending 实例）；Pod 级独立自愈</td>
+                  <td>支持 <code>--update_<wbr />instance_<wbr />num</code>、<code>--update_<wbr />scaling_<wbr />policy</code> 及 MindCluster 硬件故障感知重调度</td>
+                  <td>支持带 UID 并发保护的 <code>--update_<wbr />instance_<wbr />num</code> 原地 Patch 及 <code>ScalingAdapter</code> + K8s HPA 自动弹性</td>
                 </tr>
                 <tr class="highlight-tr">
                   <td><strong>一句话选型结论</strong></td>
                   <td><strong>新人 5 分钟练手 / 单机功能验证首选</strong></td>
-                  <td><strong>未装 MindCluster/RBG 的通用标准 K8s 首选</strong>（Docker 多容器亦可填此值或默认）</td>
+                  <td><strong>未装 MindCluster/<wbr />RBG 的通用标准 K8s 首选</strong>（Docker 多容器亦可填此值或默认）</td>
                   <td><strong>已装 MindCluster 的昇腾 A2/A3/A5 智算生产集群主力首选</strong></td>
                   <td><strong>采用云原生 RBG + HPA 标准工作负载体系的生产集群首选</strong></td>
                 </tr>
@@ -1890,7 +1856,7 @@ bash ./delete.sh mindie-motor
               <tr>
                 <td><strong>01</strong></td>
                 <td>K8s Engine Pod 长时间卡在 <strong><code>Pending</code></strong></td>
-                <td>① 集群剩余空闲 NPU 卡数不足；② 计算节点漏打 <code>accelerator=huawei-Ascend910</code>（或 <code>huawei-npu</code>）标签；③ 跨机多 Pod 实例触发 Volcano Gang Scheduling 等待整组卡凑齐。</td>
+                <td>① 集群剩余空闲 NPU 卡数不足；② 计算节点漏打 <code>accelerator=<wbr />huawei-Ascend910</code>（或 <code>huawei-npu</code>）标签；③ 跨机多 Pod 实例触发 Volcano Gang Scheduling 等待整组卡凑齐。</td>
                 <td><code>kubectl describe pod &lt;pod&gt; -n mindie-motor</code>（看底部 Events）</td>
                 <td>按第七章 Step 1 补齐节点标签，核查 <code>kubectl describe node</code> 中 <code>Allocatable</code> NPU 余量，或调小实例数。</td>
               </tr>
@@ -1899,26 +1865,26 @@ bash ./delete.sh mindie-motor
                 <td>vLLM 多卡启动瞬间崩溃报 <strong><code>Bus error (core dumped)</code></strong></td>
                 <td>手工起容器未设 <code>--shm-size</code> 或 K8s 未挂内存盘 <code>/dev/shm</code>，沿用了默认 <strong>64MB</strong> 上限，PyTorch 多进程张量共享内存写满溢出。</td>
                 <td><code>df -h /dev/shm</code>（进容器内执行查看容量）</td>
-                <td>在 <code>motor_deploy_config</code> 中设置 <code>"dshm_size": "32Gi"</code>（或 <code>"64Gi"</code>），坚持通过 <code>docker_deploy.py / deploy.py</code> 启动。</td>
+                <td>在 <code>motor_<wbr />deploy_<wbr />config</code> 中设置 <code>"dshm_size": "32Gi"</code>（或 <code>"64Gi"</code>），坚持通过 <code>docker_<wbr />deploy.<wbr />py / deploy.py</code> 启动。</td>
               </tr>
               <tr class="highlight-tr">
                 <td><strong>03</strong></td>
                 <td>执行 <code>deploy.py</code> 立即报 <strong><code>Invalid deploy_mode</code></strong></td>
-                <td>将旧版 <code>v3.2.0</code> 的 <code>"multi_deployment_yaml"</code> 直接粘到了 <code>v3.3.0</code>，或把调度层的 <code>"pd_separate"</code> 误填到了顶层 <code>motor_deploy_config.deploy_mode</code>。</td>
-                <td><code>grep -n "deploy_mode" user_config.json</code></td>
-                <td>在 <code>v3.3.0</code> 中顶层严格填 <code>"infer_service_set"</code> / <strong><code>"multi_deployment"</code></strong> / <code>"rbg"</code> / <code>"single_container"</code> 之一。</td>
+                <td>将旧版 <code>v3.2.0</code> 的 <code>"multi_<wbr />deployment_<wbr />yaml"</code> 直接粘到了 <code>v3.3.0</code>，或把调度层的 <code>"pd_separate"</code> 误填到了顶层 <code>motor_<wbr />deploy_<wbr />config.<wbr />deploy_<wbr />mode</code>。</td>
+                <td><code>grep -n "deploy_mode" user_<wbr />config.<wbr />json</code></td>
+                <td>在 <code>v3.3.0</code> 中顶层严格填 <code>"infer_<wbr />service_<wbr />set"</code> / <strong><code>"multi_<wbr />deployment"</code></strong> / <code>"rbg"</code> / <code>"single_<wbr />container"</code> 之一。</td>
               </tr>
               <tr>
                 <td><strong>04</strong></td>
                 <td>启动直接退出报 <strong><code>Deployment pre-check requires attention</code></strong></td>
-                <td>未配置北向推理 TLS（<code>infer_tls_config</code>）与管理面 API Key（<code>mgmt_api_key_config</code>），触发默认安全基线拦截。</td>
+                <td>未配置北向推理 TLS（<code>infer_<wbr />tls_<wbr />config</code>）与管理面 API Key（<code>mgmt_<wbr />api_<wbr />key_<wbr />config</code>），触发默认安全基线拦截。</td>
                 <td>看终端标准错误输出提示</td>
                 <td>内网测试环境在命令末尾追加 <strong><code>--skip-check</code></strong>；对外生产环境按安全指南配齐 TLS 证书与管理密钥文件。</td>
               </tr>
               <tr>
                 <td><strong>05</strong></td>
                 <td>单机/单容器启动报 <strong><code>Address already in use</code></strong></td>
-                <td><code>--net=host</code> 下同机上次残留进程未退干净，或同机同时跑 P 与 D 两个引擎实例却未错开 <code>base_port / dp_rpc_port / kv_port / node_manager_port</code>。</td>
+                <td><code>--net=host</code> 下同机上次残留进程未退干净，或同机同时跑 P 与 D 两个引擎实例却未错开 <code>base_port / dp_rpc_port / kv_port / node_<wbr />manager_<wbr />port</code>。</td>
                 <td><code>ss -tulnp | grep &lt;冲突端口号&gt;</code></td>
                 <td>清理残留容器/进程；单容器按第六章模板错开 P/D 端口，单机多容器追加 <code>--node-manager-port</code> 等 5 个覆盖参数。</td>
               </tr>
@@ -1926,36 +1892,36 @@ bash ./delete.sh mindie-motor
                 <td><strong>06</strong></td>
                 <td>Coordinator Pod 长期 <strong><code>Running 0/1</code></strong> 或外部调推理返 <strong><code>503</code></strong></td>
                 <td>Coordinator 自身已启动，但尚未集齐“至少 1 组 ACTIVE Prefill + 1 组 ACTIVE Decode”（常见于大模型正在加载权重编译算子，或某一侧 Engine 启动失败）。</td>
-                <td><code>curl http://&lt;NodeIP&gt;:31017/instances</code> + <code>kubectl logs &lt;engine-pod&gt; -n mindie-motor</code></td>
+                <td><code>curl http://&lt;NodeIP&gt;:31017/<wbr />instances</code> + <code>kubectl logs &lt;engine-pod&gt; -n mindie-motor</code></td>
                 <td>检查未出现在 <code>/instances</code> 中的那侧 Engine Pod 日志（排查 <code>model_path</code> 路径不存在、显存不足或请求中 <code>model</code> 名不匹配）。</td>
               </tr>
               <tr class="highlight-tr">
                 <td><strong>07</strong></td>
-                <td>改了 <code>node_manager_port</code> 或 <code>base_port</code> 但<strong>完全不生效</strong></td>
-                <td>踩中源码键名拼写陷阱：误写成了带两个 <code>a</code> 的 <code>"motor_nodemanager_config"</code>，导致配置块被静默忽略回退默认值。</td>
-                <td><code>grep -n "nodeman" user_config.json</code></td>
-                <td>改为源码真实键名 <strong><code>"motor_nodemanger_config"</code></strong>（<code>manger</code> 少一个 <code>a</code>）。</td>
+                <td>改了 <code>node_<wbr />manager_<wbr />port</code> 或 <code>base_port</code> 但<strong>完全不生效</strong></td>
+                <td>踩中源码键名拼写陷阱：误写成了带两个 <code>a</code> 的 <code>"motor_<wbr />nodemanager_<wbr />config"</code>，导致配置块被静默忽略回退默认值。</td>
+                <td><code>grep -n "nodeman" user_<wbr />config.<wbr />json</code></td>
+                <td>改为源码真实键名 <strong><code>"motor_<wbr />nodemanger_<wbr />config"</code></strong>（<code>manger</code> 少一个 <code>a</code>）。</td>
               </tr>
               <tr>
                 <td><strong>08</strong></td>
                 <td>校验报错提示 <strong>PD 分离与 PD 混部配置不能同时存在</strong></td>
-                <td><code>motor_deploy_config</code> 中同时保留了 <code>hybrid_instances_num</code> 和 <code>p_instances_num / d_instances_num</code>（即使把其中一方设为 <code>0</code> 也会被拦截）。</td>
-                <td><code>grep -nE "hybrid_|p_instances|d_instances" user_config.json</code></td>
-                <td>彻底删除不使用的那一方的 <code>*_instances_num</code>、<code>single_*_pod_num</code>、<code>*_pod_npu_num</code> 字段。</td>
+                <td><code>motor_<wbr />deploy_<wbr />config</code> 中同时保留了 <code>hybrid_<wbr />instances_<wbr />num</code> 和 <code>p_<wbr />instances_<wbr />num / d_<wbr />instances_<wbr />num</code>（即使把其中一方设为 <code>0</code> 也会被拦截）。</td>
+                <td><code>grep -nE "hybrid_|p_instances|d_instances" user_<wbr />config.<wbr />json</code></td>
+                <td>彻底删除不使用的那一方的 <code>*_<wbr />instances_<wbr />num</code>、<code>single_*_pod_num</code>、<code>*_<wbr />pod_<wbr />npu_<wbr />num</code> 字段。</td>
               </tr>
               <tr>
                 <td><strong>09</strong></td>
                 <td>跨机实例卡在集合通信初始化或报 <strong>HCCL 连接超时</strong></td>
                 <td>① Docker 模式 <code>--nic-name / --pod-ip</code> 误填了 <code>docker0</code> 或 <code>127.0.0.1</code>；② 千亿模型加载超过默认 HCCL 握手超时；③ RoCE 端口防火墙未放通。</td>
                 <td><code>ip -4 route get 8.8.8.8</code> 核对业务网卡与跨机连通性</td>
-                <td>绑定真实高速互通网卡与 IP，并在 <code>env.json</code> 引擎块配置 <code>"HCCL_CONNECT_TIMEOUT": "1800"</code>、<code>"HCCL_EXEC_TIMEOUT": "1800"</code>。</td>
+                <td>绑定真实高速互通网卡与 IP，并在 <code>env.json</code> 引擎块配置 <code>"HCCL_<wbr />CONNECT_<wbr />TIMEOUT": "1800"</code>、<code>"HCCL_<wbr />EXEC_<wbr />TIMEOUT": "1800"</code>。</td>
               </tr>
               <tr class="highlight-tr">
                 <td><strong>10</strong></td>
                 <td>开启前缀缓存 / 池化 / KV 亲和后，<strong>命中率接近 0 或毫无收益</strong></td>
-                <td>① <code>env.json</code> 漏配固定 <code>"PYTHONHASHSEED": "0"</code> 导致各进程 Block Hash 不一致；② 叠加池化时 <code>kv_affinity.load_weight</code> 保持默认 <code>1.0</code> 被虚高排队负载淹没。</td>
+                <td>① <code>env.json</code> 漏配固定 <code>"PYTHONHASHSEED": "0"</code> 导致各进程 Block Hash 不一致；② 叠加池化时 <code>kv_<wbr />affinity.<wbr />load_<wbr />weight</code> 保持默认 <code>1.0</code> 被虚高排队负载淹没。</td>
                 <td>核查 <code>env.json</code> 的 <code>PYTHONHASHSEED</code> 与 Coordinator 调度日志</td>
-                <td>在 <code>motor_common_env</code> 强制加上 <code>"PYTHONHASHSEED": "0"</code>，并将 <code>kv_affinity.load_weight</code> 调优至 <code>0.1</code>（详见下方案例 01）。</td>
+                <td>在 <code>motor_<wbr />common_<wbr />env</code> 强制加上 <code>"PYTHONHASHSEED": "0"</code>，并将 <code>kv_<wbr />affinity.<wbr />load_<wbr />weight</code> 调优至 <code>0.1</code>（详见下方案例 01）。</td>
               </tr>
             </tbody>
           </table>

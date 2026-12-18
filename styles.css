@@ -164,8 +164,46 @@ body {
   /* 英文在前、中文在后，兼顾 Windows ClearType 与 macOS 渲染 */
   font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   line-height: 1.75;
+  word-break: normal;
+  overflow-wrap: break-word;
+  line-break: strict;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.doc-title,
+.portal-title,
+.sidebar-title,
+.kva-viz-title {
+  text-wrap: balance;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+
+p,
+li {
+  text-wrap: pretty;
+  word-break: normal;
+  overflow-wrap: break-word;
+  line-break: strict;
+}
+
+.nowrap,
+.num-unit,
+.doc-badge,
+.step-tag,
+.badge-inline,
+.site-nav-pill,
+.viz-guide-tag,
+.md-evo-stage,
+.md-stage-num {
+  white-space: nowrap;
 }
 
 code,
@@ -176,15 +214,15 @@ pre,
   font-variant-numeric: tabular-nums;
 }
 
-/* 行内代码：暖沙底色 + 暖棕红字 + 移动端安全换行 */
+/* 行内代码：暖沙底色 + 暖棕红字 + 自然词界换行（仅在超长路径超容器时折行） */
 code {
   background: var(--code-inline-bg);
   color: var(--code-inline-fg);
   padding: 0.14rem 0.42rem;
   border-radius: 5px;
   font-size: 0.88em;
-  word-break: break-word;
-  overflow-wrap: anywhere;
+  word-break: normal;
+  overflow-wrap: break-word;
 }
 
 pre code {
@@ -205,15 +243,17 @@ mark {
 }
 
 /* --------------------------------------------------------------------------
-   居中双栏 Sticky 布局（完美适配 1920px / 2560px 2K / 3840px 4K 大屏对称居中）
+   多档流体双栏 Sticky 布局（笔记本 1480px -> 1080p 大屏 1760px -> 2K/4K 超宽屏 2120px）
    -------------------------------------------------------------------------- */
-.page-container {
-  max-width: 1360px;
+.page-container,
+.app-shell {
+  width: 100%;
+  max-width: min(96vw, 1480px);
   margin: 0 auto;
-  padding: 1.6rem clamp(1rem, 3vw, 2.5rem) 4rem;
+  padding: 1.55rem clamp(0.85rem, 1.8vw, 1.85rem) 4rem;
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr);
-  gap: 2.2rem;
+  gap: 1.85rem;
   align-items: start;
 }
 
@@ -335,7 +375,8 @@ mark {
 /* --------------------------------------------------------------------------
    右侧主文档区
    -------------------------------------------------------------------------- */
-.doc-main {
+.doc-main,
+.main-content {
   min-width: 0;
   max-width: 100%;
 }
@@ -670,8 +711,9 @@ mark {
   text-align: left;
   border-bottom: 1px solid var(--border-color);
   vertical-align: top;
-  overflow-wrap: anywhere;
-  word-break: break-word;
+  word-break: normal;
+  overflow-wrap: break-word;
+  line-break: strict;
 }
 
 .roi-matrix-table.clean-table {
@@ -712,8 +754,9 @@ mark {
 .mono-table th,
 .mono-table td {
   white-space: normal;
-  word-break: break-word;
-  overflow-wrap: anywhere;
+  word-break: normal;
+  overflow-wrap: break-word;
+  line-break: strict;
   padding: 0.45rem 0.48rem;
   line-height: 1.42;
 }
@@ -723,12 +766,23 @@ mark {
 }
 
 .compact-num-table.clean-table {
-  font-size: 0.77rem;
+  font-size: 0.73rem;
 }
 
 .compact-num-table.clean-table th,
 .compact-num-table.clean-table td {
-  padding: 0.42rem 0.36rem;
+  padding: 0.38rem 0.25rem;
+}
+
+@media (min-width: 1520px) {
+  .compact-num-table.clean-table {
+    font-size: 0.81rem;
+  }
+
+  .compact-num-table.clean-table th,
+  .compact-num-table.clean-table td {
+    padding: 0.48rem 0.52rem;
+  }
 }
 
 .cell-sub {
@@ -808,8 +862,8 @@ mark {
   font-size: 0.84rem;
   line-height: 1.65;
   white-space: pre-wrap;
-  word-break: break-word;
-  overflow-wrap: anywhere;
+  word-break: normal;
+  overflow-wrap: break-word;
 }
 
 /* 温暖象牙与琥珀/鼠尾草绿代码高亮（零刺眼赛博冷色） */
@@ -1245,8 +1299,9 @@ input[type="range"] {
   line-height: 1.72;
   color: var(--text-primary);
   white-space: pre-wrap;
-  word-break: break-word;
-  overflow-wrap: anywhere;
+  word-break: normal;
+  overflow-wrap: break-word;
+  line-break: strict;
 }
 
 .copy-btn {
@@ -1386,7 +1441,9 @@ input[type="range"] {
     flex-shrink: 0;
   }
 
-  .page-container {
+  .page-container,
+  .app-shell {
+    max-width: 100%;
     grid-template-columns: minmax(0, 1fr);
     padding: 1rem 0.9rem 3rem;
     gap: 1rem;
@@ -1443,9 +1500,10 @@ input[type="range"] {
 }
 
 .site-topbar-inner {
-  max-width: 1360px;
+  width: 100%;
+  max-width: min(96vw, 1480px);
   margin: 0 auto;
-  padding: 0.62rem clamp(1rem, 3vw, 2.5rem);
+  padding: 0.62rem clamp(0.85rem, 1.8vw, 1.85rem);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1509,10 +1567,12 @@ input[type="range"] {
 }
 
 /* 案例总导航门户首页 */
-.portal-container {
-  max-width: 1220px;
+.portal-container,
+.portal-wrap {
+  width: 100%;
+  max-width: min(96vw, 1440px);
   margin: 0 auto;
-  padding: 2.2rem clamp(1rem, 3vw, 2.5rem) 4.2rem;
+  padding: 2.1rem clamp(0.9rem, 2vw, 2rem) 4.2rem;
 }
 
 .portal-hero {
@@ -1545,7 +1605,7 @@ input[type="range"] {
   margin: 0;
   color: var(--text-secondary);
   font-size: 0.99rem;
-  max-width: 920px;
+  max-width: 1080px;
 }
 
 .portal-grid {
@@ -1736,7 +1796,9 @@ input[type="range"] {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .portal-container {
+  .portal-container,
+  .portal-wrap {
+    max-width: 100%;
     padding: 1.2rem 0.9rem 3rem;
   }
 
@@ -1746,7 +1808,12 @@ input[type="range"] {
   }
 
   .site-topbar-inner {
+    max-width: 100%;
     padding: 0.55rem 0.9rem;
+  }
+
+  .site-nav-pill {
+    white-space: normal;
   }
 }
 
@@ -2248,7 +2315,8 @@ input[type="range"] {
   font-family: Consolas, "JetBrains Mono", "SF Mono", Menlo, monospace;
   font-size: 0.81rem;
   line-height: 1.55;
-  overflow-wrap: anywhere;
+  word-break: normal;
+  overflow-wrap: break-word;
 }
 
 @media (max-width: 1180px) {
@@ -2898,7 +2966,10 @@ input[type="range"] {
 
 .viz-guide-row > span:last-child {
   min-width: 0;
-  overflow-wrap: anywhere;
+  word-break: normal;
+  overflow-wrap: break-word;
+  line-break: strict;
+  text-wrap: pretty;
   color: var(--text-primary);
 }
 
@@ -2906,5 +2977,75 @@ input[type="range"] {
   .viz-guide-row {
     flex-direction: column;
     gap: 0.2rem;
+  }
+
+  .doc-badge,
+  .step-tag,
+  .badge-inline {
+    white-space: normal;
+  }
+}
+
+/* ==========================================================================
+   大屏与超宽屏多档流体舒展断点（1380px / 1520px / 2100px）
+   ========================================================================== */
+@media (min-width: 1380px) {
+  .portal-container,
+  .portal-wrap {
+    max-width: min(94vw, 1720px);
+  }
+
+  .portal-desc {
+    max-width: 1220px;
+  }
+
+  .portal-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .case-card-featured {
+    grid-column: auto;
+  }
+
+  .featured-card-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.95rem;
+  }
+}
+
+@media (min-width: 1520px) {
+  .page-container,
+  .app-shell,
+  .site-topbar-inner {
+    max-width: min(94vw, 1760px);
+  }
+
+  .page-container,
+  .app-shell {
+    grid-template-columns: 260px minmax(0, 1fr);
+    gap: 2.15rem;
+  }
+}
+
+@media (min-width: 2100px) {
+  .page-container,
+  .app-shell,
+  .site-topbar-inner {
+    max-width: min(90vw, 2120px);
+  }
+
+  .page-container,
+  .app-shell {
+    grid-template-columns: 280px minmax(0, 1fr);
+    gap: 2.45rem;
+  }
+
+  .portal-container,
+  .portal-wrap {
+    max-width: min(92vw, 1920px);
+  }
+
+  .portal-desc {
+    max-width: 1360px;
   }
 }

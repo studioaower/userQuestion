@@ -31,7 +31,7 @@
     <button id="themeBtnMobile" class="icon-btn" type="button" aria-label="切换深浅色主题">🌙</button>
   </header>
 
-  <div class="page-container">
+  <div class="page-container app-shell">
     <!-- 左侧固定章节目录 -->
     <aside id="sidebar" class="sidebar">
       <div class="sidebar-header">
@@ -94,7 +94,7 @@
     <div id="sidebarMask" class="sidebar-mask"></div>
 
     <!-- 右侧主文档 -->
-    <main class="doc-main">
+    <main class="doc-main main-content">
       <header class="doc-hero">
         <div class="doc-hero-top">
           <span class="scene-pill">技术复盘与排障指南 · MindIE-Motor (3.3.0b2) + vLLM-Ascend 0.30.0</span>
@@ -244,7 +244,7 @@
               <strong>策略二：<code>kv_cache_affinity</code>（纯 HBM KV 亲和调度）</strong><br />
               开启后，每当一条新请求进入 Coordinator：
               <ol class="num-sublist">
-                <li>Coordinator 先调用分词服务（Render）将请求文本转换为与引擎完全一致的 Token ID 序列，按 128 tokens 切块后向 <strong>KV Conductor</strong> 发起 HTTP 查询，拿到各个 Prefill DP 的本地 HBM 连续命中 token 数（记为 <code>matched</code>）；</li>
+                <li>Coordinator 先调用分词服务（Render）将请求文本转换为与引擎完全一致的 Token ID 序列，按 128&nbsp;tokens 切块后向 <strong>KV Conductor</strong> 发起 HTTP 查询，拿到各个 Prefill DP 的本地 HBM 连续命中 token 数（记为 <code>matched</code>）；</li>
                 <li>为了防止所有命中公共前缀的请求无脑挤爆同一个 DP，调度器默认采用融合负载与缓存的 <strong><code>unified</code>（统一代价）评分公式</strong>，选择<strong>综合代价最小</strong>的 DP：</li>
               </ol>
               <div class="formula-banner">
@@ -284,7 +284,7 @@
               <tr>
                 <td><strong>对照组（基线）</strong></td>
                 <td>仅开启 MemCache 内存池化（引擎默认开启本地 HBM 前缀缓存）</td>
-                <td><code>load_balance</code></td>
+                <td><code>load_<wbr />balance</code></td>
                 <td><strong>2.9s</strong></td>
                 <td><strong>20%</strong></td>
                 <td><strong>73%</strong></td>
@@ -292,7 +292,7 @@
               <tr class="highlight-tr">
                 <td><strong>实验组</strong></td>
                 <td>MemCache 内存池化 + <strong>开启纯 HBM KV 亲和调度</strong></td>
-                <td><code>kv_cache_affinity</code></td>
+                <td><code>kv_<wbr />cache_<wbr />affinity</code></td>
                 <td><strong>2.9s</strong>（完全未变）</td>
                 <td><strong>20%</strong>（完全未变）</td>
                 <td><strong>73%</strong>（完全未变）</td>
@@ -334,31 +334,31 @@
             </thead>
             <tbody>
               <tr>
-                <td><code>[scheduler_client.py:2085]</code></td>
+                <td><code>[scheduler_<wbr />client.<wbr />py:2085]</code></td>
                 <td>
                   <strong>代码版本精确锚点：</strong>这行日志位于第 <code>2085</code> 行且包含 22 个字段，在 Git 提交历史上唯一锁定 Coordinator 处于 <strong><code>2026-11-27 ~ 2026-12-04</code></strong> 构建窗口（对应官方 <strong><code>MindIE-Motor 3.3.0b2</code></strong> 镜像，<code>master: 61e5afe7..0476b98e~1</code>）。<br />
-                  <span class="inline-note">注：若客户执行 <code>pip show motor</code> 或看启动 Banner 显示 <code>3.1.0</code>，是因为源码 <code>motor/__init__.py</code> 中 <code>__version__ = "3.1.0"</code> 常量长期未递增，并非 8 月的旧版 <code>3.1.0</code>。</span>
+                  <span class="inline-note">注：若客户执行 <code>pip show motor</code> 或看启动 Banner 显示 <code>3.1.0</code>，是因为源码 <code>motor/<wbr />_<wbr />_<wbr />init_<wbr />_<wbr />.<wbr />py</code> 中 <code>__version__ = "3.1.0"</code> 常量长期未递增，并非 8 月的旧版 <code>3.1.0</code>。</span>
                 </td>
               </tr>
               <tr>
-                <td><code>input_tokens=1818</code></td>
-                <td>当前请求经分词后的输入总长度为 <strong>1,818 个 token</strong>（截图中短请求约 422~2,059 tokens，长请求高达 17,993 ~ 59,174 tokens）。</td>
+                <td><code>input_<wbr />tokens=<wbr />1818</code></td>
+                <td>当前请求经分词后的输入总长度为 <strong>1,818 个 token</strong>（截图中短请求约 422~2,059&nbsp;tokens，长请求高达 17,993 ~ 59,174&nbsp;tokens）。</td>
               </tr>
               <tr>
-                <td><code>instance=2 endpoint=0</code><br /><code>proposed=2-0</code></td>
+                <td><code>instance=2 endpoint=0</code><br /><code>proposed=<wbr />2-0</code></td>
                 <td>请求最终被分配到<strong>编号为 2 的 Prefill 实例下的第 0 号 DP 进程</strong>（简称 <code>2-0</code>）。截图中全部 14 条请求均落在 <code>2-0</code>（13 条）和 <code>2-1</code>（1 条），通过下文的评分斜率可严格证出 <code>instance=2</code> 仅有 2 个 DP（<code>DP=2</code>）。</td>
               </tr>
               <tr>
-                <td><code>policy=kv_cache_affinity</code><br />与 <code>policy=load_balance</code></td>
+                <td><code>policy=<wbr />kv_<wbr />cache_<wbr />affinity</code><br />与 <code>policy=<wbr />load_<wbr />balance</code></td>
                 <td>
                   <strong>解答“为什么两种策略在日志里交替出现”：</strong><br />
-                  这不是全局配置在跳变，而是<strong>单请求级的正常冷前缀回退机制</strong>。KV Conductor 的前缀索引树从第 0 块（前 128 个 token）开始匹配：当某条请求的前 128 个 token 在当前所有 Prefill DP 的 HBM 中均不存在时，KV Conductor 返回空结果，Coordinator 会将该单条请求自动回退至 <code>load_balance</code>（截图中 6 条）；只要任意一个 DP 的 HBM 命中了开头前缀，该请求即走 <code>kv_cache_affinity</code>（截图中 8 条）。
+                  这不是全局配置在跳变，而是<strong>单请求级的正常冷前缀回退机制</strong>。KV Conductor 的前缀索引树从第 0 块（前 128 个 token）开始匹配：当某条请求的前 128 个 token 在当前所有 Prefill DP 的 HBM 中均不存在时，KV Conductor 返回空结果，Coordinator 会将该单条请求自动回退至 <code>load_<wbr />balance</code>（截图中 6 条）；只要任意一个 DP 的 HBM 命中了开头前缀，该请求即走 <code>kv_<wbr />cache_<wbr />affinity</code>（截图中 8 条）。
                 </td>
               </tr>
               <tr>
-                <td><code>matched=1408</code><br /><code>npu(hbm)=1408</code><br /><code>hit_rate=0.7744...</code></td>
+                <td><code>matched=<wbr />1408</code><br /><code>npu(hbm)=1408</code><br /><code>hit_<wbr />rate=<wbr />0.7744...</code></td>
                 <td>
-                  <strong>确认亲和已生效的直接证据：</strong>KV Conductor 准确查出 <code>2-0</code> 的本地 HBM 中已缓存该请求开头的 <strong>1,408 个 token</strong>（恰好为 <code>11 × 128</code> 整块，命中率 <code>1408 / 1818 = 77.45%</code>）。截图中还出现了 <code>matched=5632</code>（44 块）和 <code>1024</code>（8 块），<mark>直接证明引擎 HBM 事件上报、KV Conductor 前缀树构建以及 Coordinator 亲和查询全链路均已正常工作</mark>。
+                  <strong>确认亲和已生效的直接证据：</strong>KV Conductor 准确查出 <code>2-0</code> 的本地 HBM 中已缓存该请求开头的 <strong>1,408 个 token</strong>（恰好为 <code>11 × 128</code> 整块，命中率 <code>1408 / 1818 = 77.45%</code>）。截图中还出现了 <code>matched=<wbr />5632</code>（44 块）和 <code>1024</code>（8 块），<mark>直接证明引擎 HBM 事件上报、KV Conductor 前缀树构建以及 Coordinator 亲和查询全链路均已正常工作</mark>。
                 </td>
               </tr>
               <tr>
@@ -368,15 +368,15 @@
                 </td>
               </tr>
               <tr>
-                <td><code>load=103840.0</code><br /><code>committed=410.0</code></td>
+                <td><code>load=<wbr />103840.0</code><br /><code>committed=<wbr />410.0</code></td>
                 <td>
-                  <code>load=103840.0</code> 表示分配本请求前，<code>2-0</code> 账本上累计在途未完成的 token 量已高达 <strong>10.38 万 tokens</strong>（处于重负载排队状态）；<code>committed = 1818 - 1408 = 410.0</code> 表示扣除本地 HBM 命中的 1,408 tokens 后，本次实际新增计入 <code>2-0</code> 在途账本的负载量（分配后 <code>2-0</code> 在途账本变为 <code>104,250.0</code>）。
+                  <code>load=<wbr />103840.0</code> 表示分配本请求前，<code>2-0</code> 账本上累计在途未完成的 token 量已高达 <strong>10.38 万 tokens</strong>（处于重负载排队状态）；<code>committed = 1818 - 1408 = 410.0</code> 表示扣除本地 HBM 命中的 1,408&nbsp;tokens 后，本次实际新增计入 <code>2-0</code> 在途账本的负载量（分配后 <code>2-0</code> 在途账本变为 <code>104,250.0</code>）。
                 </td>
               </tr>
               <tr>
-                <td><code>score=109373.4</code><br /><code>fast_path=True</code></td>
+                <td><code>score=<wbr />109373.4</code><br /><code>fast_<wbr />path=<wbr />True</code></td>
                 <td>
-                  Worker 初选提案 <code>2-0</code> 后，经共享内存原子无锁快路径（<code>fast_path=True</code>）一次校验通过；打印的 <code>score</code> 为提交前的端点负载分（计算式 <code>1.025 × 103840 + 0.025 × 117496 = 109373.4</code>）。仅当多个 Worker 同一毫秒并发修改同一 DP 账本发生冲突时（如截图第 5 行），才会进入权威重试路径（<code>fast_path=False</code>）。
+                  Worker 初选提案 <code>2-0</code> 后，经共享内存原子无锁快路径（<code>fast_<wbr />path=<wbr />True</code>）一次校验通过；打印的 <code>score</code> 为提交前的端点负载分（计算式 <code>1.025 × 103840 + 0.025 × 117496 = 109373.4</code>）。仅当多个 Worker 同一毫秒并发修改同一 DP 账本发生冲突时（如截图第 5 行），才会进入权威重试路径（<code>fast_<wbr />path=<wbr />False</code>）。
                 </td>
               </tr>
             </tbody>
@@ -388,7 +388,7 @@
           <span class="kva-viz-kicker">核心疑惑图解 · 彻底消除“开关时灵时不灵”的误解</span>
           <h4 class="kva-viz-title">明明全局配了 <code>kv_cache_affinity</code>，为什么日志里的 <code>policy=</code> 一会儿是 <code>load_balance</code>、一会儿又是 <code>kv_cache_affinity</code>？</h4>
             <div class="viz-guide">
-              <div class="viz-guide-row"><span class="viz-guide-tag">主要看什么</span><span>重点看图解 1A 分叉口的<strong>“第 0 块（开头 128 tokens）命中判定”</strong>，以及图解 1B 时间轴中红色高亮的 <strong>#10 号请求</strong>（虽进入 <code>Affinity</code> 分支，却因负载权重放弃缓存去了 <code>2-1</code>）。</span></div>
+              <div class="viz-guide-row"><span class="viz-guide-tag">主要看什么</span><span>重点看图解 1A 分叉口的<strong>“第 0 块（开头 128&nbsp;tokens）命中判定”</strong>，以及图解 1B 时间轴中红色高亮的 <strong>#10 号请求</strong>（虽进入 <code>Affinity</code> 分支，却因负载权重放弃缓存去了 <code>2-1</code>）。</span></div>
               <div class="viz-guide-row"><span class="viz-guide-tag is-summary">一句话总结</span><span>日志中 <code>load_balance</code> 与 <code>kv_cache_affinity</code> 交替是单请求级“首块全集群未命中自动回退负载均衡”的正常分流，并非全局亲和开关跳变。</span></div>
             </div>
 
@@ -405,7 +405,7 @@
             <div class="kva-flow-join">→</div>
             <div class="kva-flow-node">
               <strong>2. 取出最开头的第 0 块</strong>
-              按 <code>128 tokens</code> 切块，先看最开头第 0 块（<code>token 0 ~ 127</code>）的哈希值
+              按 <code>128&nbsp;tokens</code> 切块，先看最开头第 0 块（<code>token 0 ~ 127</code>）的哈希值
             </div>
             <div class="kva-flow-join">→</div>
             <div class="kva-flow-node">
@@ -454,7 +454,7 @@
             <div class="kva-req-chip"><div class="kva-req-top"><span>#14</span><code>LB</code></div><div class="kva-req-sub">422 词 · 首块未中 → 2-0</div></div>
           </div>
           <ul class="eng-list compact-eng-list">
-            <li><strong>为什么 <code>#1~#3</code>、<code>#11~#12</code>、<code>#14</code> 这 6 条请求连开头的第 0 块都没在 HBM 里命中？</strong>① 高峰期回放流量混有不同业务入口、不同开头提示词的请求（并非 100% 请求都带那段 <code>1,408</code> 词公共提示词）；② 客户单卡仅剩约 <code>5 GB</code> 可用 HBM（如第七章 <code>7.5</code> 所算，缓存存活周期仅 <code>8 ~ 10 秒</code>），低频出现的开头在几秒前刚被 <code>#2 (1.8 万词)</code>、<code>#10 (3.05 万词)</code>、<code>#12 (3.33 万词)</code> 等长请求从 HBM 淘汰，再次到达时自然走分支二回退 <code>load_balance</code>。</li>
+            <li><strong>为什么 <code>#1~#3</code>、<code>#11~#12</code>、<code>#14</code> 这 6 条请求连开头的第 0 块都没在 HBM 里命中？</strong>① 高峰期回放流量混有不同业务入口、不同开头提示词的请求（并非 100% 请求都带那段 <code>1,408</code> 词公共提示词）；② 客户单卡仅剩约 <code>5&nbsp;GB</code> 可用 HBM（如第七章 <code>7.5</code> 所算，缓存存活周期仅 <code>8 ~ 10 秒</code>），低频出现的开头在几秒前刚被 <code>#2 (1.8 万词)</code>、<code>#10 (3.05 万词)</code>、<code>#12 (3.33 万词)</code> 等长请求从 HBM 淘汰，再次到达时自然走分支二回退 <code>load_balance</code>。</li>
           </ul>
         </div>
 
@@ -488,7 +488,7 @@
                   <td>
                     1. 确认集群到底注册了<strong>几个 Prefill 实例和 DP</strong>（是只有 <code>instance=2</code>，还是有其他实例）；<br />
                     2. 排除分词报错回退导致 Token ID 与引擎不一致；<br />
-                    3. 排除因查询 KV Conductor 连续 3 次 &gt;3s 超时触发<strong>30 秒熔断（强制全量退回 <code>load_balance</code>）</strong>。
+                    3. 排除因查询 KV Conductor 连续 3 次 &gt;3s 超时触发<strong>30 秒熔断（强制全量退回 <code>load_<wbr />balance</code>）</strong>。
                   </td>
                 </tr>
                 <tr class="highlight-tr">
@@ -497,7 +497,7 @@
                   <td>
                     • <code>worker registered</code><br />
                     • <code>ZMQ subscriber connected</code> / <code>ZMQ connect failed</code><br />
-                    • <code>reason="block_size_mismatch"</code><br />
+                    • <code>reason="block_<wbr />size_<wbr />mismatch"</code><br />
                     • <code>msgpack parse error</code> / <code>apply_error</code>
                   </td>
                   <td>
@@ -531,13 +531,13 @@
                 <tr>
                   <td><strong>情况 1</strong><br /><span class="badge-inline badge-ok">正常基准</span></td>
                   <td>
-                    出现 <code>worker registered</code> + <code>ZMQ subscriber connected</code>，且 <code>GET /workers</code> 中 <code>total_blocks &gt; 0</code>
+                    出现 <code>worker registered</code> + <code>ZMQ subscriber connected</code>，且 <code>GET /workers</code> 中 <code>total_<wbr />blocks &gt; 0</code>
                   </td>
                   <td>
-                    <strong>注册与事件流均正常：</strong>需核对 <code>worker registered</code> 条数是否等于 <code>Prefill 实例数 × DP 数</code>、<code>num_endpoints &gt;= 1</code>，且注册的 <code>model</code> 标识与查询请求一致。
+                    <strong>注册与事件流均正常：</strong>需核对 <code>worker registered</code> 条数是否等于 <code>Prefill 实例数 × DP 数</code>、<code>num_<wbr />endpoints &gt;= 1</code>，且注册的 <code>model</code> 标识与查询请求一致。
                   </td>
                   <td>
-                    索引链路健康。若压测仍无亲和收益，直接转入第四章调小 <code>kv_affinity.load_weight</code>（设为 <code>0.1</code>）并检查 Prefill 实例规模。
+                    索引链路健康。若压测仍无亲和收益，直接转入第四章调小 <code>kv_<wbr />affinity.<wbr />load_<wbr />weight</code>（设为 <code>0.1</code>）并检查 Prefill 实例规模。
                   </td>
                 </tr>
                 <tr>
@@ -546,12 +546,12 @@
                     日志中<strong>没有任何 <code>worker registered</code></strong>，<code>GET /workers</code> 返回空列表
                   </td>
                   <td>
-                    1. <code>kv_conductor_config.http_server_port</code> 或 <code>conductor_service</code> 地址未配通，Coordinator 无法访问 Conductor；<br />
+                    1. <code>kv_<wbr />conductor_<wbr />config.<wbr />http_<wbr />server_<wbr />port</code> 或 <code>conductor_<wbr />service</code> 地址未配通，Coordinator 无法访问 Conductor；<br />
                     2. <strong><code>kv-conductor</code> Pod 曾单独重启过</strong>，内存注册表清空，而 Coordinator 默认未开启周期补注册。
                   </td>
                   <td>
-                    1. 在 Coordinator 容器内测试 <code>curl http://&lt;conductor&gt;:13333/health</code> 连通性；<br />
-                    2. 重启 Coordinator 触发重新注册，或在 <code>kv_conductor_config</code> 中配置 <code>"re_register_interval_sec": 30</code> 开启周期自动补注册。
+                    1. 在 Coordinator 容器内测试 <code>curl http://&lt;conductor&gt;:13333/<wbr />health</code> 连通性；<br />
+                    2. 重启 Coordinator 触发重新注册，或在 <code>kv_<wbr />conductor_<wbr />config</code> 中配置 <code>"re_<wbr />register_<wbr />interval_<wbr />sec": 30</code> 开启周期自动补注册。
                   </td>
                 </tr>
                 <tr>
@@ -561,25 +561,25 @@
                   </td>
                   <td>
                     1. Prefill 引擎未开启 <code>kv-events-config</code>；<br />
-                    2. <code>endpoint</code> 误写成了回环地址 <code>tcp://127.0.0.1:5557</code>（跨容器不可达）而非 <code>tcp://*:5557</code>；<br />
+                    2. <code>endpoint</code> 误写成了回环地址 <code>tcp:<wbr />/<wbr />/<wbr />127.0.0.1:5557</code>（跨容器不可达）而非 <code>tcp://*:5557</code>；<br />
                     3. 同节点多 DP 端口 <code>5557 + dp_rank</code> 冲突或被 K8s NetworkPolicy 拦截。
                   </td>
                   <td>
-                    检查所有 Prefill 实例 <code>engine_config.kv-events-config</code>，确保 <code>enable_kv_cache_events: true</code>、<code>endpoint: "tcp://*:5557"</code>，并确认 Conductor Pod 到各 Prefill Pod 的 <code>5557 ~ 5557+DP</code> 端口可达。
+                    检查所有 Prefill 实例 <code>engine_<wbr />config.<wbr />kv-events-config</code>，确保 <code>enable_<wbr />kv_<wbr />cache_<wbr />events: true</code>、<code>endpoint: "tcp://*:5557"</code>，并确认 Conductor Pod 到各 Prefill Pod 的 <code>5557 ~ 5557+DP</code> 端口可达。
                   </td>
                 </tr>
                 <tr>
                   <td><strong>情况 4</strong><br /><span class="badge-inline badge-warn">块大小不匹配</span></td>
                   <td>
-                    打印告警 <code>kv_event dropped ... reason="block_size_mismatch"</code>
+                    打印告警 <code>kv_event dropped ... reason="block_<wbr />size_<wbr />mismatch"</code>
                   </td>
                   <td>
                     需区分两种子情形：<br />
-                    • <strong>正常次组丢弃：</strong>双注意力组模型（如 DeepSeek-V4 的 C128 组粒度 4096）次组事件被丢弃属预期设计，此时主组 128 正常入树，<code>total_blocks</code> 会持续增长；<br />
-                    • <strong>主组全丢（异常）：</strong>混合线性注意力模型或开启 DCP / <code>mxfp8</code> 后，主注意力组实际事件 <code>block_size</code> 已变为 512 / 1152 等而非 128，导致所有事件被丢弃，<code>total_blocks</code> 恒为 0。
+                    • <strong>正常次组丢弃：</strong>双注意力组模型（如 DeepSeek-V4 的 C128 组粒度 4096）次组事件被丢弃属预期设计，此时主组 128 正常入树，<code>total_<wbr />blocks</code> 会持续增长；<br />
+                    • <strong>主组全丢（异常）：</strong>混合线性注意力模型或开启 DCP / <code>mxfp8</code> 后，主注意力组实际事件 <code>block_size</code> 已变为 512 / 1152 等而非 128，导致所有事件被丢弃，<code>total_<wbr />blocks</code> 恒为 0。
                   </td>
                   <td>
-                    观察 <code>GET /workers</code> 中 <code>total_blocks</code> 是否随请求增长：若恒为 0，读取告警日志中打印的主注意力组实际 <code>block_size</code> 值，将顶层 <code>kv_conductor_config.block_size</code> 修改为该实际值并重启 Conductor。
+                    观察 <code>GET /workers</code> 中 <code>total_<wbr />blocks</code> 是否随请求增长：若恒为 0，读取告警日志中打印的主注意力组实际 <code>block_size</code> 值，将顶层 <code>kv_<wbr />conductor_<wbr />config.<wbr />block_<wbr />size</code> 修改为该实际值并重启 Conductor。
                   </td>
                 </tr>
                 <tr>
@@ -588,16 +588,16 @@
                     打印 <code>expected 3-part message</code> 或 <code>msgpack parse error</code>
                   </td>
                   <td>
-                    ZMQ 消息帧格式不匹配：<code>kv-events-config.topic</code> 配置异常，或将订阅 <code>endpoint</code> 端口误填成了引擎的 HTTP 业务端口 / PD 传输的 <code>kv_port</code>。
+                    ZMQ 消息帧格式不匹配：<code>kv-events-config.<wbr />topic</code> 配置异常，或将订阅 <code>endpoint</code> 端口误填成了引擎的 HTTP 业务端口 / PD 传输的 <code>kv_port</code>。
                   </td>
                   <td>
-                    核对 Prefill 引擎 <code>kv-events-config</code>，确保 <code>publisher: "zmq"</code>、<code>topic: "kv-events"</code>，且 <code>endpoint</code> 端口号（如 <code>5557</code>）未与业务端口或 <code>kv_transfer_config.kv_port</code>（如 <code>30001</code>）混用。
+                    核对 Prefill 引擎 <code>kv-events-config</code>，确保 <code>publisher: "zmq"</code>、<code>topic: "kv-events"</code>，且 <code>endpoint</code> 端口号（如 <code>5557</code>）未与业务端口或 <code>kv_<wbr />transfer_<wbr />config.<wbr />kv_<wbr />port</code>（如 <code>30001</code>）混用。
                   </td>
                 </tr>
                 <tr>
                   <td><strong>情况 6</strong><br /><span class="badge-inline badge-warn">零块入树</span></td>
                   <td>
-                    已连接且无任何报错，但发请求后 <code>GET /workers</code> 中 <code>total_blocks</code> <strong>始终为 <code>0</code></strong>
+                    已连接且无任何报错，但发请求后 <code>GET /workers</code> 中 <code>total_<wbr />blocks</code> <strong>始终为 <code>0</code></strong>
                   </td>
                   <td>
                     1. Prefill 引擎显式关闭了前缀缓存（未开 <code>enable-prefix-caching</code>）；<br />
@@ -605,7 +605,7 @@
                     3. 测试请求总长度短于 1 个块（<code>&lt; 128</code> tokens），不产生完整缓存块事件。
                   </td>
                   <td>
-                    确认配置写在 <code>motor_engine_prefill_config</code>（混部为 <code>union</code>），确认引擎开启前缀缓存，并使用输入长度 <code>&gt;= 256</code> tokens 的请求进行验证。
+                    确认配置写在 <code>motor_<wbr />engine_<wbr />prefill_<wbr />config</code>（混部为 <code>union</code>），确认引擎开启前缀缓存，并使用输入长度 <code>&gt;= 256</code> tokens 的请求进行验证。
                   </td>
                 </tr>
                 <tr>
@@ -614,7 +614,7 @@
                     Conductor 日志无报错，但 <strong><code>kv-conductor</code> 容器 CPU 跑满 Limit</strong>，同时 Coordinator 日志报 <code>query conductor circuit OPEN</code>
                   </td>
                   <td>
-                    当前版本（<code>61e5afe7..0476b98e~1</code>）ZMQ 订阅采用非阻塞 <code>DONTWAIT</code> 轮询，<strong>每注册 1 个 Prefill DP 恒定占满 1 核 CPU</strong>。容器 CPU 配额不足导致 <code>/query</code> 连续 3 次 &gt;3s 超时，Coordinator 熔断 30s 强制回退 <code>load_balance</code>。
+                    当前版本（<code>61e5afe7..0476b98e~1</code>）ZMQ 订阅采用非阻塞 <code>DONTWAIT</code> 轮询，<strong>每注册 1 个 Prefill DP 恒定占满 1 核 CPU</strong>。容器 CPU 配额不足导致 <code>/query</code> 连续 3 次 &gt;3s 超时，Coordinator 熔断 30s 强制回退 <code>load_<wbr />balance</code>。
                   </td>
                   <td>
                     立即将 K8s 中 <code>kv-conductor</code> Pod 的 CPU Limit 调大至 <strong><code>Prefill 总 DP 数 + 2 核</code></strong>以上（或升级至包含 <code>7fec035a</code> 阻塞接收修复的新版本）。
@@ -791,7 +791,7 @@
             <div class="sim-cards-row">
               <div class="sim-ep-card" id="epCard0">
                 <div class="sim-ep-top">
-                  <span class="sim-ep-name" id="epTitle0"><code>Endpoint 2-0</code>（本地 HBM 命中 1,408 tokens）</span>
+                  <span class="sim-ep-name" id="epTitle0"><code>Endpoint 2-0</code>（本地 HBM 命中 1,408&nbsp;tokens）</span>
                   <span class="sim-win-tag" id="winTag0">✅ 综合代价更低 → 选中（复用 HBM 缓存）</span>
                 </div>
                 <div class="sim-ep-facts" id="epFacts0">
@@ -806,7 +806,7 @@
 
               <div class="sim-ep-card" id="epCard1">
                 <div class="sim-ep-top">
-                  <span class="sim-ep-name" id="epTitle1"><code>Endpoint 2-1</code>（本地 HBM 命中 0 tokens）</span>
+                  <span class="sim-ep-name" id="epTitle1"><code>Endpoint 2-1</code>（本地 HBM 命中 0&nbsp;tokens）</span>
                   <span class="sim-win-tag sim-win-bad" id="winTag1">⚠️ 综合代价更低 → 选中（放弃 HBM 命中）</span>
                 </div>
                 <div class="sim-ep-facts" id="epFacts1">
@@ -891,7 +891,7 @@
                 <tbody>
                   <tr>
                     <td><strong>#1</strong><span class="cell-sub">04:43:49 · W2</span></td>
-                    <td><strong>2-0</strong><span class="cell-sub">load_balance</span></td>
+                    <td><strong>2-0</strong><span class="cell-sub">load_<wbr />balance</span></td>
                     <td>2059 / None</td>
                     <td>None</td>
                     <td>(82998.0, 161763.0)<span class="cell-sub">commit: 2059.0 · score: 89117.025</span></td>
@@ -899,7 +899,7 @@
                   </tr>
                   <tr>
                     <td><strong>#2</strong><span class="cell-sub">04:43:50 · W2</span></td>
-                    <td><strong>2-0</strong><span class="cell-sub">load_balance</span></td>
+                    <td><strong>2-0</strong><span class="cell-sub">load_<wbr />balance</span></td>
                     <td>17993 / None</td>
                     <td>None</td>
                     <td>(85057.0, 161763.0)<span class="cell-sub">commit: 17993.0 · score: 91227.5</span></td>
@@ -907,7 +907,7 @@
                   </tr>
                   <tr>
                     <td><strong>#3</strong><span class="cell-sub">04:43:50 · W3</span></td>
-                    <td><strong>2-0</strong><span class="cell-sub">load_balance</span></td>
+                    <td><strong>2-0</strong><span class="cell-sub">load_<wbr />balance</span></td>
                     <td>790 / None</td>
                     <td>None</td>
                     <td>(103050.0, 117496.0)<span class="cell-sub">2-1完结释放44267 · commit: 790.0 · score: 108563.65</span></td>
@@ -915,7 +915,7 @@
                   </tr>
                   <tr>
                     <td><strong>#4</strong><span class="cell-sub">04:43:51 · W0</span></td>
-                    <td><strong>2-0</strong><span class="cell-sub">kv_cache_affinity</span></td>
+                    <td><strong>2-0</strong><span class="cell-sub">kv_<wbr />cache_<wbr />affinity</span></td>
                     <td>1818 / <strong>1408</strong></td>
                     <td>77.45%<span class="cell-sub">0.774477...</span></td>
                     <td>(103840.0, 117496.0)<span class="cell-sub">commit: 410.0 · score: 109373.4</span></td>
@@ -923,7 +923,7 @@
                   </tr>
                   <tr>
                     <td><strong>#5</strong><span class="cell-sub">04:43:51 · W3</span></td>
-                    <td><strong>2-0</strong><span class="cell-sub">kv_cache_affinity</span></td>
+                    <td><strong>2-0</strong><span class="cell-sub">kv_<wbr />cache_<wbr />affinity</span></td>
                     <td>1855 / <strong>1408</strong></td>
                     <td>75.90%<span class="cell-sub">0.759029...</span></td>
                     <td>(104250.0, 117496.0)<span class="cell-sub">日志印初选103840 · commit: 447.0 · score: 110240.65</span></td>
@@ -931,7 +931,7 @@
                   </tr>
                   <tr>
                     <td><strong>#6</strong><span class="cell-sub">04:43:51 · W3</span></td>
-                    <td><strong>2-0</strong><span class="cell-sub">kv_cache_affinity</span></td>
+                    <td><strong>2-0</strong><span class="cell-sub">kv_<wbr />cache_<wbr />affinity</span></td>
                     <td>1906 / <strong>1408</strong></td>
                     <td>73.87%<span class="cell-sub">0.738719...</span></td>
                     <td>(104697.0, 117496.0)<span class="cell-sub">commit: 498.0 · score: 110251.825</span></td>
@@ -939,7 +939,7 @@
                   </tr>
                   <tr>
                     <td><strong>#7</strong><span class="cell-sub">04:43:51 · W0</span></td>
-                    <td><strong>2-0</strong><span class="cell-sub">kv_cache_affinity</span></td>
+                    <td><strong>2-0</strong><span class="cell-sub">kv_<wbr />cache_<wbr />affinity</span></td>
                     <td>1866 / <strong>1408</strong></td>
                     <td>75.46%<span class="cell-sub">0.754555...</span></td>
                     <td>(105195.0, 117496.0)<span class="cell-sub">commit: 458.0 · score: 110762.275</span></td>
@@ -947,7 +947,7 @@
                   </tr>
                   <tr>
                     <td><strong>#8</strong><span class="cell-sub">04:43:51 · W1</span></td>
-                    <td><strong>2-0</strong><span class="cell-sub">kv_cache_affinity</span></td>
+                    <td><strong>2-0</strong><span class="cell-sub">kv_<wbr />cache_<wbr />affinity</span></td>
                     <td>6316 / <strong>5632</strong></td>
                     <td>89.17%<span class="cell-sub">...796707</span></td>
                     <td>(105653.0, 117496.0)<span class="cell-sub">commit: 684.0 (OCR:687) · score: 111231.725</span></td>
@@ -955,7 +955,7 @@
                   </tr>
                   <tr>
                     <td><strong>#9</strong><span class="cell-sub">04:43:52 · W1</span></td>
-                    <td><strong>2-0</strong><span class="cell-sub">kv_cache_affinity</span></td>
+                    <td><strong>2-0</strong><span class="cell-sub">kv_<wbr />cache_<wbr />affinity</span></td>
                     <td>1862 / <strong>1408</strong></td>
                     <td>75.62%<span class="cell-sub">0.756176...</span></td>
                     <td>(106337.0, 117496.0)<span class="cell-sub">=105653+684 · commit: 454.0 · score: 111932.825</span></td>
@@ -963,7 +963,7 @@
                   </tr>
                   <tr class="highlight-tr">
                     <td><strong>#10</strong><span class="cell-sub">04:43:52 · W2</span></td>
-                    <td><strong>2-1</strong><span class="cell-sub">kv_cache_affinity</span></td>
+                    <td><strong>2-1</strong><span class="cell-sub">kv_<wbr />cache_<wbr />affinity</span></td>
                     <td>30531 / <strong>0</strong></td>
                     <td>0.00%<span class="cell-sub">2-0有命中</span></td>
                     <td>(106791.0, <strong>97134.0</strong>)<span class="cell-sub">OCR误识None · commit: 30531.0 · score: 102232.125</span></td>
@@ -971,7 +971,7 @@
                   </tr>
                   <tr>
                     <td><strong>#11</strong><span class="cell-sub">04:43:53 · W0</span></td>
-                    <td><strong>2-0</strong><span class="cell-sub">load_balance</span></td>
+                    <td><strong>2-0</strong><span class="cell-sub">load_<wbr />balance</span></td>
                     <td>10713 / None</td>
                     <td>None</td>
                     <td>(26875.0, 127665.0)<span class="cell-sub">2-1=97134+30531 · commit: 10713.0 · score: 30738.5</span></td>
@@ -979,7 +979,7 @@
                   </tr>
                   <tr>
                     <td><strong>#12</strong><span class="cell-sub">04:43:53 · W1</span></td>
-                    <td><strong>2-0</strong><span class="cell-sub">load_balance</span></td>
+                    <td><strong>2-0</strong><span class="cell-sub">load_<wbr />balance</span></td>
                     <td>33269 / None</td>
                     <td>None</td>
                     <td>(37588.0, 127665.0)<span class="cell-sub">commit: 33269.0 · score: 41719.325</span></td>
@@ -987,7 +987,7 @@
                   </tr>
                   <tr>
                     <td><strong>#13</strong><span class="cell-sub">04:43:53 · W3</span></td>
-                    <td><strong>2-0</strong><span class="cell-sub">kv_cache_affinity</span></td>
+                    <td><strong>2-0</strong><span class="cell-sub">kv_<wbr />cache_<wbr />affinity</span></td>
                     <td>59174 / <strong>1024</strong></td>
                     <td>1.73%<span class="cell-sub">0.017304...</span></td>
                     <td>(65716.0, 127665.0)<span class="cell-sub">2-0释放5141 · commit: 58150.0 · score: 70550.525</span></td>
@@ -995,7 +995,7 @@
                   </tr>
                   <tr>
                     <td><strong>#14</strong><span class="cell-sub">04:43:53 · W2</span></td>
-                    <td><strong>2-0</strong><span class="cell-sub">load_balance</span></td>
+                    <td><strong>2-0</strong><span class="cell-sub">load_<wbr />balance</span></td>
                     <td>422 / None</td>
                     <td>None</td>
                     <td>(123866.0, 127665.0)<span class="cell-sub">=65716+58150 · commit: 422.0 · score: 130154.275</span></td>
@@ -1319,9 +1319,9 @@ RUST_LOG=info,kv_conductor=trace ./examples/deployer/coordinator-only.sh --confi
                   <td><strong>核验分词一致性的终极手段：</strong>同一条请求在存入和查询时，上述 4 个字段必须<strong>一字不差</strong>。只要 <code>head16</code> 差了 1 个 token 或 <code>model</code> 名不一致，<code>first_hash</code> 就会完全不同，直接证实是 Render 分词回退或模板/模型路径不一致。</td>
                 </tr>
                 <tr>
-                  <td><code>kv_event event_parsed backend=vllm</code><br /><span class="badge-inline badge-warn">需 trace 级别</span></td>
-                  <td>• <code>spec_kind</code>（如 <code>mla_attention</code> / <code>full_attention</code> 主注意力组）<br />• <code>group_idx</code><br />• <code>block_size</code>（引擎实际发出的块粒度）</td>
-                  <td>用于混合注意力模型或开启 DCP / <code>mxfp8</code> 场景：找出主注意力组（<code>mla_attention</code> 或 <code>full_attention</code>）实际发出的 <code>block_size</code> 数值，将其填入 <code>kv_conductor_config.block_size</code> 即可消除主组 <code>block_size_mismatch</code>。</td>
+                  <td><code>kv_event event_<wbr />parsed backend=<wbr />vllm</code><br /><span class="badge-inline badge-warn">需 trace 级别</span></td>
+                  <td>• <code>spec_kind</code>（如 <code>mla_<wbr />attention</code> / <code>full_<wbr />attention</code> 主注意力组）<br />• <code>group_idx</code><br />• <code>block_size</code>（引擎实际发出的块粒度）</td>
+                  <td>用于混合注意力模型或开启 DCP / <code>mxfp8</code> 场景：找出主注意力组（<code>mla_<wbr />attention</code> 或 <code>full_<wbr />attention</code>）实际发出的 <code>block_size</code> 数值，将其填入 <code>kv_<wbr />conductor_<wbr />config.<wbr />block_<wbr />size</code> 即可消除主组 <code>block_<wbr />size_<wbr />mismatch</code>。</td>
                 </tr>
                 <tr>
                   <td><code>query profile</code><br /><span class="badge-inline badge-ok">debug 即可见</span></td>
@@ -1331,7 +1331,7 @@ RUST_LOG=info,kv_conductor=trace ./examples/deployer/coordinator-only.sh --confi
                 <tr>
                   <td><code>tree miss at root</code><br /><span class="badge-inline badge-warn">需 trace 级别</span></td>
                   <td>• <code>seq_len</code>（查询的块序列长度）</td>
-                  <td>代表查询请求的第 0 块（开头前 128 tokens）在 HBM 前缀树根节点就未找到：要么是首次出现的冷前缀/已被大请求 LRU 淘汰出 HBM（属正常回退 <code>load_balance</code>），要么是第一行的 <code>first_hash</code> 分词不一致。</td>
+                  <td>代表查询请求的第 0 块（开头前 128&nbsp;tokens）在 HBM 前缀树根节点就未找到：要么是首次出现的冷前缀/已被大请求 LRU 淘汰出 HBM（属正常回退 <code>load_<wbr />balance</code>），要么是第一行的 <code>first_hash</code> 分词不一致。</td>
                 </tr>
               </tbody>
             </table>
@@ -1536,34 +1536,34 @@ RUST_LOG=info,kv_conductor=trace ./examples/deployer/coordinator-only.sh --confi
               </thead>
               <tbody>
                 <tr>
-                  <td><code>/workers</code> + <code>user_config.json</code></td>
-                  <td><code>p_instances_num: 1</code>，且 <code>/workers</code> 中仅有 1 个 <code>vllm-prefill-*</code> 实例（共 2 个 DP）</td>
+                  <td><code>/workers</code> + <code>user_<wbr />config.<wbr />json</code></td>
+                  <td><code>p_<wbr />instances_<wbr />num: 1</code>，且 <code>/workers</code> 中仅有 1 个 <code>vllm-prefill-*</code> 实例（共 2 个 DP）</td>
                   <td><strong>Prefill 算力与聚合 HBM 容量双瓶颈</strong>（单 DP 10 万+ 排队，2 个 DP 总 HBM 装不下多轮工作集）</td>
-                  <td>扩容 Prefill 实例数（如扩至 2~4 台 Prefill，提高 P:D 配比），并同步配置 <code>load_weight: 0.1, hit_rate_threshold: 0.05</code>。</td>
+                  <td>扩容 Prefill 实例数（如扩至 2~4 台 Prefill，提高 P:D 配比），并同步配置 <code>load_<wbr />weight: 0.1, hit_<wbr />rate_<wbr />threshold: 0.05</code>。</td>
                 </tr>
                 <tr>
-                  <td><code>/workers</code> + <code>user_config.json</code></td>
-                  <td><code>/workers</code> 已正常注册 <strong>≥ 2 个 Prefill 实例（4~8+ 个 DP）</strong>，且未配置 <code>kv_affinity.load_weight</code></td>
-                  <td><strong>多实例 HBM 亲和被默认 <code>load_weight=1.0</code> + 池化虚高账本退化打散</strong></td>
-                  <td>无需扩容硬件，直接配置 <code>load_weight: 0.1, hit_rate_threshold: 0.05</code> 重启 Coordinator 即可释放多实例聚合 HBM 命中率收益。</td>
+                  <td><code>/workers</code> + <code>user_<wbr />config.<wbr />json</code></td>
+                  <td><code>/workers</code> 已正常注册 <strong>≥ 2 个 Prefill 实例（4~8+ 个 DP）</strong>，且未配置 <code>kv_<wbr />affinity.<wbr />load_<wbr />weight</code></td>
+                  <td><strong>多实例 HBM 亲和被默认 <code>load_<wbr />weight=<wbr />1.0</code> + 池化虚高账本退化打散</strong></td>
+                  <td>无需扩容硬件，直接配置 <code>load_<wbr />weight: 0.1, hit_<wbr />rate_<wbr />threshold: 0.05</code> 重启 Coordinator 即可释放多实例聚合 HBM 命中率收益。</td>
                 </tr>
                 <tr>
                   <td><code>KV Conductor</code> 日志 + <code>/workers</code></td>
-                  <td>启动了多个 Prefill Pod，但 <code>/workers</code> 缺失部分实例/DP，或 Conductor 日志出现 <code>ZMQ connect failed</code> / <code>block_size_mismatch</code></td>
+                  <td>启动了多个 Prefill Pod，但 <code>/workers</code> 缺失部分实例/DP，或 Conductor 日志出现 <code>ZMQ connect failed</code> / <code>block_<wbr />size_<wbr />mismatch</code></td>
                   <td><strong>部分 Prefill DP 的 ZMQ 事件流未接入索引树</strong>（端口不通、漏配 <code>kv-events-config</code> 或主注意力组 <code>block_size</code> 不一致）</td>
-                  <td>修复漏注册 Prefill 实例的 <code>kv-events-config</code>（<code>tcp://*:5557</code>）与网络连通性；若报 <code>block_size_mismatch</code>，按主注意力组实际事件块粒度对齐 <code>kv_conductor_config.block_size</code>。</td>
+                  <td>修复漏注册 Prefill 实例的 <code>kv-events-config</code>（<code>tcp://*:5557</code>）与网络连通性；若报 <code>block_<wbr />size_<wbr />mismatch</code>，按主注意力组实际事件块粒度对齐 <code>kv_<wbr />conductor_<wbr />config.<wbr />block_<wbr />size</code>。</td>
                 </tr>
                 <tr>
                   <td><code>Coordinator</code> 日志 + <code>kubectl top</code></td>
                   <td><code>kv-conductor</code> Pod CPU 跑满 Limit，且 Coordinator 日志出现 <code>query conductor circuit OPEN</code></td>
-                  <td><strong>ZMQ <code>DONTWAIT</code> 轮询线程争抢 CPU 引发查询超时熔断</strong>（每注册 1 个 Prefill DP 占 1 核 CPU，熔断期间 30s 强制退回 <code>load_balance</code>）</td>
+                  <td><strong>ZMQ <code>DONTWAIT</code> 轮询线程争抢 CPU 引发查询超时熔断</strong>（每注册 1 个 Prefill DP 占 1 核 CPU，熔断期间 30s 强制退回 <code>load_<wbr />balance</code>）</td>
                   <td>将 <code>kv-conductor</code> 容器的 K8s CPU Limit 调大至 <strong><code>&gt; Prefill 总 DP 数 + 2 核</code></strong>（或升级至包含 <code>7fec035a</code> 阻塞接收修复的版本）。</td>
                 </tr>
                 <tr>
                   <td><code>Coordinator</code> 日志 + <code>env.json</code></td>
-                  <td><code>env.json</code> 未设 <code>PYTHONHASHSEED</code>，或日志有 <code>Render</code> 超时 / 使用了 <code>/v1/messages</code> 接口</td>
-                  <td><strong>跨进程块哈希种子不固定或前后端分词不一致</strong>导致首块哈希失配退回 <code>load_balance</code></td>
-                  <td>在 <code>env.json</code> 的 Prefill 与 Decode 段统一补齐 <code>"PYTHONHASHSEED": "0"</code>；修复 Render 超时或升级至 <code>2026-12-04</code>（<code>6bb801d6</code>）之后支持 <code>/v1/messages</code> Render 的版本。</td>
+                  <td><code>env.json</code> 未设 <code>PYTHONHASHSEED</code>，或日志有 <code>Render</code> 超时 / 使用了 <code>/<wbr />v1/<wbr />messages</code> 接口</td>
+                  <td><strong>跨进程块哈希种子不固定或前后端分词不一致</strong>导致首块哈希失配退回 <code>load_<wbr />balance</code></td>
+                  <td>在 <code>env.json</code> 的 Prefill 与 Decode 段统一补齐 <code>"PYTHONHASHSEED": "0"</code>；修复 Render 超时或升级至 <code>2026-12-04</code>（<code>6bb801d6</code>）之后支持 <code>/<wbr />v1/<wbr />messages</code> Render 的版本。</td>
                 </tr>
               </tbody>
             </table>
@@ -1650,47 +1650,47 @@ kubectl -n "$NS" get configmap motor-config -o yaml</code></pre>
                 <tr>
                   <td>
                     <strong>修改 1：调度权重与冷请求门控</strong><br />
-                    <code>scheduler_config.kv_affinity</code>:<br />
+                    <code>scheduler_<wbr />config.<wbr />kv_<wbr />affinity</code>:<br />
                     <code>"load_weight": 0.1</code><br />
-                    <code>"hit_rate_threshold": 0.05</code>
+                    <code>"hit_<wbr />rate_<wbr />threshold": 0.05</code>
                   </td>
                   <td>
-                    未填写 <code>kv_affinity</code> 对象（系统默认生效 <code>load_weight: 1.0</code>，<code>hit_rate_threshold: 0.0</code>）
+                    未填写 <code>kv_affinity</code> 对象（系统默认生效 <code>load_<wbr />weight: 1.0</code>，<code>hit_<wbr />rate_<wbr />threshold: 0.0</code>）
                   </td>
                   <td>
-                    • <strong>为什么要把 <code>load_weight</code> 从 <code>1.0</code> 改为 <code>0.1</code>：</strong>Coordinator 记录各 DP 在途负载 <code>committed = input_tokens - matched_HBM</code> 时不感知引擎侧 MemCache 命中，客户流量中 <code>P90=19.9k / P99=52.4k</code> 长请求在两个 DP 间制造数万 tokens 的虚高账面负载差。在 <code>load_weight=1.0</code> 下，数万虚高账面差永远大于千级 HBM 命中收益，导致 14/14 条请求选点 100% 退化为 <code>load_balance</code>。设为 <code>0.1</code> 将虚高账面差按 10% 折算，使 <code>1,408 ~ 5,632</code> tokens 的真实 HBM 命中能抵消 <code>1.4 万 ~ 5.6 万</code> 账面负载差，真正锁住连续多轮会话。<br />
-                    • <strong>为什么要加 <code>hit_rate_threshold: 0.05</code>：</strong>客户流量中存在 <code>59k ~ 147k</code> 超长请求仅命中开头 <code>1k</code> 公共模板（命中率仅 <code>1%~2%</code>）。调小 <code>load_weight</code> 后若不设门槛，这类巨型请求也会因贪图 1k 命中扎堆单卡；设 <code>0.05</code>（5%）可让命中率 <code>&lt;= 5%</code> 的超长冷请求主动回退负载均衡。<br />
-                    • <strong>⚠️ <code>AgentX</code> 多轮长会话场景的权重边界提醒：</strong><code>load_weight: 0.1</code> 仅针对当前旧数据集的单轮低命中场景（单条请求仅命中 <code>1,408</code> 词固定公共头）；<strong>若后续切换到 <code>AgentX</code> 多轮长会话评测集（单次本地 HBM 命中高达 <code>1 万 ~ 6 万</code> 词），建议保留 <code>hit_rate_threshold: 0.05</code>（防止第 1 轮新会话因共享系统提示词扎堆单卡），而 <code>load_weight</code> 先从默认值 <code>1.0</code> 起步</strong>，仅当日志观察到叠加 MemCache 账本虚高确实挤走热会话时，再按 <code>1.0 → 0.5 → 0.3</code> 温和阶梯下调，避免在多轮大上下文场景直接设 <code>0.1</code> 引发热卡排队倾斜（参照 <code>kvcache_affinity.md</code> 官方调优建议）。
+                    • <strong>为什么要把 <code>load_weight</code> 从 <code>1.0</code> 改为 <code>0.1</code>：</strong>Coordinator 记录各 DP 在途负载 <code>committed = input_<wbr />tokens - matched_HBM</code> 时不感知引擎侧 MemCache 命中，客户流量中 <code>P90=19.9k / P99=52.4k</code> 长请求在两个 DP 间制造数万 tokens 的虚高账面负载差。在 <code>load_<wbr />weight=<wbr />1.0</code> 下，数万虚高账面差永远大于千级 HBM 命中收益，导致 14/14 条请求选点 100% 退化为 <code>load_<wbr />balance</code>。设为 <code>0.1</code> 将虚高账面差按 10% 折算，使 <code>1,408 ~ 5,632</code> tokens 的真实 HBM 命中能抵消 <code>1.4 万 ~ 5.6 万</code> 账面负载差，真正锁住连续多轮会话。<br />
+                    • <strong>为什么要加 <code>hit_<wbr />rate_<wbr />threshold: 0.05</code>：</strong>客户流量中存在 <code>59k ~ 147k</code> 超长请求仅命中开头 <code>1k</code> 公共模板（命中率仅 <code>1%~2%</code>）。调小 <code>load_weight</code> 后若不设门槛，这类巨型请求也会因贪图 1k 命中扎堆单卡；设 <code>0.05</code>（5%）可让命中率 <code>&lt;= 5%</code> 的超长冷请求主动回退负载均衡。<br />
+                    • <strong>⚠️ <code>AgentX</code> 多轮长会话场景的权重边界提醒：</strong><code>load_<wbr />weight: 0.1</code> 仅针对当前旧数据集的单轮低命中场景（单条请求仅命中 <code>1,408</code> 词固定公共头）；<strong>若后续切换到 <code>AgentX</code> 多轮长会话评测集（单次本地 HBM 命中高达 <code>1 万 ~ 6 万</code> 词），建议保留 <code>hit_<wbr />rate_<wbr />threshold: 0.05</code>（防止第 1 轮新会话因共享系统提示词扎堆单卡），而 <code>load_weight</code> 先从默认值 <code>1.0</code> 起步</strong>，仅当日志观察到叠加 MemCache 账本虚高确实挤走热会话时，再按 <code>1.0 → 0.5 → 0.3</code> 温和阶梯下调，避免在多轮大上下文场景直接设 <code>0.1</code> 引发热卡排队倾斜（参照 <code>kvcache_<wbr />affinity.<wbr />md</code> 官方调优建议）。
                   </td>
                 </tr>
                 <tr>
                   <td>
                     <strong>修改 2：RBG 自愈重注册保护</strong><br />
-                    <code>kv_conductor_config</code>:<br />
-                    <code>"re_register_interval_sec": 30</code>
+                    <code>kv_<wbr />conductor_<wbr />config</code>:<br />
+                    <code>"re_<wbr />register_<wbr />interval_<wbr />sec": 30</code>
                   </td>
                   <td>
                     未配置（默认关闭周期补注册）
                   </td>
                   <td>
-                    • <strong>为什么要加 <code>re_register_interval_sec: 30</code>：</strong>客户开启了 <code>"deploy_mode": "rbg"</code> 与 <code>"RecreateRoleInstanceOnPodRestart"</code> 用于故障自恢复。KV Conductor 的订阅注册表纯内存保存；一旦运行中 <code>kv-conductor</code> Pod 发生重启或 RBG 触发按角色实例重建，若未开启周期巡检补注册，Conductor 内存注册表清空后收不到新事件，全集群亲和会静默失效退回 <code>load_balance</code>。配置 <code>30</code> 秒自动对账补注册可彻底消除此隐患。
+                    • <strong>为什么要加 <code>re_<wbr />register_<wbr />interval_<wbr />sec: 30</code>：</strong>客户开启了 <code>"deploy_mode": "rbg"</code> 与 <code>"RecreateRoleInstanceOnPodRestart"</code> 用于故障自恢复。KV Conductor 的订阅注册表纯内存保存；一旦运行中 <code>kv-conductor</code> Pod 发生重启或 RBG 触发按角色实例重建，若未开启周期巡检补注册，Conductor 内存注册表清空后收不到新事件，全集群亲和会静默失效退回 <code>load_<wbr />balance</code>。配置 <code>30</code> 秒自动对账补注册可彻底消除此隐患。
                   </td>
                 </tr>
                 <tr>
                   <td>
                     <strong>修改 3：释放被锁死的 HBM 容量并扩大 DP 数</strong><br />
-                    1) 典配切分：<code>DP=4, TP=4</code>（或扩 <code>p_instances_num &gt;= 2</code>）<br />
-                    2) <code>gpu_memory_utilization: 0.95~0.97</code><br />
+                    1) 典配切分：<code>DP=4, TP=4</code>（或扩 <code>p_<wbr />instances_<wbr />num &gt;= 2</code>）<br />
+                    2) <code>gpu_<wbr />memory_<wbr />utilization: 0.95~0.97</code><br />
                     3) <code>max-num-batched-tokens: 4096~8192</code>, <code>max-num-seqs: 32~64</code>
                   </td>
                   <td>
-                    <code>p_instances_num: 1</code>（2 Pod × 8 卡 = 16 卡），<code>DP=2, TP=8</code>，<code>gpu_memory_utilization: 0.9</code>，<code>max-num-batched-tokens: 16384</code>，<code>max-num-seqs: 256</code>（单卡仅剩 5GB HBM）
+                    <code>p_<wbr />instances_<wbr />num: 1</code>（2 Pod × 8 卡 = 16 卡），<code>DP=2, TP=8</code>，<code>gpu_<wbr />memory_<wbr />utilization: 0.9</code>，<code>max-num-batched-tokens: 16384</code>，<code>max-num-seqs: 256</code>（单卡仅剩 5GB HBM）
                   </td>
                   <td>
                     • <strong>为什么当前单卡只剩 ~5GB HBM 且亲和空间被锁死：</strong><br />
-                    ① <code>DeepSeek-V4.1-Flash</code> 的 MLA KV（<code>num_kv_heads=1</code>）在 <code>TP=8</code>（含 <code>enable_dsa_cp: true</code>）下<strong>在 8 张卡上 100% 完整复制</strong>！客户用 16 张 64GiB A2 卡跑 <code>DP=2, TP=8</code>，相当于同一份 KV 复制了 8 份，全集群总共只有 <strong>2 个独立 DP HBM 池（随机派单本来就有 50% 同卡率，有效去重总 HBM 仅 <code>2 × 5GB = 10GB</code>）</strong>。<br />
-                    ② <code>gpu_memory_utilization: 0.9</code> 直接把每张 64GiB 卡锁死 <code>6.4 GiB</code> 闲置不用，再加上 <code>max-num-batched-tokens: 16384</code> 与 <code>max-num-seqs: 256</code> 大幅抬高了激活峰值预留与 C2 状态环缓冲区。<br />
-                    • <strong>怎么改收益最大：</strong>对照 Motor 官方 <code>DeepSeek-V4.1-Flash</code> A2 典配（<code>DP=4, TP=4</code>, <code>gpu_memory_utilization: 0.97</code>, <code>max-num-batched-tokens: 4096</code>, <code>max-num-seqs: 16</code>），在<strong>不加任何硬件（仍为 2 Pod × 8 卡）</strong>的前提下改为 <code>DP=4, TP=4</code> 并提高显存利用率、收敛预留批次参数，既能让独立 DP 路由池翻倍（4 个 DP），又能让单卡可用 KV HBM 从 5GB 翻倍至 ~10GB+；若高并发净未命中算力仍排队（当前 TTFT 2.97s），则同步增加节点将 <code>p_instances_num</code> 扩至 <code>2</code> 以上。
+                    ① <code>DeepSeek-V4.1-Flash</code> 的 MLA KV（<code>num_<wbr />kv_<wbr />heads=<wbr />1</code>）在 <code>TP=8</code>（含 <code>enable_<wbr />dsa_<wbr />cp: true</code>）下<strong>在 8 张卡上 100% 完整复制</strong>！客户用 16 张 64GiB A2 卡跑 <code>DP=2, TP=8</code>，相当于同一份 KV 复制了 8 份，全集群总共只有 <strong>2 个独立 DP HBM 池（随机派单本来就有 50% 同卡率，有效去重总 HBM 仅 <code>2 × 5GB = 10GB</code>）</strong>。<br />
+                    ② <code>gpu_<wbr />memory_<wbr />utilization: 0.9</code> 直接把每张 64GiB 卡锁死 <code>6.4&nbsp;GiB</code> 闲置不用，再加上 <code>max-num-batched-tokens: 16384</code> 与 <code>max-num-seqs: 256</code> 大幅抬高了激活峰值预留与 C2 状态环缓冲区。<br />
+                    • <strong>怎么改收益最大：</strong>对照 Motor 官方 <code>DeepSeek-V4.1-Flash</code> A2 典配（<code>DP=4, TP=4</code>, <code>gpu_<wbr />memory_<wbr />utilization: 0.97</code>, <code>max-num-batched-tokens: 4096</code>, <code>max-num-seqs: 16</code>），在<strong>不加任何硬件（仍为 2 Pod × 8 卡）</strong>的前提下改为 <code>DP=4, TP=4</code> 并提高显存利用率、收敛预留批次参数，既能让独立 DP 路由池翻倍（4 个 DP），又能让单卡可用 KV HBM 从 5GB 翻倍至 ~10GB+；若高并发净未命中算力仍排队（当前 TTFT 2.97s），则同步增加节点将 <code>p_<wbr />instances_<wbr />num</code> 扩至 <code>2</code> 以上。
                   </td>
                 </tr>
               </tbody>
@@ -2021,11 +2021,11 @@ kubectl -n "$NS" get configmap motor-config -o yaml</code></pre>
                 <div class="kva-dp-pair">
                   <div class="kva-dp-slot">
                     <strong><code>DP 2-0</code> 本地 HBM：</strong><br />
-                    已常驻 <code>公共提示词 1,408 词</code>（仅占 5.95 MB）
+                    已常驻 <code>公共提示词 1,408 词</code>（仅占 5.95&nbsp;MB）
                   </div>
                   <div class="kva-dp-slot">
                     <strong><code>DP 2-1</code> 本地 HBM：</strong><br />
-                    已常驻 <code>公共提示词 1,408 词</code>（仅占 5.95 MB）
+                    已常驻 <code>公共提示词 1,408 词</code>（仅占 5.95&nbsp;MB）
                   </div>
                 </div>
                 <p style="font-size: 0.85rem; margin: 0.65rem 0 0;">
@@ -2097,44 +2097,44 @@ kubectl -n "$NS" get configmap motor-config -o yaml</code></pre>
 
           <!-- 图解 3B：64GiB 显存切分与 TP=8 全卡复制图解 -->
           <div class="kva-viz-box">
-            <span class="kva-viz-kicker">图解 3B · 64 GiB 显存去向与 TP=8 复制真相</span>
-            <h5 class="kva-viz-title">单张 800I A2（<code>64 GiB</code>）显存去哪了？为什么 1 个 DP 八张卡加起来有效缓存还是 <code>5 GiB</code> 且 8 秒就淘汰一轮？</h5>
+            <span class="kva-viz-kicker">图解 3B · 64&nbsp;GiB 显存去向与 TP=8 复制真相</span>
+            <h5 class="kva-viz-title">单张 800I A2（<code>64&nbsp;GiB</code>）显存去哪了？为什么 1 个 DP 八张卡加起来有效缓存还是 <code>5&nbsp;GiB</code> 且 8 秒就淘汰一轮？</h5>
             <div class="viz-guide">
-              <div class="viz-guide-row"><span class="viz-guide-tag">主要看什么</span><span>先看第 ① 条最右侧仅占 <code>7.8% (~5.0 GiB)</code> 的绿色可用 KV 空间，再看第 ② 块中 <code>NPU 卡 0 ~ 卡 7</code> 存放的 <strong>8 份完全相同副本</strong>（因 MLA <code>num_kv_heads=1</code> 在 <code>TP=8</code> 下不切分）。</span></div>
-              <div class="viz-guide-row"><span class="viz-guide-tag is-summary">一句话总结</span><span><code>TP=8</code> 八卡全量复制使单 DP 去重有效 HBM 仅 <code>5.0 GiB</code>，叠加高峰流量冲刷导致空闲缓存约 8~10 秒即被淘汰；缩 TP 扩 DP 并上调显存利用率才能倍增有效缓存池。</span></div>
+              <div class="viz-guide-row"><span class="viz-guide-tag">主要看什么</span><span>先看第 ① 条最右侧仅占 <code>7.8% (~5.0&nbsp;GiB)</code> 的绿色可用 KV 空间，再看第 ② 块中 <code>NPU 卡 0 ~ 卡 7</code> 存放的 <strong>8 份完全相同副本</strong>（因 MLA <code>num_kv_heads=1</code> 在 <code>TP=8</code> 下不切分）。</span></div>
+              <div class="viz-guide-row"><span class="viz-guide-tag is-summary">一句话总结</span><span><code>TP=8</code> 八卡全量复制使单 DP 去重有效 HBM 仅 <code>5.0&nbsp;GiB</code>，叠加高峰流量冲刷导致空闲缓存约 8~10 秒即被淘汰；缩 TP 扩 DP 并上调显存利用率才能倍增有效缓存池。</span></div>
             </div>
 
             <div class="kva-bar-row" style="margin-bottom: 0.85rem">
               <div class="kva-bar-caption">
-                <span>① 单张昇腾 800I A2 NPU 卡（64.0 GiB 总显存）切分比例</span>
-                <span style="color: var(--err)">仅剩 7.8%（约 5.0 GiB）可用于 KV Cache！</span>
+                <span>① 单张昇腾 800I A2 NPU 卡（64.0&nbsp;GiB 总显存）切分比例</span>
+                <span style="color: var(--err)">仅剩 7.8%（约 5.0&nbsp;GiB）可用于 KV Cache！</span>
               </div>
               <div class="kva-seg-track">
-                <div class="kva-seg kva-seg-weight" style="width: 78%">模型权重 + 16k batch / 256 并发激活工作区 ≈ 52.6 GiB (82.2%)</div>
+                <div class="kva-seg kva-seg-weight" style="width: 78%">模型权重 + 16k batch / 256 并发激活工作区 ≈ 52.6&nbsp;GiB (82.2%)</div>
                 <div class="kva-seg kva-seg-reserve" style="width: 12%">util=0.9 留空 6.4G</div>
                 <div class="kva-seg kva-seg-hbm" style="width: 10%">KV 5G</div>
               </div>
               <div class="kva-bar-legend">
-                <span>• 权重与激活预留：<code>~52.6 GiB (82.2%)</code></span>
-                <span>• <code>gpu_memory_utilization=0.9</code> 强制留空不用：<code>6.4 GiB (10.0%)</code></span>
-                <span>• <strong>实际留给 KV Cache 仅：<code>~5.0 GiB (7.8%)</code></strong></span>
+                <span>• 权重与激活预留：<code>~52.6&nbsp;GiB (82.2%)</code></span>
+                <span>• <code>gpu_memory_utilization=0.9</code> 强制留空不用：<code>6.4&nbsp;GiB (10.0%)</code></span>
+                <span>• <strong>实际留给 KV Cache 仅：<code>~5.0&nbsp;GiB (7.8%)</code></strong></span>
               </div>
             </div>
 
             <div class="kva-bar-row">
               <div class="kva-bar-caption">
                 <span>② 1 个 DP 内部（<code>TP=8</code>，共 8 张 NPU 卡）的 KV 显存分布：8 份完全相同的副本！</span>
-                <span style="color: var(--primary)">8 张卡物理共 40 GiB，去重后唯一有效容量仍 = 5.0 GiB！</span>
+                <span style="color: var(--primary)">8 张卡物理共 40&nbsp;GiB，去重后唯一有效容量仍 = 5.0&nbsp;GiB！</span>
               </div>
               <div class="kva-tp8-grid">
-                <div class="kva-npu-chip"><strong>NPU 卡 0</strong>5.0 GiB 完整副本</div>
-                <div class="kva-npu-chip"><strong>NPU 卡 1</strong>5.0 GiB 相同副本</div>
-                <div class="kva-npu-chip"><strong>NPU 卡 2</strong>5.0 GiB 相同副本</div>
-                <div class="kva-npu-chip"><strong>NPU 卡 3</strong>5.0 GiB 相同副本</div>
-                <div class="kva-npu-chip"><strong>NPU 卡 4</strong>5.0 GiB 相同副本</div>
-                <div class="kva-npu-chip"><strong>NPU 卡 5</strong>5.0 GiB 相同副本</div>
-                <div class="kva-npu-chip"><strong>NPU 卡 6</strong>5.0 GiB 相同副本</div>
-                <div class="kva-npu-chip"><strong>NPU 卡 7</strong>5.0 GiB 相同副本</div>
+                <div class="kva-npu-chip"><strong>NPU 卡 0</strong>5.0&nbsp;GiB 完整副本</div>
+                <div class="kva-npu-chip"><strong>NPU 卡 1</strong>5.0&nbsp;GiB 相同副本</div>
+                <div class="kva-npu-chip"><strong>NPU 卡 2</strong>5.0&nbsp;GiB 相同副本</div>
+                <div class="kva-npu-chip"><strong>NPU 卡 3</strong>5.0&nbsp;GiB 相同副本</div>
+                <div class="kva-npu-chip"><strong>NPU 卡 4</strong>5.0&nbsp;GiB 相同副本</div>
+                <div class="kva-npu-chip"><strong>NPU 卡 5</strong>5.0&nbsp;GiB 相同副本</div>
+                <div class="kva-npu-chip"><strong>NPU 卡 6</strong>5.0&nbsp;GiB 相同副本</div>
+                <div class="kva-npu-chip"><strong>NPU 卡 7</strong>5.0&nbsp;GiB 相同副本</div>
               </div>
               <p style="font-size: 0.85rem; margin: 0.45rem 0 0;">
                 <strong>为什么 8 张卡不平摊？</strong>因为 <code>DeepSeek-V4.1-Flash</code> 的 MLA 注意力只有 <code>1</code> 个 KV 头（<code>num_kv_heads=1</code>），<code>TP=8</code> 下每张卡必须保存一模一样的完整 KV 副本。静态最多装约 <code>127 万</code> 词；扣除正在运行的请求占用并叠加当前 <code>v0.30.0</code> 版本 11 组滑窗块的 12 倍冲刷后，<strong>超过 <code>7.9 ~ 9.6 秒</code> 未被再次访问的旧对话就会被新请求挤出 HBM！</strong>
@@ -2147,20 +2147,20 @@ kubectl -n "$NS" get configmap motor-config -o yaml</code></pre>
             <li>
               <strong>为什么它的单 Token KV 比前代小得多，但在 A2 上实占 <code>4.13 KiB/token</code>？</strong><br />
               <code>DeepSeek-V4.1-Flash</code>（552B MoE，40 层 CED <code>20E+20D</code> + 3 层 DSpark）全模型<strong>仅有 4 个 KV 源层（<code>layers 2, 8, 14</code> 为 2:1 压缩，<code>layer 20</code> 为 1:1 供全部 20 层 Decoder 共享）</strong>真正写入长上下文 MLA（<code>1×512</code> BF16）+ Indexer（<code>1×128</code> INT8 + FP16 scale），有效数据净载荷仅 <strong><code>2,885 Bytes/token</code>（<code>2.82 KiB/tok</code>）</strong>。<br />
-              但在 <code>800I_A2</code> 上，<code>vllm-ascend</code>（<code>deepseek_v41/cache_config.py</code>）将长上下文组（<code>Group 0</code>）、3 层 FP32 状态环（<code>Group 1</code>）和 43 层 <code>128 KiB</code> 滑动窗口层（<code>Groups 2..12</code>）放入同一个四槽位共享 <code>BlockPool</code> 对齐，每个 128-token 物理块固定占用 <strong><code>3 × 131,072 + 147,712 = 540,928 Bytes</code>（<code>528.25 KiB/block</code>）</strong>，折合长上下文物理实占 <strong><code>4,226 Bytes/token</code>（<code>4.127 KiB/token</code>，1M 上下文占 <code>4.13~4.18 GiB</code>）</strong>。
+              但在 <code>800I_A2</code> 上，<code>vllm-ascend</code>（<code>deepseek_v41/cache_config.py</code>）将长上下文组（<code>Group 0</code>）、3 层 FP32 状态环（<code>Group 1</code>）和 43 层 <code>128 KiB</code> 滑动窗口层（<code>Groups 2..12</code>）放入同一个四槽位共享 <code>BlockPool</code> 对齐，每个 128-token 物理块固定占用 <strong><code>3 × 131,072 + 147,712 = 540,928 Bytes</code>（<code>528.25 KiB/block</code>）</strong>，折合长上下文物理实占 <strong><code>4,226 Bytes/token</code>（<code>4.127 KiB/token</code>，1M 上下文占 <code>4.13~4.18&nbsp;GiB</code>）</strong>。
             </li>
             <li>
               <strong><code>TP=8</code>（及 <code>enable_dsa_cp: true</code>）下 KV Cache 是否跨 8 卡切分？——不切分，8 张卡 100% 完整复制！</strong><br />
               MLA 潜在向量仅 1 个头（<code>num_kv_heads=1, max_tp_shards=1</code>），且 DSA-CP / PCP 采用 Query 分片 + KV 全量复制写入（只有开启 <code>--decode-context-parallel-size &gt; 1</code> 即 DCP 才会切分 KV）。因此 1 个 DP（8 张 TP 卡）每张卡存的是完全相同的副本，<strong>1 个 DP 的有效 HBM 缓存容量就等于单卡的 5GB</strong>：
               <ul>
-                <li><strong>零并发静态理论上限：</strong>按 <code>5.0 GiB</code> 计可分配 <strong><code>9,923</code> 个物理块 = <code>1,270,144 tokens/DP</code></strong>（按十进制 <code>5.0 GB</code> 计为 <code>9,242</code> 块 = <code>1,182,976 tokens/DP</code>）；</li>
+                <li><strong>零并发静态理论上限：</strong>按 <code>5.0&nbsp;GiB</code> 计可分配 <strong><code>9,923</code> 个物理块 = <code>1,270,144&nbsp;tokens/DP</code></strong>（按十进制 <code>5.0&nbsp;GB</code> 计为 <code>9,242</code> 块 = <code>1,182,976&nbsp;tokens/DP</code>）；</li>
                 <li><strong>扣除运行期在途请求与 11 组 SWA 滑窗刚性占用后：</strong>常规并发态（单 DP ~26 并发 + 10 万在途 tokens）空闲 LRU 窗口剩 <strong><code>~87.5 万 ~ 106.5 万 tokens/DP</code></strong>；突发满并发（<code>max-num-seqs: 256</code>）下仅剩 <strong><code>~39.3 万 ~ 48.0 万 tokens/DP</code></strong>；</li>
-                <li><strong>在 <code>23,179 tok/s</code> 输入流量下的 LRU 存活周期（TTL）：</strong>在 <code>v0.34.0+</code>（含 <code>swa_bounded_replay=True</code>，滑窗块滑出即释放）下空闲块可存活 <strong><code>38s ~ 104s</code></strong>；而在<strong>客户当前 <code>v0.30.0</code>（尚无 <code>swa_bounded_replay</code>，每写 1 个长上下文块伴随 11 个带哈希的 SWA 块滑入 LRU 队列，冲刷速度放大 12 倍）下，长上下文有效驻留量被压缩至 <code>~7.3 万 ~ 8.9 万 tokens/DP</code>，存活时间仅 <code>7.9 秒 ~ 9.6 秒</code>！</strong></li>
+                <li><strong>在 <code>23,179&nbsp;tok/s</code> 输入流量下的 LRU 存活周期（TTL）：</strong>在 <code>v0.34.0+</code>（含 <code>swa_bounded_replay=True</code>，滑窗块滑出即释放）下空闲块可存活 <strong><code>38s ~ 104s</code></strong>；而在<strong>客户当前 <code>v0.30.0</code>（尚无 <code>swa_bounded_replay</code>，每写 1 个长上下文块伴随 11 个带哈希的 SWA 块滑入 LRU 队列，冲刷速度放大 12 倍）下，长上下文有效驻留量被压缩至 <code>~7.3 万 ~ 8.9 万 tokens/DP</code>，存活时间仅 <code>7.9 秒 ~ 9.6 秒</code>！</strong></li>
               </ul>
             </li>
           </ul>
 
-          <h5>二、《2026 热门开源模型单 Token KV Cache 显存占用与单卡 5 GiB 容量速查表》</h5>
+          <h5>二、《2026 热门开源模型单 Token KV Cache 显存占用与单卡 5&nbsp;GiB 容量速查表》</h5>
           <p style="font-size: 0.91rem">
             <strong>阅读表格必知的三条架构规律：</strong><br />
             1. <strong>DeepSeek V4 / V4.1 系列（MLA 稀疏共享架构）：</strong>因 <code>H_kv = 1</code>，在 <code>TP=8</code>（<code>DCP=1</code>）下每张卡 100% 完整复制，<strong>单卡每 Token 物理显存 = 全局每 Token 显存（不除以 8）</strong>。<br />
@@ -2176,7 +2176,7 @@ kubectl -n "$NS" get configmap motor-config -o yaml</code></pre>
                   <th style="width: 21%">层数与注意力架构</th>
                   <th style="width: 18%">全局每 Token KV<br />(BF16 / 低比特档)</th>
                   <th style="width: 22%"><code>TP=8</code> 单卡每 Token 物理 HBM (A2 BF16)</th>
-                  <th style="width: 20%">单卡剩余 <code>5 GiB</code> 静态上限 &amp; 状态说明</th>
+                  <th style="width: 20%">单卡剩余 <code>5&nbsp;GiB</code> 静态上限 &amp; 状态说明</th>
                 </tr>
               </thead>
               <tbody>
@@ -2199,21 +2199,21 @@ kubectl -n "$NS" get configmap motor-config -o yaml</code></pre>
                   <td>60L (<strong>3:1 混合</strong>)<br /><code>45</code> GDN 线性层 + <code>15</code> Full GQA (<code>H_kv=2, d=256</code>)</td>
                   <td>BF16: <strong>30.00 KiB</strong><br />FP8: <strong>15.00 KiB</strong><br /><span class="inline-note">(较全注意力省 75%)</span></td>
                   <td>纯 KV: <strong>15.00 KiB/tok</strong> (FP8 <strong>7.50 KiB</strong>)<br /><span class="inline-note">开 <code>align</code> 含快照: <strong>46.05 KiB/tok</strong></span></td>
-                  <td>纯 KV <strong>34.9 万 tokens/卡</strong><br /><span class="inline-note">开 <code>align</code> 后 <strong>11.4 万/卡</strong>；固定状态单卡 11.6 MiB/seq</span></td>
+                  <td>纯 KV <strong>34.9 万 tokens/卡</strong><br /><span class="inline-note">开 <code>align</code> 后 <strong>11.4 万/卡</strong>；固定状态单卡 11.6&nbsp;MiB/seq</span></td>
                 </tr>
                 <tr>
                   <td><strong><code>Qwen3.5-122B-A10B</code></strong><br /><span class="inline-note">(MoE, 主力开源)</span></td>
                   <td>48L (<strong>3:1 混合</strong>)<br /><code>36</code> GDN 线性层 + <code>12</code> Full GQA (<code>H_kv=2, d=256</code>)</td>
                   <td>BF16: <strong>24.00 KiB</strong><br />FP8: <strong>12.00 KiB</strong></td>
                   <td>纯 KV: <strong>12.00 KiB/tok</strong> (FP8 <strong>6.00 KiB</strong>)<br /><span class="inline-note">开 <code>align</code> 含快照: <strong>36.84 KiB/tok</strong></span></td>
-                  <td>纯 KV <strong>43.7 万 tokens/卡</strong><br /><span class="inline-note">开 <code>align</code> 后 <strong>14.2 万/卡</strong>；固定状态单卡 9.3 MiB/seq</span></td>
+                  <td>纯 KV <strong>43.7 万 tokens/卡</strong><br /><span class="inline-note">开 <code>align</code> 后 <strong>14.2 万/卡</strong>；固定状态单卡 9.3&nbsp;MiB/seq</span></td>
                 </tr>
                 <tr>
                   <td><strong><code>Qwen3.5-35B-A3B</code></strong> &amp;<br /><strong><code>Qwen3.6-35B-A3B</code></strong></td>
                   <td>40L (<strong>3:1 混合</strong>)<br /><code>30</code> GDN 线性层 + <code>10</code> Full GQA (<code>H_kv=2, d=256</code>)</td>
                   <td>BF16: <strong>20.00 KiB</strong><br />FP8: <strong>10.00 KiB</strong></td>
                   <td><strong>10.00 KiB/tok</strong> (FP8 <strong>5.00 KiB</strong>)<br /><span class="inline-note">推荐 <code>TP=2</code> 即达单卡 10 KiB，无需 TP=8 复制</span></td>
-                  <td>纯 KV <strong>52.4 万 tokens/卡</strong><br /><span class="inline-note"><code>TP=2</code> 下固定状态单卡 15.7 MiB/seq</span></td>
+                  <td>纯 KV <strong>52.4 万 tokens/卡</strong><br /><span class="inline-note"><code>TP=2</code> 下固定状态单卡 15.7&nbsp;MiB/seq</span></td>
                 </tr>
                 <tr>
                   <td><strong><code>Qwen3.5-27B</code></strong> &amp;<br /><strong><code>Qwen3.8-27B</code></strong> <span class="inline-note">(Dense)</span></td>
@@ -2303,26 +2303,26 @@ kubectl -n "$NS" get configmap motor-config -o yaml</code></pre>
                 <tr class="highlight-tr">
                   <td rowspan="2">
                     <strong>文件 1：MemCache 进程内配置</strong><br />
-                    <code>examples/deployer/startup/roles/kv_store_backends/memcache/mmc-local-inprocess.conf</code><br />
-                    <span class="inline-note">（容器内实际生效路径：<code>/usr/local/Ascend/Motor/conf/mmc-local-inprocess.conf</code>）</span>
+                    <code>examples/<wbr />deployer/<wbr />startup/<wbr />roles/<wbr />kv_<wbr />store_<wbr />backends/<wbr />memcache/<wbr />mmc-local-inprocess.<wbr />conf</code><br />
+                    <span class="inline-note">（容器内实际生效路径：<code>/<wbr />usr/<wbr />local/<wbr />Ascend/<wbr />Motor/<wbr />conf/<wbr />mmc-local-inprocess.<wbr />conf</code>）</span>
                   </td>
                   <td><strong>第 23 行</strong></td>
                   <td>
-                    改前：<code>ock.mmc.local_service.protocol = device_sdma</code><br />
-                    <strong>改后：<code>ock.mmc.local_service.protocol = device_rdma</code></strong>
+                    改前：<code>ock.<wbr />mmc.<wbr />local_<wbr />service.<wbr />protocol = device_sdma</code><br />
+                    <strong>改后：<code>ock.<wbr />mmc.<wbr />local_<wbr />service.<wbr />protocol = device_rdma</code></strong>
                   </td>
                   <td>
-                    模板默认的 <code>device_sdma</code> 仅适用于 Atlas 800I A3 超节点 HCCS 协议；客户集群为 <strong>Atlas 800I A2 RoCE 组网</strong>，必须与原生直拉脚本使用的 <code>mmc-local.conf</code> 严格一致改为 <strong><code>device_rdma</code></strong>，否则底层传输通道失配。
+                    模板默认的 <code>device_sdma</code> 仅适用于 Atlas 800I A3 超节点 HCCS 协议；客户集群为 <strong>Atlas 800I A2 RoCE 组网</strong>，必须与原生直拉脚本使用的 <code>mmc-local.<wbr />conf</code> 严格一致改为 <strong><code>device_rdma</code></strong>，否则底层传输通道失配。
                   </td>
                 </tr>
                 <tr class="highlight-tr">
                   <td><strong>第 28 行</strong></td>
                   <td>
-                    改前：<code>ock.mmc.local_service.dram.size = 0GB</code><br />
-                    <strong>改后：与原生直拉 <code>mmc-local.conf</code> 相同的正数容量（如 <code>16GB</code> 等实际值）</strong>
+                    改前：<code>ock.<wbr />mmc.<wbr />local_<wbr />service.<wbr />dram.<wbr />size = 0GB</code><br />
+                    <strong>改后：与原生直拉 <code>mmc-local.<wbr />conf</code> 相同的正数容量（如 <code>16GB</code> 等实际值）</strong>
                   </td>
                   <td>
-                    <strong>最隐蔽的池化劣化根因！</strong>Motor 启动脚本 <code>common.sh:325-330</code> 会强制将环境变量 <code>MMC_LOCAL_CONFIG_PATH</code> 覆盖指向该 <code>mmc-local-inprocess.conf</code>（忽略外部旧路径）。若第 28 行维持默认 <code>0GB</code>，本节点 Worker 不会贡献本地 DRAM 池空间，池化读写直接退化！
+                    <strong>最隐蔽的池化劣化根因！</strong>Motor 启动脚本 <code>common.<wbr />sh:325-330</code> 会强制将环境变量 <code>MMC_<wbr />LOCAL_<wbr />CONFIG_<wbr />PATH</code> 覆盖指向该 <code>mmc-local-inprocess.<wbr />conf</code>（忽略外部旧路径）。若第 28 行维持默认 <code>0GB</code>，本节点 Worker 不会贡献本地 DRAM 池空间，池化读写直接退化！
                   </td>
                 </tr>
                 <tr>
@@ -2331,20 +2331,20 @@ kubectl -n "$NS" get configmap motor-config -o yaml</code></pre>
                     客户配置目录 <code>env.json</code><br />
                     <span class="inline-note">（全文件共 30 行；改前先带时间戳备份）</span>
                   </td>
-                  <td><strong>第 18 行后</strong><br /><span class="inline-note">(<code>motor_engine_prefill_env</code> 末尾)</span><br />&amp; <strong>第 27 行后</strong><br /><span class="inline-note">(<code>motor_engine_decode_env</code> 末尾)</span></td>
+                  <td><strong>第 18 行后</strong><br /><span class="inline-note">(<code>motor_<wbr />engine_<wbr />prefill_<wbr />env</code> 末尾)</span><br />&amp; <strong>第 27 行后</strong><br /><span class="inline-note">(<code>motor_<wbr />engine_<wbr />decode_<wbr />env</code> 末尾)</span></td>
                   <td>
                     在两处末尾各新增一行（注意原第 18、27 行末尾补逗号 <code>,</code>）：<br />
-                    <strong><code>"LD_PRELOAD": "/usr/lib/aarch64-linux-gnu/libjemalloc.so.2"</code></strong>
+                    <strong><code>"LD_PRELOAD": "/<wbr />usr/<wbr />lib/<wbr />aarch64-linux-gnu/<wbr />libjemalloc.<wbr />so.2"</code></strong>
                   </td>
                   <td>
-                    原生直拉脚本 <code>run_dp_template.sh</code> 第 23 行显式导出了 <code>jemalloc</code>，但转换脚本 <code>vllm_to_motor.py:82</code> 默认跳过 <code>LD_PRELOAD</code>，且 Motor 启动链不会自动为引擎补齐该变量。开启 <code>engram cpu_offload</code> 叠加 MemCache 高频主机内存分配时，ARM (<code>aarch64</code>) 架构缺少 <code>jemalloc</code> 极易产生内存碎片与尾延迟抖动（上线前先确认容器内该 <code>.so</code> 文件存在）。
+                    原生直拉脚本 <code>run_<wbr />dp_<wbr />template.<wbr />sh</code> 第 23 行显式导出了 <code>jemalloc</code>，但转换脚本 <code>vllm_<wbr />to_<wbr />motor.<wbr />py:82</code> 默认跳过 <code>LD_PRELOAD</code>，且 Motor 启动链不会自动为引擎补齐该变量。开启 <code>engram cpu_offload</code> 叠加 MemCache 高频主机内存分配时，ARM (<code>aarch64</code>) 架构缺少 <code>jemalloc</code> 极易产生内存碎片与尾延迟抖动（上线前先确认容器内该 <code>.so</code> 文件存在）。
                   </td>
                 </tr>
                 <tr>
-                  <td><strong>第 3–7 行</strong><br /><span class="inline-note">(<code>motor_common_env</code>，按需可选)</span></td>
+                  <td><strong>第 3–7 行</strong><br /><span class="inline-note">(<code>motor_<wbr />common_<wbr />env</code>，按需可选)</span></td>
                   <td>
                     若集群宿主机默认注入了 <code>http_proxy / https_proxy</code>，新增：<br />
-                    <strong><code>"no_proxy": "127.0.0.1,localhost,&lt;集群内网网段&gt;"</code></strong>
+                    <strong><code>"no_proxy": "127.0.0.1,localhost,&<wbr />lt;集群内网网段&gt;"</code></strong>
                   </td>
                   <td>
                     对齐原生直拉脚本第 11 行设置，防止 Coordinator ↔ Controller ↔ NodeManager ↔ Engine 之间的高频内网 HTTP 请求误绕行外部代理服务器引发超时或额外毫秒级延迟。
@@ -2353,20 +2353,20 @@ kubectl -n "$NS" get configmap motor-config -o yaml</code></pre>
                 <tr class="highlight-tr">
                   <td rowspan="4">
                     <strong>文件 3：主部署配置</strong><br />
-                    客户配置目录 <code>user_config.json</code><br />
+                    客户配置目录 <code>user_<wbr />config.<wbr />json</code><br />
                     <span class="inline-note">（全文件共 206 行；改后必跑 <code>python3 -m json.tool</code> 语法校验）</span>
                   </td>
-                  <td><strong>第 30 行</strong><br /><span class="inline-note">(<code>scheduler_config</code>)</span></td>
+                  <td><strong>第 30 行</strong><br /><span class="inline-note">(<code>scheduler_<wbr />config</code>)</span></td>
                   <td>
-                    改前：<code>"prefill_scheduler_type": "kv_cache_affinity"</code><br />
-                    <strong>改后：<code>"prefill_scheduler_type": "load_balance"</code></strong>
+                    改前：<code>"prefill_<wbr />scheduler_<wbr />type": "kv_<wbr />cache_<wbr />affinity"</code><br />
+                    <strong>改后：<code>"prefill_<wbr />scheduler_<wbr />type": "load_<wbr />balance"</code></strong>
                   </td>
                   <td>
-                    第 2 组实验目标是测纯 MemCache 零劣化基线，切回标准 <code>load_balance</code> 彻底排除亲和调度分支差异。
+                    第 2 组实验目标是测纯 MemCache 零劣化基线，切回标准 <code>load_<wbr />balance</code> 彻底排除亲和调度分支差异。
                   </td>
                 </tr>
                 <tr>
-                  <td><strong>第 111–116 行</strong><br /><span class="inline-note">(<code>prefill engine_config</code> 末尾)</span></td>
+                  <td><strong>第 111–116 行</strong><br /><span class="inline-note">(<code>prefill engine_<wbr />config</code> 末尾)</span></td>
                   <td>
                     <strong>整段删除 <code>"kv-events-config": { ... }</code></strong><br />
                     <span class="inline-note">（同步删掉第 110 行 <code>},</code> 末尾多余的逗号改为 <code>}</code>）</span>
@@ -2378,7 +2378,7 @@ kubectl -n "$NS" get configmap motor-config -o yaml</code></pre>
                 <tr>
                   <td><strong>第 202–205 行</strong><br /><span class="inline-note">(顶层 JSON 末尾)</span></td>
                   <td>
-                    <strong>整段删除 <code>"kv_conductor_config": { ... }</code></strong><br />
+                    <strong>整段删除 <code>"kv_<wbr />conductor_<wbr />config": { ... }</code></strong><br />
                     <span class="inline-note">（同步删掉第 201 行 <code>},</code> 末尾多余的逗号改为 <code>}</code>）</span>
                   </td>
                   <td>
@@ -2386,11 +2386,11 @@ kubectl -n "$NS" get configmap motor-config -o yaml</code></pre>
                   </td>
                 </tr>
                 <tr>
-                  <td><strong>第 13、46、127 行</strong><br /><span class="inline-note">(<code>weight_mount_path</code> 与 P/D <code>model</code>)</span></td>
+                  <td><strong>第 13、46、127 行</strong><br /><span class="inline-note">(<code>weight_<wbr />mount_<wbr />path</code> 与 P/D <code>model</code>)</span></td>
                   <td>
                     核对两边路径是否指向同一套权重：<br />
-                    直拉第 7 行：<code>/data01/DeepSeek-V4.1-Flash-w8a8</code><br />
-                    当前 JSON：<code>/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8</code>
+                    直拉第 7 行：<code>/<wbr />data01/<wbr />DeepSeek-V4.1-Flash-w8a8</code><br />
+                    当前 JSON：<code>/<wbr />data01/<wbr />huawei_<wbr />tmp/<wbr />DeepSeek-V4.1-Flash-1017-w8a8</code>
                   </td>
                   <td>
                     若两个目录存放的是不同日期导出的量化权重版本，会直接改变 <code>dspark</code> 投机解码草稿词接受率与平均输出长度分布，导致两组实验的 <code>2.9s</code> TTFT 失去可比性，务必确认为同一套权重。
@@ -2730,7 +2730,7 @@ kubectl -n "$NS" get pods | grep -i conductor || echo "✅ 已确认无 kv-condu
           <div class="context-kicker">压测专题 1 / 3 · 原生终端双表 1:1 还原与指标导读</div>
           <h4>8.1 客户 <code>AISBench</code> 压测终端原生双表 1:1 完整还原（测点 <code>&lt;COORDINATOR_IP&gt;:19008</code>，<code>2026-12-15 11:00:49,669</code>）</h4>
           <p>
-            以下两张表已通过分位数单调性、总词数均值恒等式（<code>86,055,927 / 12,696 = 6,778.1921</code>）与利特尔法则完成逐项校验，修正了全部 OCR 识别错位（如 <code>TTFT P75</code> 的 <code>33844m5 → 3384.4 ms</code>、<code>ImL → ITL</code>、总吞吐 <code>24280.6868 → 24280.6848</code>）：
+            以下两张表已通过分位数单调性、总词数均值恒等式（<code>86,055,927 / 12,696 = 6,778.1921</code>）与利特尔法则完成逐项校验，修正了全部 OCR 识别错位（如 <code>TTFT P75</code> 的 <code>33844m5 → 3384.4&nbsp;ms</code>、<code>ImL → ITL</code>、总吞吐 <code>24280.6868 → 24280.6848</code>）：
           </p>
 
           <h5>表 1：<code>Performance Parameters</code>（请求级时延与 Token 分布统计表，一屏全览版）</h5>
@@ -2752,43 +2752,43 @@ kubectl -n "$NS" get pods | grep -i conductor || echo "✅ 已确认无 kv-condu
               <tbody>
                 <tr>
                   <td><strong>E2EL</strong></td>
-                  <td>15147.5 ms</td>
-                  <td>1224.0 ms</td>
-                  <td>5770.1 ms</td>
-                  <td>14695.8 ms</td>
-                  <td>36569.0 ms</td>
-                  <td>126898.8 ms</td>
-                  <td>377020.4 ms</td>
+                  <td>15147.5&<wbr />nbsp;ms</td>
+                  <td>1224.0&nbsp;ms</td>
+                  <td>5770.1&nbsp;ms</td>
+                  <td>14695.8&<wbr />nbsp;ms</td>
+                  <td>36569.0&<wbr />nbsp;ms</td>
+                  <td>126898.8&<wbr />nbsp;ms</td>
+                  <td>377020.4&<wbr />nbsp;ms</td>
                 </tr>
                 <tr class="highlight-tr">
                   <td><strong>TTFT</strong></td>
-                  <td><strong>2974.6 ms</strong></td>
-                  <td>1170.1 ms</td>
-                  <td>2631.8 ms</td>
-                  <td>3384.4 ms</td>
-                  <td>4305.5 ms</td>
-                  <td>9518.2 ms</td>
-                  <td>21083.4 ms</td>
+                  <td><strong>2974.6&nbsp;ms</strong></td>
+                  <td>1170.1&nbsp;ms</td>
+                  <td>2631.8&nbsp;ms</td>
+                  <td>3384.4&nbsp;ms</td>
+                  <td>4305.5&nbsp;ms</td>
+                  <td>9518.2&nbsp;ms</td>
+                  <td>21083.4&<wbr />nbsp;ms</td>
                 </tr>
                 <tr>
                   <td><strong>TPOT</strong></td>
-                  <td>28.5 ms</td>
-                  <td>0.0 ms</td>
-                  <td>36.0 ms</td>
-                  <td>41.8 ms</td>
-                  <td>46.6 ms</td>
-                  <td>61.7 ms</td>
-                  <td>125.6 ms</td>
+                  <td>28.5&nbsp;ms</td>
+                  <td>0.0&nbsp;ms</td>
+                  <td>36.0&nbsp;ms</td>
+                  <td>41.8&nbsp;ms</td>
+                  <td>46.6&nbsp;ms</td>
+                  <td>61.7&nbsp;ms</td>
+                  <td>125.6&nbsp;ms</td>
                 </tr>
                 <tr>
                   <td><strong>ITL</strong></td>
-                  <td>117.8 ms</td>
-                  <td>0.0 ms</td>
-                  <td>117.2 ms</td>
-                  <td>120.4 ms</td>
-                  <td>123.6 ms</td>
-                  <td>138.6 ms</td>
-                  <td>106562.9 ms</td>
+                  <td>117.8&nbsp;ms</td>
+                  <td>0.0&nbsp;ms</td>
+                  <td>117.2&nbsp;ms</td>
+                  <td>120.4&nbsp;ms</td>
+                  <td>123.6&nbsp;ms</td>
+                  <td>138.6&nbsp;ms</td>
+                  <td>106562.9&<wbr />nbsp;ms</td>
                 </tr>
                 <tr>
                   <td><strong>InputTokens</strong></td>
@@ -2812,13 +2812,13 @@ kubectl -n "$NS" get pods | grep -i conductor || echo "✅ 已确认无 kv-condu
                 </tr>
                 <tr>
                   <td><strong>OutputToken<wbr />Throughput</strong></td>
-                  <td>11.9285 tok/s</td>
-                  <td>0.0501 tok/s</td>
-                  <td>13.4789 tok/s</td>
-                  <td>19.8667 tok/s</td>
-                  <td>22.7760 tok/s</td>
-                  <td>34.3356 tok/s</td>
-                  <td>48.5779 tok/s</td>
+                  <td>11.9285&<wbr />nbsp;tok/s</td>
+                  <td>0.0501&nbsp;tok/s</td>
+                  <td>13.4789&<wbr />nbsp;tok/s</td>
+                  <td>19.8667&<wbr />nbsp;tok/s</td>
+                  <td>22.7760&<wbr />nbsp;tok/s</td>
+                  <td>34.3356&<wbr />nbsp;tok/s</td>
+                  <td>48.5779&<wbr />nbsp;tok/s</td>
                 </tr>
               </tbody>
             </table>
@@ -2835,13 +2835,13 @@ kubectl -n "$NS" get pods | grep -i conductor || echo "✅ 已确认无 kv-condu
                 </tr>
               </thead>
               <tbody>
-                <tr><td><code>Benchmark Duration</code>（压测总耗时）</td><td>total</td><td><code>3712599.6501 ms</code>（约 61.88 分钟）</td></tr>
+                <tr><td><code>Benchmark Duration</code>（压测总耗时）</td><td>total</td><td><code>3712599.6501&<wbr />nbsp;ms</code>（约 61.88 分钟）</td></tr>
                 <tr><td><code>Total Requests</code>（总请求数）</td><td>total</td><td><code>12696</code></td></tr>
                 <tr><td><code>Failed Requests</code>（失败请求数）</td><td>total</td><td><code>0</code></td></tr>
                 <tr><td><code>Success Requests</code>（成功请求数）</td><td>total</td><td><code>12696</code></td></tr>
                 <tr><td><code>Concurrency</code>（实测平均在途并发数）</td><td>total</td><td><code>51.7999</code></td></tr>
                 <tr><td><code>Max Concurrency</code>（客户端最大并发上限）</td><td>total</td><td><code>1000</code></td></tr>
-                <tr><td><code>Request Throughput</code>（请求完成吞吐 QPS）</td><td>total</td><td><code>3.4197 req/s</code></td></tr>
+                <tr><td><code>Request Throughput</code>（请求完成吞吐 QPS）</td><td>total</td><td><code>3.4197&nbsp;req/s</code></td></tr>
                 <tr><td><code>Total Input Tokens</code>（总输入 Token 数）</td><td>total</td><td><code>86055927</code></td></tr>
                 <tr><td><code>Prefill Token Throughput</code>（单请求视角平均预填充速率）</td><td>total</td><td><code>2278.6934 token/s</code></td></tr>
                 <tr><td><code>Total Generated Tokens</code>（总生成输出 Token 数）</td><td>total</td><td><code>4088535</code></td></tr>
@@ -2861,33 +2861,33 @@ kubectl -n "$NS" get pods | grep -i conductor || echo "✅ 已确认无 kv-condu
           <!-- 板块一：读表基础 + 投机解码 TPOT vs ITL 图解 -->
           <div class="kva-viz-box">
             <span class="kva-viz-kicker">读表拆解板块 1 / 3 · 基础统计列与投机解码时延图解</span>
-            <h5 class="kva-viz-title">怎么正确读表 1 的分位数？为什么 <code>TPOT = 28.5 ms</code> 而 <code>ITL = 117.8 ms</code> 相差 4.13 倍？</h5>
+            <h5 class="kva-viz-title">怎么正确读表 1 的分位数？为什么 <code>TPOT = 28.5&nbsp;ms</code> 而 <code>ITL = 117.8&nbsp;ms</code> 相差 4.13 倍？</h5>
             <div class="viz-guide">
-              <div class="viz-guide-row"><span class="viz-guide-tag">主要看什么</span><span>盯住中间黄色等待框 <code>ITL = 117.8 ms</code> 与右侧绿色输出框<strong>“单包一次性吐出约 4.13 个词”</strong>的除法关系（<code>117.8 ÷ 4.13 ≈ 28.5 ms</code>），以及正文中 <code>InputTokens</code> 中位数（<code>2,076</code>）与均值（<code>6,778</code>）的偏态差距。</span></div>
+              <div class="viz-guide-row"><span class="viz-guide-tag">主要看什么</span><span>盯住中间黄色等待框 <code>ITL = 117.8&nbsp;ms</code> 与右侧绿色输出框<strong>“单包一次性吐出约 4.13 个词”</strong>的除法关系（<code>117.8 ÷ 4.13 ≈ 28.5&nbsp;ms</code>），以及正文中 <code>InputTokens</code> 中位数（<code>2,076</code>）与均值（<code>6,778</code>）的偏态差距。</span></div>
               <div class="viz-guide-row"><span class="viz-guide-tag is-summary">一句话总结</span><span>开启 <code>dspark</code> 投机解码后每次网络回包平均产出约 4.13 个 Token，因此单包间隔 <code>ITL</code> 天然是单字均摊耗时 <code>TPOT</code> 的 4.13 倍，属完全自洽的正常现象。</span></div>
             </div>
             <ul class="eng-list compact-eng-list">
               <li>
                 <strong>表 1 列头 <code>Average</code>（算术均值）vs <code>Median (P50)</code>（中位数）vs <code>P90 / P99</code>（长尾）：</strong><br />
-                看表 1 第 5 行 <code>InputTokens</code>：排在正中间的最典型请求长度 <code>Median = 2,076.0</code> 词（一半请求不超过 2,076 词），但算术平均值 <code>Average</code> 却高达 <code>6,778.19</code> 词（是中位数的 <strong>3.26 倍</strong>），仅仅因为最右侧 <code>P99 = 52,436.5</code>、<code>Max = 147,119.0</code> 的极少数超长请求把平均值拉高了。此外看第 1~2 行最短耗时：<code>TTFT Min (1,170.1 ms) &lt;= E2EL Min (1,224.0 ms)</code>，仅相差 1 步生成（<code>53.9 ms</code>），数据完全自洽。
+                看表 1 第 5 行 <code>InputTokens</code>：排在正中间的最典型请求长度 <code>Median = 2,076.0</code> 词（一半请求不超过 2,076 词），但算术平均值 <code>Average</code> 却高达 <code>6,778.19</code> 词（是中位数的 <strong>3.26 倍</strong>），仅仅因为最右侧 <code>P99 = 52,436.5</code>、<code>Max = 147,119.0</code> 的极少数超长请求把平均值拉高了。此外看第 1~2 行最短耗时：<code>TTFT Min (1,170.1&nbsp;ms) &lt;= E2EL Min (1,224.0&nbsp;ms)</code>，仅相差 1 步生成（<code>53.9&nbsp;ms</code>），数据完全自洽。
               </li>
             </ul>
 
             <div class="kva-spec-timeline">
               <div class="kva-spec-pkt">上一流式包发出</div>
               <div class="kva-spec-wait">
-                ⏱️ 客户端等待 <strong><code>ITL = 117.8 ms</code></strong>（表 1 第 4 行）<br />
+                ⏱️ 客户端等待 <strong><code>ITL = 117.8&nbsp;ms</code></strong>（表 1 第 4 行）<br />
                 <span class="inline-note">Decode 执行 1 步 <code>dspark</code>（1 主词 + 5 草稿词）并行前向验证</span>
               </div>
               <div class="kva-spec-pkt" style="border-color: var(--ok-border); color: var(--ok);">当前流式包一次性吐出约 4.13 个词！</div>
             </div>
             <p style="font-size: 0.88rem; margin: 0.35rem 0 0.7rem;">
-              <strong>一眼秒懂 <code>ITL</code> 与 <code>TPOT</code> 的 4.13 倍关系：</strong><code>ITL (117.8 ms)</code> 是客户端相邻两次收到网络包的时间间隔；因为开启了 <code>num_speculative_tokens: 5</code> 投机解码，每收到 1 次包平均一次性跳出约 <code>4.13</code> 个词，所以均摊到每个生成词的平均耗时 <strong><code>TPOT = 117.8 ms ÷ 4.13 ≈ 28.5 ms</code>（表 1 第 3 行）</strong>！
+              <strong>一眼秒懂 <code>ITL</code> 与 <code>TPOT</code> 的 4.13 倍关系：</strong><code>ITL (117.8&nbsp;ms)</code> 是客户端相邻两次收到网络包的时间间隔；因为开启了 <code>num_speculative_tokens: 5</code> 投机解码，每收到 1 次包平均一次性跳出约 <code>4.13</code> 个词，所以均摊到每个生成词的平均耗时 <strong><code>TPOT = 117.8&nbsp;ms ÷ 4.13 ≈ 28.5&nbsp;ms</code>（表 1 第 3 行）</strong>！
             </p>
 
             <div class="kva-eq-box">
-              • <strong>表 2 第 5 行平均在途并发（利特尔法则）：</strong>Concurrency (51.7999 条) = 每秒完成请求数 Request Throughput (3.4197 req/s) × 每条平均总耗时 E2EL (15.1475 s)<br />
-              • <strong>表 2 第 9 行 vs 第 11 行两个输入吞吐的区别：</strong>Prefill Token Throughput (2,278.69 tok/s) 是「单条请求输入词数 ÷ 含排队 TTFT」的单用户感知速率；Input Token Throughput (23,179.43 tok/s) 是「总输入 86,055,927 ÷ 总时长 3,712.6 s」的集群全局每秒实际消化吞吐。
+              • <strong>表 2 第 5 行平均在途并发（利特尔法则）：</strong>Concurrency (51.7999 条) = 每秒完成请求数 Request Throughput (3.4197&nbsp;req/s) × 每条平均总耗时 E2EL (15.1475&nbsp;s)<br />
+              • <strong>表 2 第 9 行 vs 第 11 行两个输入吞吐的区别：</strong>Prefill Token Throughput (2,278.69&nbsp;tok/s) 是「单条请求输入词数 ÷ 含排队 TTFT」的单用户感知速率；Input Token Throughput (23,179.43&nbsp;tok/s) 是「总输入 86,055,927 ÷ 总时长 3,712.6&nbsp;s」的集群全局每秒实际消化吞吐。
             </div>
           </div>
 
@@ -3008,7 +3008,7 @@ kubectl -n "$NS" get pods | grep -i conductor || echo "✅ 已确认无 kv-condu
                   </div>
                 </div>
                 <p style="margin: 0;">
-                  <strong>结论：</strong>客户流量中那 <code>32.22%</code> 重复前缀相隔几分钟才重访，早已超过单卡 <code>5 GB</code> HBM 仅 <strong><code>8 ~ 10 秒</code></strong> 的存活时间，必然掉进跨卡全局共享的 MemCache（发给哪张卡命中率都一样）。
+                  <strong>结论：</strong>客户流量中那 <code>32.22%</code> 重复前缀相隔几分钟才重访，早已超过单卡 <code>5&nbsp;GB</code> HBM 仅 <strong><code>8 ~ 10 秒</code></strong> 的存活时间，必然掉进跨卡全局共享的 MemCache（发给哪张卡命中率都一样）。
                 </p>
               </div>
             </div>
@@ -3132,7 +3132,7 @@ python3 aisbench_test.py \
           <div class="context-kicker">压测专题 3 / 3 · 调优前后量化收益预估</div>
           <h4>8.3 量化收益预估：换用多轮 <code>AgentX</code> 数据集后，“不改配置文件” vs “修改配置文件” 各有多大提升？</h4>
           <p>
-            基于客户现网相同的 <strong>2 台 800I A2 Prefill 服务器（共 16 张 64GiB NPU 卡）+ <code>DeepSeek-V4.1-Flash-1017-w8a8</code> + 全局 MemCache DRAM 池化常开</strong> 硬件条件，结合实测基线（输入吞吐 <code>23,179 tok/s</code>、净算力重算 <code>11,068 tok/s</code>、<code>TTFT = 2,974.6 ms</code>），下表给出 4 个递进场景的严谨工程量化预估：
+            基于客户现网相同的 <strong>2 台 800I A2 Prefill 服务器（共 16 张 64GiB NPU 卡）+ <code>DeepSeek-V4.1-Flash-1017-w8a8</code> + 全局 MemCache DRAM 池化常开</strong> 硬件条件，结合实测基线（输入吞吐 <code>23,179&nbsp;tok/s</code>、净算力重算 <code>11,068&nbsp;tok/s</code>、<code>TTFT = 2,974.6&nbsp;ms</code>），下表给出 4 个递进场景的严谨工程量化预估：
           </p>
 
           <div class="compare-table-wrap ab-table-wrap">
@@ -3141,18 +3141,18 @@ python3 aisbench_test.py \
                 <tr>
                   <th style="width: 18%">评估维度</th>
                   <th style="width: 19%">场景 0：原单轮重放数据集<br /><span class="inline-note">（无论改不改配置）</span></th>
-                  <th style="width: 21%">场景 1：换多轮 <code>AgentX</code> + <strong>不改配置文件</strong><br /><span class="inline-note">（<code>1P×2DP</code>, <code>load_weight=1.0</code>, <code>v0.30</code> 5GB HBM）</span></th>
-                  <th style="width: 21%">场景 2：换 <code>AgentX</code> + <strong>仅改调度参数 &amp; 升 <code>3.3.0</code></strong><br /><span class="inline-note">（保持 <code>1P×2DP</code>, <code>load_weight=0.1</code>）</span></th>
-                  <th style="width: 21%">场景 3（推荐终态）：换 <code>AgentX</code> + <strong>完整官方 A2 典配</strong><br /><span class="inline-note">（同为 16 卡改 <code>DP=4, TP=4</code>, <code>util=0.96</code>, <code>batched=4096, seqs=16</code> + <code>3.3.0</code>）</span></th>
+                  <th style="width: 21%">场景 1：换多轮 <code>AgentX</code> + <strong>不改配置文件</strong><br /><span class="inline-note">（<code>1P×2DP</code>, <code>load_<wbr />weight=<wbr />1.0</code>, <code>v0.30</code> 5GB HBM）</span></th>
+                  <th style="width: 21%">场景 2：换 <code>AgentX</code> + <strong>仅改调度参数 &amp; 升 <code>3.3.0</code></strong><br /><span class="inline-note">（保持 <code>1P×2DP</code>, <code>load_<wbr />weight=<wbr />0.1</code>）</span></th>
+                  <th style="width: 21%">场景 3（推荐终态）：换 <code>AgentX</code> + <strong>完整官方 A2 典配</strong><br /><span class="inline-note">（同为 16 卡改 <code>DP=4, TP=4</code>, <code>util=0.96</code>, <code>batched=<wbr />4096, seqs=16</code> + <code>3.3.0</code>）</span></th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
                   <td><strong>16 卡唯一有效 HBM 容量 &amp; 缓存存活 TTL</strong></td>
-                  <td><code>~6 GiB</code>（双 DP 同质复制）<br />TTL: <code>7.9s ~ 9.6s</code></td>
-                  <td><code>~6 GiB</code>（跨 DP 错配重复缓存）<br />TTL: <code>7.9s ~ 9.6s</code>（无 SWA replay 12× 冲刷）</td>
-                  <td><strong><code>~10 GiB</code>（约 254 万 tokens，会话定卡零重复）</strong><br />TTL: <strong><code>75s ~ 104s</code></strong>（<code>swa_bounded_replay</code> 生效）</td>
-                  <td><strong><code>~38 ~ 40 GiB</code>（约 960 万~1,016 万 tokens，扩大 6×）</strong><br />TTL: <strong><code>180s ~ 300s+</code></strong></td>
+                  <td><code>~6&nbsp;GiB</code>（双 DP 同质复制）<br />TTL: <code>7.9s ~ 9.6s</code></td>
+                  <td><code>~6&nbsp;GiB</code>（跨 DP 错配重复缓存）<br />TTL: <code>7.9s ~ 9.6s</code>（无 SWA replay 12× 冲刷）</td>
+                  <td><strong><code>~10&nbsp;GiB</code>（约 254 万 tokens，会话定卡零重复）</strong><br />TTL: <strong><code>75s ~ 104s</code></strong>（<code>swa_<wbr />bounded_<wbr />replay</code> 生效）</td>
+                  <td><strong><code>~38 ~ 40&nbsp;GiB</code>（约 960 万~1,016 万 tokens，扩大 6×）</strong><br />TTL: <strong><code>180s ~ 300s+</code></strong></td>
                 </tr>
                 <tr>
                   <td><strong>本地 HBM 命中率（预估）</strong></td>
@@ -3169,25 +3169,25 @@ python3 aisbench_test.py \
                   <td><strong><code>&lt; 5% ~ 8%</code></strong><br /><span class="inline-note">（绝大多数多轮上下文直接在卡上 &gt;1.5 TB/s HBM 命中）</span></td>
                 </tr>
                 <tr class="highlight-tr">
-                  <td><strong>相对同场景 <code>load_balance</code> 的 KV 亲和 A/B 净收益</strong></td>
+                  <td><strong>相对同场景 <code>load_<wbr />balance</code> 的 KV 亲和 A/B 净收益</strong></td>
                   <td><code>~0%</code><br /><span class="inline-note">（选点完全重合）</span></td>
                   <td><strong>仅 <code>5% ~ 12%</code></strong><br /><span class="inline-note">（核心警示：只换数据集不改配置，A/B 对比依然拉不开差距！）</span></td>
-                  <td><strong>TTFT 再降 <code>25% ~ 38%</code></strong><br />HBM 命中率净增 <strong><code>+25 ~ 35 pct</code></strong></td>
-                  <td><strong>TTFT 再降 <code>50% ~ 65%</code></strong><br />HBM 命中率净增 <strong><code>+45 ~ 55 pct</code></strong>（<code>DP=4</code> 下无亲和随机撞卡率仅 25%）</td>
+                  <td><strong>TTFT 再降 <code>25% ~ 38%</code></strong><br />HBM 命中率净增 <strong><code>+25 ~ 35&nbsp;pct</code></strong></td>
+                  <td><strong>TTFT 再降 <code>50% ~ 65%</code></strong><br />HBM 命中率净增 <strong><code>+45 ~ 55&nbsp;pct</code></strong>（<code>DP=4</code> 下无亲和随机撞卡率仅 25%）</td>
                 </tr>
                 <tr>
                   <td><strong>平均首字延迟 <code>TTFT Average</code>（预估）</strong></td>
-                  <td><code>2,974.6 ms</code></td>
-                  <td><code>1,000 ~ 1,380 ms</code><br /><span class="inline-note">（重算降到 ~12%，但卡在 PCIe/HCCS DMA 排队与 8 卡重复搬运）</span></td>
-                  <td><strong><code>680 ~ 950 ms</code></strong></td>
-                  <td><strong><code>420 ~ 650 ms</code></strong><br /><span class="inline-note">（步入亚秒级首响，较原始 2.97s 下降 <strong>78% ~ 85%</strong>）</span></td>
+                  <td><code>2,974.6&<wbr />nbsp;ms</code></td>
+                  <td><code>1,000 ~ 1,380&nbsp;ms</code><br /><span class="inline-note">（重算降到 ~12%，但卡在 PCIe/HCCS DMA 排队与 8 卡重复搬运）</span></td>
+                  <td><strong><code>680 ~ 950&nbsp;ms</code></strong></td>
+                  <td><strong><code>420 ~ 650&nbsp;ms</code></strong><br /><span class="inline-note">（步入亚秒级首响，较原始 2.97s 下降 <strong>78% ~ 85%</strong>）</span></td>
                 </tr>
                 <tr>
                   <td><strong>长尾首字延迟 <code>TTFT P90 / P99</code>（预估）</strong></td>
-                  <td><code>4,305 ms / 9,518 ms</code></td>
-                  <td><code>2,100 ms / 4,200 ms</code></td>
-                  <td><strong><code>1,300 ms / 2,400 ms</code></strong><br /><span class="inline-note">（消除跨节点 DMA 突发拥塞毛刺）</span></td>
-                  <td><strong><code>850 ms / 1,500 ms</code></strong><br /><span class="inline-note">（长尾延迟削减 <strong>60% ~ 75%</strong>）</span></td>
+                  <td><code>4,305&nbsp;ms / 9,518&nbsp;ms</code></td>
+                  <td><code>2,100&nbsp;ms / 4,200&nbsp;ms</code></td>
+                  <td><strong><code>1,300&nbsp;ms / 2,400&nbsp;ms</code></strong><br /><span class="inline-note">（消除跨节点 DMA 突发拥塞毛刺）</span></td>
+                  <td><strong><code>850&nbsp;ms / 1,500&nbsp;ms</code></strong><br /><span class="inline-note">（长尾延迟削减 <strong>60% ~ 75%</strong>）</span></td>
                 </tr>
                 <tr>
                   <td><strong>Prefill 可持续吞吐能力（相对场景 1 同数据集）</strong></td>
@@ -3209,7 +3209,7 @@ python3 aisbench_test.py \
               </li>
               <li>
                 <strong>为什么“修改配置 + 官方 A2 典配切分（场景 2 → 场景 3）”才能真正拉开代际差距？</strong><br />
-                将 <code>load_weight</code> 调至 <code>0.1</code> 锁住多轮会话定卡、升级至 <code>3.3.0b2 / 3.3.0</code> 获得 <code>swa_bounded_replay</code> 将 HBM 缓存存活期拉长 10 倍，再在<strong>不增加任何一张硬件卡（同样 16 张 800I A2 卡）</strong>的前提下按官方典配改为 <code>DP=4, TP=4</code> + <code>gpu_memory_utilization: 0.96</code> + 收敛预留 batch 参数，全集群唯一去重 HBM 缓存池会从 <code>~6 GiB</code> 跃升至 <strong><code>~38~40 GiB</code>（可容纳约 <code>1,000 万</code> tokens 多轮历史）</strong>。此时对照组 <code>load_balance</code> 在 4 个 DP 上随机撞同卡概率跌至 <code>25%</code>（造成 4 倍重复缓存与频繁主机 DMA 拉取），而实验组 <code>kv_cache_affinity</code> 能将本地 HBM 命中率稳定推上 <strong><code>82% ~ 90%+</code></strong>，把平均 TTFT 压入 <strong><code>420 ~ 650 ms</code></strong>，可持续吞吐提升 <strong><code>1.8× ~ 2.4×</code></strong>！
+                将 <code>load_weight</code> 调至 <code>0.1</code> 锁住多轮会话定卡、升级至 <code>3.3.0b2 / 3.3.0</code> 获得 <code>swa_bounded_replay</code> 将 HBM 缓存存活期拉长 10 倍，再在<strong>不增加任何一张硬件卡（同样 16 张 800I A2 卡）</strong>的前提下按官方典配改为 <code>DP=4, TP=4</code> + <code>gpu_memory_utilization: 0.96</code> + 收敛预留 batch 参数，全集群唯一去重 HBM 缓存池会从 <code>~6&nbsp;GiB</code> 跃升至 <strong><code>~38~40&nbsp;GiB</code>（可容纳约 <code>1,000 万</code> tokens 多轮历史）</strong>。此时对照组 <code>load_balance</code> 在 4 个 DP 上随机撞同卡概率跌至 <code>25%</code>（造成 4 倍重复缓存与频繁主机 DMA 拉取），而实验组 <code>kv_cache_affinity</code> 能将本地 HBM 命中率稳定推上 <strong><code>82% ~ 90%+</code></strong>，把平均 TTFT 压入 <strong><code>420 ~ 650&nbsp;ms</code></strong>，可持续吞吐提升 <strong><code>1.8× ~ 2.4×</code></strong>！
               </li>
             </ol>
           </div>
@@ -3226,7 +3226,7 @@ python3 aisbench_test.py \
           <h3>从 <code>TTFT P99 = 71.3s</code> 尾延迟悬崖破案，到蓝区真机三代方案冷启动实测（<code>HBM 72.80% / 跨 DP 抖动 0.00%</code>）与五套开箱交付配置</h3>
         </div>
         <p>
-          为了将前八章的工程推导落到 100% 可复现的真机证据上，本章完整呈现两部分实测闭环：第一部分（<code>9.1</code>）横向拆解客户在 4 机 32 卡 <code>800I A2</code> 上跑出的 <strong>4 组真实 1 小时 <code>AISBench</code> 压测全量指标</strong>；第二部分（<code>9.2</code>）公开我们在蓝区 <strong><code>8×昇腾 910B3 (64 GiB) + 3 节点 192 GiB MemCache</code></strong> 集群上严格按 <code>--epoch</code> 零串味冷启动完成的 <strong>「原生直拉池化基线」vs「MindIE-Motor 纯池化方案」vs「MindIE-Motor 纯 HBM KV 亲和方案（含 DP4 拓扑扩容）」全系列真机实测对比</strong>，并在 <code>9.3</code> 节提供可直接一键复制替换的 <strong>5 套正式交付配置方案</strong>。
+          为了将前八章的工程推导落到 100% 可复现的真机证据上，本章完整呈现两部分实测闭环：第一部分（<code>9.1</code>）横向拆解客户在 4 机 32 卡 <code>800I A2</code> 上跑出的 <strong>4 组真实 1 小时 <code>AISBench</code> 压测全量指标</strong>；第二部分（<code>9.2</code>）公开我们在蓝区 <strong><code>8×昇腾 910B3 (64&nbsp;GiB) + 3 节点 192&nbsp;GiB MemCache</code></strong> 集群上严格按 <code>--epoch</code> 零串味冷启动完成的 <strong>「原生直拉池化基线」vs「MindIE-Motor 纯池化方案」vs「MindIE-Motor 纯 HBM KV 亲和方案（含 DP4 拓扑扩容）」全系列真机实测对比</strong>，并在 <code>9.3</code> 节提供可直接一键复制替换的 <strong>5 套正式交付配置方案</strong>。
         </p>
 
         <!-- 9.1 客户 4 组真实 AISBench 实验全量横向对比 -->
@@ -3242,89 +3242,89 @@ python3 aisbench_test.py \
               <thead>
                 <tr>
                   <th style="width: 19%">核心指标维度</th>
-                  <th style="width: 20%">11-27 原生直拉基线<span class="cell-sub">客户实验 1 (对照组)</span></th>
-                  <th style="width: 20%">12-15 早期 Motor<span class="cell-sub">客户实验 0 (早期试跑)</span></th>
-                  <th style="width: 20%">12-17 Motor 纯池化<span class="cell-sub">客户实验 2 (06:33)</span></th>
-                  <th style="width: 21%">12-17 Motor 池化+KV 亲和<span class="cell-sub">客户实验 3 (开纯 HBM 亲和)</span></th>
+                  <th style="width: 20%"><span class="nowrap">11-27</span> 原生直拉基线<span class="cell-sub">客户实验 1 (对照组)</span></th>
+                  <th style="width: 20%"><span class="nowrap">12-15</span> 早期 Motor<span class="cell-sub">客户实验 0 (早期试跑)</span></th>
+                  <th style="width: 20%"><span class="nowrap">12-17</span> Motor 纯池化<span class="cell-sub">客户实验 2 (06:33)</span></th>
+                  <th style="width: 21%"><span class="nowrap">12-17</span> Motor 池化+KV 亲和<span class="cell-sub">客户实验 3 (开纯 HBM 亲和)</span></th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
                   <td><strong>部署架构与缓存方案</strong></td>
-                  <td>Docker 直拉 <code>vllm-ascend:v0.30.0</code> + <code>Standalone MemCache 4×100GB</code> + <code>proxy.sh</code></td>
+                  <td>Docker 直拉 <code>vllm-ascend:<wbr />v0.30.0</code> + <code>Standalone MemCache 4×100GB</code> + <code>proxy.sh</code></td>
                   <td>早期 MindIE-Motor 试跑（未触发主机内存过载）</td>
                   <td>MindIE-Motor 仅开 MemCache（<code>InProcess</code> 未缩放 + <code>info</code> 日志 + 单 Worker）</td>
                   <td>MindIE-Motor MemCache + <strong>纯 HBM KV 亲和</strong>（同左宿主内存配置）</td>
                 </tr>
                 <tr class="highlight-tr">
                   <td><strong>TTFT Avg</strong><span class="cell-sub">算术均值</span></td>
-                  <td>2,903.8 ms</td>
-                  <td>2,974.6 ms<span class="cell-sub">+2.4% (基本持平)</span></td>
-                  <td><strong>4,757.2 ms (+63.8%!)</strong><span class="cell-sub">被 P99 长尾拉高</span></td>
-                  <td><strong>4,731.3 ms</strong><span class="cell-sub">同样受宿主页回收拖累</span></td>
+                  <td>2,903.8&<wbr />nbsp;ms</td>
+                  <td>2,974.6&<wbr />nbsp;ms<span class="cell-sub">+2.4% (基本持平)</span></td>
+                  <td><strong>4,757.2&<wbr />nbsp;ms (+63.8%!)</strong><span class="cell-sub">被 P99 长尾拉高</span></td>
+                  <td><strong>4,731.3&<wbr />nbsp;ms</strong><span class="cell-sub">同样受宿主页回收拖累</span></td>
                 </tr>
                 <tr>
                   <td><strong>TTFT P50</strong><span class="cell-sub">中位数（典型首响）</span></td>
-                  <td>2,560.0 ms</td>
-                  <td>2,631.8 ms</td>
-                  <td>2,763.4 ms<span class="cell-sub">仅 +0.20s!</span></td>
-                  <td>2,763.1 ms<span class="cell-sub">稳态中位数完全正常</span></td>
+                  <td>2,560.0&<wbr />nbsp;ms</td>
+                  <td>2,631.8&<wbr />nbsp;ms</td>
+                  <td>2,763.4&<wbr />nbsp;ms<span class="cell-sub">仅 +0.20s!</span></td>
+                  <td>2,763.1&<wbr />nbsp;ms<span class="cell-sub">稳态中位数完全正常</span></td>
                 </tr>
                 <tr>
                   <td><strong>TTFT P75 / P90</strong></td>
-                  <td>3,270.9 / 4,159.8 ms</td>
-                  <td>3,384.4 / 4,305.5 ms</td>
-                  <td>3,638.3 / 5,302.9 ms</td>
-                  <td>3,662.3 / 5,162.9 ms<span class="cell-sub">P90 下降 -140 ms</span></td>
+                  <td>3,270.9 / 4,159.8&<wbr />nbsp;ms</td>
+                  <td>3,384.4 / 4,305.5&<wbr />nbsp;ms</td>
+                  <td>3,638.3 / 5,302.9&<wbr />nbsp;ms</td>
+                  <td>3,662.3 / 5,162.9&<wbr />nbsp;ms<span class="cell-sub">P90 下降 -140&nbsp;ms</span></td>
                 </tr>
                 <tr class="highlight-tr">
                   <td><strong>TTFT P99</strong><span class="cell-sub">尾延迟悬崖破案项</span></td>
-                  <td><strong>9,218.2 ms</strong></td>
-                  <td><strong>9,518.2 ms</strong></td>
-                  <td><strong>71,270.9 ms (7.7×!)</strong><span class="cell-sub">800GB/机页回收卡顿!</span></td>
-                  <td><strong>70,313.9 ms</strong><span class="cell-sub">同源宿主内存压力</span></td>
+                  <td><strong>9,218.2&<wbr />nbsp;ms</strong></td>
+                  <td><strong>9,518.2&<wbr />nbsp;ms</strong></td>
+                  <td><strong>71,270.9&<wbr />nbsp;ms (7.7×!)</strong><span class="cell-sub">800GB/机页回收卡顿!</span></td>
+                  <td><strong>70,313.9&<wbr />nbsp;ms</strong><span class="cell-sub">同源宿主内存压力</span></td>
                 </tr>
                 <tr>
                   <td><strong>TTFT Max</strong></td>
-                  <td>20,859.0 ms</td>
-                  <td>21,083.4 ms</td>
-                  <td><strong>86,411.7 ms (4.1×!)</strong></td>
-                  <td><strong>87,801.8 ms</strong></td>
+                  <td>20,859.0&<wbr />nbsp;ms</td>
+                  <td>21,083.4&<wbr />nbsp;ms</td>
+                  <td><strong>86,411.7&<wbr />nbsp;ms (4.1×!)</strong></td>
+                  <td><strong>87,801.8&<wbr />nbsp;ms</strong></td>
                 </tr>
                 <tr>
                   <td><strong>TPOT Avg / P50</strong></td>
-                  <td>25.7 / 32.2 ms</td>
-                  <td>28.5 / 36.0 ms</td>
-                  <td>29.3 / 36.9 ms</td>
-                  <td><strong>28.2 / 35.7 ms</strong><span class="cell-sub">较纯池化 -1.1 ms</span></td>
+                  <td>25.7 / 32.2&nbsp;ms</td>
+                  <td>28.5 / 36.0&nbsp;ms</td>
+                  <td>29.3 / 36.9&nbsp;ms</td>
+                  <td><strong>28.2 / 35.7&nbsp;ms</strong><span class="cell-sub">较纯池化 -1.1&nbsp;ms</span></td>
                 </tr>
                 <tr>
                   <td><strong>ITL Avg / P99</strong></td>
-                  <td>111.1 / 127.6 ms</td>
-                  <td>117.8 / 138.6 ms</td>
-                  <td>121.1 / 143.3 ms</td>
-                  <td>116.4 / 217.6 ms</td>
+                  <td>111.1 / 127.6&nbsp;ms</td>
+                  <td>117.8 / 138.6&nbsp;ms</td>
+                  <td>121.1 / 143.3&nbsp;ms</td>
+                  <td>116.4 / 217.6&nbsp;ms</td>
                 </tr>
                 <tr>
                   <td><strong>E2EL Avg</strong><span class="cell-sub">端到端总耗时均值</span></td>
-                  <td>14,193.9 ms</td>
-                  <td>14,695.9 ms</td>
-                  <td>17,235.4 ms</td>
-                  <td><strong>16,796.4 ms</strong><span class="cell-sub">较纯池化 -439 ms</span></td>
+                  <td>14,193.9&<wbr />nbsp;ms</td>
+                  <td>14,695.9&<wbr />nbsp;ms</td>
+                  <td>17,235.4&<wbr />nbsp;ms</td>
+                  <td><strong>16,796.4&<wbr />nbsp;ms</strong><span class="cell-sub">较纯池化 -439&nbsp;ms</span></td>
                 </tr>
                 <tr>
                   <td><strong>并发度 &amp; 系统总吞吐</strong></td>
-                  <td>并发 48.65<span class="cell-sub">24,334.8 tok/s (3.427 req/s)</span></td>
-                  <td>并发 51.80<span class="cell-sub">24,280.7 tok/s (3.420 req/s)</span></td>
-                  <td>并发 58.79<span class="cell-sub">24,219.9 tok/s (3.411 req/s)</span></td>
-                  <td>并发 57.39<span class="cell-sub">24,262.1 tok/s (3.417 req/s)</span></td>
+                  <td>并发 48.65<span class="cell-sub">24,334.8&<wbr />nbsp;tok/s (3.427&nbsp;req/s)</span></td>
+                  <td>并发 51.80<span class="cell-sub">24,280.7&<wbr />nbsp;tok/s (3.420&nbsp;req/s)</span></td>
+                  <td>并发 58.79<span class="cell-sub">24,219.9&<wbr />nbsp;tok/s (3.411&nbsp;req/s)</span></td>
+                  <td>并发 57.39<span class="cell-sub">24,262.1&<wbr />nbsp;tok/s (3.417&nbsp;req/s)</span></td>
                 </tr>
                 <tr class="highlight-tr">
                   <td><strong>本地 HBM 命中率</strong><span class="cell-sub">命中 / 查询 Tokens</span></td>
                   <td>— (未采集)</td>
                   <td>20.03%<span class="cell-sub">17,238,046 / 86,063,261</span></td>
                   <td><strong>19.42%</strong><span class="cell-sub">16,712,832 / 86,043,261</span></td>
-                  <td><strong>25.64% (+6.22 pct!)</strong><span class="cell-sub">22,066,166 / 86,043,261 (+535万!)</span></td>
+                  <td><strong>25.64% (+6.22&nbsp;pct!)</strong><span class="cell-sub">22,066,166 / 86,043,261 (+535万!)</span></td>
                 </tr>
                 <tr>
                   <td><strong>MemCache 外部命中率</strong><span class="cell-sub">命中 / 查询 Tokens</span></td>
@@ -3342,29 +3342,29 @@ python3 aisbench_test.py \
             <span class="kva-viz-kicker">图解 9.1 · 客户四组真实数据双维度透视</span>
             <h5 class="kva-viz-title">一眼看穿两个核心真相：① <code>TTFT Avg 4.76s</code> 是被 <code>P99 = 71.27s (7.7×)</code> 尾延迟悬崖拉高的；② 纯 HBM KV 亲和实际已多命中 <code>+535 万</code> HBM Token！</h5>
             <div class="viz-guide">
-              <div class="viz-guide-row"><span class="viz-guide-tag">主要看什么</span><span>上半区（真相 A）重点对比第 3 条：左侧绿色 <code>P50</code> 短条几乎没变（<code>2.56s → 2.76s</code>，仅 <code>+0.20s</code>），而右侧红色 <code>P99</code> 长条暴涨 <strong><code>7.7× (9.22s → 71.27s)</code></strong>；下半区（真相 B）重点看开启纯 HBM 亲和后绿色命中条从 <strong><code>19.42%</code> 推高至 <code>25.64% (+6.22 pct)</code></strong>。</span></div>
-              <div class="viz-guide-row"><span class="viz-guide-tag is-summary">一句话总结</span><span>12-17 均值升至 <code>4.76s</code> 的真凶是 <code>InProcess</code> 8 倍 DRAM 未缩放（<code>800GB/机</code>）引发的宿主页回收 <code>71.3s</code> P99 卡顿（绝非 Motor 框架劣化），且纯 HBM KV 亲和在现网已实打实多命中 <code>+535 万</code> Token、缩短端到端耗时 <code>439 ms</code>。</span></div>
+              <div class="viz-guide-row"><span class="viz-guide-tag">主要看什么</span><span>上半区（真相 A）重点对比第 3 条：左侧绿色 <code>P50</code> 短条几乎没变（<code>2.56s → 2.76s</code>，仅 <code>+0.20s</code>），而右侧红色 <code>P99</code> 长条暴涨 <strong><code>7.7× (9.22s → 71.27s)</code></strong>；下半区（真相 B）重点看开启纯 HBM 亲和后绿色命中条从 <strong><code>19.42%</code> 推高至 <code>25.64% (+6.22&nbsp;pct)</code></strong>。</span></div>
+              <div class="viz-guide-row"><span class="viz-guide-tag is-summary">一句话总结</span><span>12-17 均值升至 <code>4.76s</code> 的真凶是 <code>InProcess</code> 8 倍 DRAM 未缩放（<code>800GB/机</code>）引发的宿主页回收 <code>71.3s</code> P99 卡顿（绝非 Motor 框架劣化），且纯 HBM KV 亲和在现网已实打实多命中 <code>+535 万</code> Token、缩短端到端耗时 <code>439&nbsp;ms</code>。</span></div>
             </div>
 
             <div class="kva-bar-group">
               <div class="kva-bar-row">
                 <div class="kva-bar-caption">
-                  <span>真相 A：对比中位数 <code>TTFT P50</code> 与长尾 <code>TTFT P99</code>（以 <code>72,000 ms</code> 为满刻度）</span>
+                  <span>真相 A：对比中位数 <code>TTFT P50</code> 与长尾 <code>TTFT P99</code>（以 <code>72,000&nbsp;ms</code> 为满刻度）</span>
                   <span style="color: var(--err)">P50 仅差 +0.20s，P99 暴涨 7.7× 才是真凶！</span>
                 </div>
-                <div style="font-size: 0.81rem; margin-bottom: 0.3rem; color: var(--text-secondary);">原生直拉池化基线 (11-27)：<code>P50 = 2,560 ms</code> | <code>Avg = 2,904 ms</code> | <strong><code>P99 = 9,218 ms</code></strong></div>
+                <div style="font-size: 0.81rem; margin-bottom: 0.3rem; color: var(--text-secondary);">原生直拉池化基线 (11-27)：<code>P50 = 2,560&nbsp;ms</code> | <code>Avg = 2,904&nbsp;ms</code> | <strong><code>P99 = 9,218&nbsp;ms</code></strong></div>
                 <div class="kva-seg-track" style="min-height: 24px; margin-bottom: 0.55rem;">
                   <div class="kva-seg kva-seg-hbm" style="width: 3.6%">P50</div>
                   <div class="kva-seg kva-seg-pool" style="width: 9.2%">P99 9.22s</div>
                 </div>
 
-                <div style="font-size: 0.81rem; margin-bottom: 0.3rem; color: var(--text-secondary);">早期 MindIE-Motor 试跑 (12-15)：<code>P50 = 2,632 ms</code> | <code>Avg = 2,975 ms</code> | <strong><code>P99 = 9,518 ms</code>（证明 Motor 框架本身绝非 4.76s！）</strong></div>
+                <div style="font-size: 0.81rem; margin-bottom: 0.3rem; color: var(--text-secondary);">早期 MindIE-Motor 试跑 (12-15)：<code>P50 = 2,632&nbsp;ms</code> | <code>Avg = 2,975&nbsp;ms</code> | <strong><code>P99 = 9,518&nbsp;ms</code>（证明 Motor 框架本身绝非 4.76s！）</strong></div>
                 <div class="kva-seg-track" style="min-height: 24px; margin-bottom: 0.55rem;">
                   <div class="kva-seg kva-seg-hbm" style="width: 3.7%">P50</div>
                   <div class="kva-seg kva-seg-pool" style="width: 9.5%">P99 9.52s</div>
                 </div>
 
-                <div style="font-size: 0.81rem; margin-bottom: 0.3rem; color: var(--text-secondary);">12-17 MindIE-Motor 纯池化（未缩放 <code>InProcess</code>）：<code>P50 = 2,763 ms (+0.20s)</code> | <code>Avg = 4,757 ms</code> | <strong><code>P99 = 71,271 ms (7.7× 内存回收卡顿悬崖!)</code></strong></div>
+                <div style="font-size: 0.81rem; margin-bottom: 0.3rem; color: var(--text-secondary);">12-17 MindIE-Motor 纯池化（未缩放 <code>InProcess</code>）：<code>P50 = 2,763&nbsp;ms (+0.20s)</code> | <code>Avg = 4,757&nbsp;ms</code> | <strong><code>P99 = 71,271&nbsp;ms (7.7× 内存回收卡顿悬崖!)</code></strong></div>
                 <div class="kva-seg-track" style="min-height: 24px;">
                   <div class="kva-seg kva-seg-hbm" style="width: 3.8%">P50</div>
                   <div class="kva-seg kva-seg-blind" style="width: 95.2%">2%~3% 长尾请求撞上 ~71.3s 主机页回收停顿，把全局算术均值硬拉高 +1.85s！</div>
@@ -3374,14 +3374,14 @@ python3 aisbench_test.py \
               <div class="kva-bar-row">
                 <div class="kva-bar-caption">
                   <span>真相 B：同在 12-17 环境下，Motor 纯池化 vs Motor 池化 + 纯 HBM KV 亲和的真实缓存收益</span>
-                  <span style="color: var(--ok)">HBM 命中率净增 +6.22 pct（多命中 +5,353,334 Tokens）！</span>
+                  <span style="color: var(--ok)">HBM 命中率净增 +6.22&nbsp;pct（多命中 +5,353,334 Tokens）！</span>
                 </div>
                 <div style="font-size: 0.81rem; margin-bottom: 0.3rem; color: var(--text-secondary);">12-17 Motor 纯池化（<code>load_balance</code>）：本地 HBM 命中 <code>16,712,832 / 86,043,261 = <strong>19.42%</strong></code></div>
                 <div class="kva-seg-track" style="min-height: 26px; margin-bottom: 0.55rem;">
                   <div class="kva-seg kva-seg-weight" style="width: 19.42%">HBM 19.42% (1,671万)</div>
                 </div>
 
-                <div style="font-size: 0.81rem; margin-bottom: 0.3rem; color: var(--text-secondary);">12-17 Motor 池化 + 纯 HBM KV 亲和（<code>kv_cache_affinity</code>）：本地 HBM 命中 <code>22,066,166 / 86,043,261 = <strong>25.64% (+6.22 pct)</strong></code>，且 <code>TPOT -1.1 ms</code>、<code>E2EL -439 ms</code></div>
+                <div style="font-size: 0.81rem; margin-bottom: 0.3rem; color: var(--text-secondary);">12-17 Motor 池化 + 纯 HBM KV 亲和（<code>kv_cache_affinity</code>）：本地 HBM 命中 <code>22,066,166 / 86,043,261 = <strong>25.64% (+6.22&nbsp;pct)</strong></code>，且 <code>TPOT -1.1&nbsp;ms</code>、<code>E2EL -439&nbsp;ms</code></div>
                 <div class="kva-seg-track" style="min-height: 26px;">
                   <div class="kva-seg kva-seg-hbm" style="width: 25.64%">HBM 25.64% (2,207万 · 净增 +535万!)</div>
                 </div>
@@ -3390,7 +3390,7 @@ python3 aisbench_test.py \
 
             <ul class="eng-list compact-eng-list" style="margin-top: 0.65rem;">
               <li><strong>为什么 12-17 会突然出现 <code>71.3s</code> 的 <code>TTFT P99</code> 悬崖？</strong>原生直拉池化基线使用的是独立进程 <code>Standalone MemCache</code>（4 机 × <code>100GB</code> = <code>400GB</code>），而 MindIE-Motor 在 <code>800I_A2</code> 上强制启用 <code>InProcess</code> 模式——<strong>单机 8 张 NPU 卡的每个 Worker 进程都会独立注册一个 DRAM Segment（8 倍乘数！）</strong>。若照搬 <code>dram.size = 100GB</code>，单机声明内存高达 <code>800GB</code>，叠加 <code>engram cpu_offload</code> 权重常驻内存，直接触发 Linux 内核内存水位告警与同步页回收停顿（外加 <code>log_level=info</code> 高频刷盘与 Coordinator 单 Worker 排队）。</li>
-              <li><strong>为什么客户实验 3 的亲和收益在 <code>TTFT Avg</code> 上被掩盖了？</strong>在单轮为主的回放集下，纯 HBM KV 亲和已把所有可跨请求复用的残留会话全部捞回本地卡（从 <code>19.42%</code> 推至单轮数据集理论上限附近的 <strong><code>25.64%</code></strong>），端到端耗时已缩短 <code>439 ms</code>；但 <code>70s+</code> 的主机页回收毛刺统治了算术均值方差。只要采用下方<strong>「MindIE-Motor 纯池化零劣化对齐版」</strong>或<strong>「纯 HBM KV 亲和系列方案」</strong>将 <code>InProcess dram.size</code> 校准为 <code>12GB</code>（<code>12GB × 8 = 96GB/机</code>），<code>71.3s</code> 尖刺即刻消除！</li>
+              <li><strong>为什么客户实验 3 的亲和收益在 <code>TTFT Avg</code> 上被掩盖了？</strong>在单轮为主的回放集下，纯 HBM KV 亲和已把所有可跨请求复用的残留会话全部捞回本地卡（从 <code>19.42%</code> 推至单轮数据集理论上限附近的 <strong><code>25.64%</code></strong>），端到端耗时已缩短 <code>439&nbsp;ms</code>；但 <code>70s+</code> 的主机页回收毛刺统治了算术均值方差。只要采用下方<strong>「MindIE-Motor 纯池化零劣化对齐版」</strong>或<strong>「纯 HBM KV 亲和系列方案」</strong>将 <code>InProcess dram.size</code> 校准为 <code>12GB</code>（<code>12GB × 8 = 96GB/机</code>），<code>71.3s</code> 尖刺即刻消除！</li>
             </ul>
           </div>
         </div>
@@ -3402,9 +3402,9 @@ python3 aisbench_test.py \
 
           <!-- 最醒目位置：三代方案最优收益对比总表 -->
           <div class="kva-lead-note" style="margin-bottom: 0.85rem;">
-            <strong>🏆 核心结论先行（蓝区 8×昇腾 910B3 64 GiB + 3 节点 192 GiB MemCache 真机冷启动实测）：</strong><br />
+            <strong>🏆 核心结论先行（蓝区 8×昇腾 910B3 64&nbsp;GiB + 3 节点 192&nbsp;GiB MemCache 真机冷启动实测）：</strong><br />
             1. <strong>对齐零劣化：</strong>校准 <code>InProcess</code> 8 段内存乘数后，<strong>MindIE-Motor 纯池化零劣化对齐版</strong>在单轮与多轮负载下均优于原生直拉池化基线（<code>AgentX TTFT P50 -3.8%</code>、<code>Warm TTFT P50 -10.6%</code>，单轮回放 <code>TTFT Avg -5.8%</code>）；进一步收敛批处理释放显存后，<strong>MindIE-Motor 纯池化进阶调优最优版</strong>将有效 HBM 容量扩大 <code>1.91×</code>、<code>TPOT P99 -21.0%</code>。<br />
-            2. <strong>亲和质变跃升：</strong>开启纯 HBM KV 亲和后，<strong>MindIE-Motor 纯 HBM KV 亲和综合最优版</strong>将多轮 HBM 命中率推高至 <strong><code>72.80% (+22.3 pct)</code></strong>、跨 DP MemCache 抖动率直接降至 <strong><code>0.00%</code></strong>、总吞吐达全场最高（<code>23,717.1 tok/s</code>）；在不加任何硬件卡的前提下重构 DP/TP 切分后，<strong>MindIE-Motor 纯 HBM KV 亲和拓扑扩容旗舰版</strong>将集群独立 HBM 容量扩大 <strong><code>3.06×</code></strong>，对比同拓扑无亲和（<code>26.85%</code>）净增 <strong><code>+45.95 pct</code></strong> 命中率，<code>TTFT P50 (-26.8%)</code> 与 <code>Warm TTFT P50 (-27.6%)</code> 均创全场最低！
+            2. <strong>亲和质变跃升：</strong>开启纯 HBM KV 亲和后，<strong>MindIE-Motor 纯 HBM KV 亲和综合最优版</strong>将多轮 HBM 命中率推高至 <strong><code>72.80% (+22.3&nbsp;pct)</code></strong>、跨 DP MemCache 抖动率直接降至 <strong><code>0.00%</code></strong>、总吞吐达全场最高（<code>23,717.1&nbsp;tok/s</code>）；在不加任何硬件卡的前提下重构 DP/TP 切分后，<strong>MindIE-Motor 纯 HBM KV 亲和拓扑扩容旗舰版</strong>将集群独立 HBM 容量扩大 <strong><code>3.06×</code></strong>，对比同拓扑无亲和（<code>26.85%</code>）净增 <strong><code>+45.95&nbsp;pct</code></strong> 命中率，<code>TTFT P50 (-26.8%)</code> 与 <code>Warm TTFT P50 (-27.6%)</code> 均创全场最低！
           </div>
 
           <div class="compare-table-wrap ab-table-wrap">
@@ -3424,40 +3424,40 @@ python3 aisbench_test.py \
                   <td><strong>原生直拉池化基线</strong><span class="cell-sub"><code>vLLM-Ascend</code> 直拉 + <code>Standalone MemCache</code> + 代理负载均衡</span></td>
                   <td><code>1.04M</code><span class="cell-sub">1.00×</span></td>
                   <td>HBM: <code>57.29%</code><span class="cell-sub">抖动: 35.95% (343.8K)</span></td>
-                  <td>P50: <code>1,699.1 ms</code><span class="cell-sub">Warm均: 1,601.7 ms (基线)</span></td>
-                  <td>Warm P50: <code>1,671.6 ms</code><span class="cell-sub">TPOT P99: 704.6 · ITL Max: 1,306.7</span></td>
+                  <td>P50: <code>1,699.1&<wbr />nbsp;ms</code><span class="cell-sub">Warm均: 1,601.7&<wbr />nbsp;ms (基线)</span></td>
+                  <td>Warm P50: <code>1,671.6&<wbr />nbsp;ms</code><span class="cell-sub">TPOT P99: 704.6 · ITL Max: 1,306.7</span></td>
                   <td><code>22,992.5</code><span class="cell-sub">tok/s (基线)</span></td>
                 </tr>
                 <tr>
-                  <td><strong>MindIE-Motor 纯池化零劣化对齐版</strong><span class="cell-sub"><code>load_balance</code> + <code>InProcess</code> 容量对齐 + <code>error</code> 日志</span></td>
+                  <td><strong>MindIE-Motor 纯池化零劣化对齐版</strong><span class="cell-sub"><code>load_<wbr />balance</code> + <code>InProcess</code> 容量对齐 + <code>error</code> 日志</span></td>
                   <td><code>1.04M</code><span class="cell-sub">1.00×</span></td>
                   <td>HBM: <code>51.69%</code><span class="cell-sub">抖动: 42.90% (464.0K)</span></td>
-                  <td>P50: <code>1,634.4 ms</code> (<strong>-3.8%</strong>)<span class="cell-sub">Warm均: 1,554.5 ms (<strong>-2.9%</strong>)</span></td>
-                  <td>Warm P50: <code>1,493.9 ms</code> (<strong>-10.6%</strong>)<span class="cell-sub">694.8 / 863.4 ms (-33.9% Max)</span></td>
+                  <td>P50: <code>1,634.4&<wbr />nbsp;ms</code> (<strong>-3.8%</strong>)<span class="cell-sub">Warm均: 1,554.5&<wbr />nbsp;ms (<strong>-2.9%</strong>)</span></td>
+                  <td>Warm P50: <code>1,493.9&<wbr />nbsp;ms</code> (<strong>-10.6%</strong>)<span class="cell-sub">694.8 / 863.4&nbsp;ms (-33.9% Max)</span></td>
                   <td><code>22,595.5</code><span class="cell-sub">tok/s</span></td>
                 </tr>
                 <tr>
-                  <td><strong>MindIE-Motor 纯池化进阶调优最优版</strong><span class="cell-sub"><code>load_balance</code> + <code>gpu_mem=0.95</code> + 批处理收敛</span></td>
+                  <td><strong>MindIE-Motor 纯池化进阶调优最优版</strong><span class="cell-sub"><code>load_<wbr />balance</code> + <code>gpu_<wbr />mem=<wbr />0.95</code> + 批处理收敛</span></td>
                   <td><strong><code>1.98M</code></strong><span class="cell-sub"><strong>1.91×</strong></span></td>
                   <td>HBM: <code>50.51%</code><span class="cell-sub">抖动: 44.19% (489.6K)</span></td>
-                  <td>P50: <code>1,467.6 ms</code> (<strong>-13.6%</strong>)<span class="cell-sub">Warm均: 1,366.5 ms (<strong>-14.7%</strong>)</span></td>
-                  <td>Warm P50: <code>1,381.1 ms</code> (<strong>-17.4%</strong>)<span class="cell-sub"><strong>556.5 (-21.0%) / 707.7 (-45.8%)</strong></span></td>
+                  <td>P50: <code>1,467.6&<wbr />nbsp;ms</code> (<strong>-13.6%</strong>)<span class="cell-sub">Warm均: 1,366.5&<wbr />nbsp;ms (<strong>-14.7%</strong>)</span></td>
+                  <td>Warm P50: <code>1,381.1&<wbr />nbsp;ms</code> (<strong>-17.4%</strong>)<span class="cell-sub"><strong>556.5 (-21.0%) / 707.7 (-45.8%)</strong></span></td>
                   <td><code>23,543.0</code><span class="cell-sub">tok/s (+2.4%)</span></td>
                 </tr>
                 <tr class="highlight-tr">
-                  <td><strong>MindIE-Motor 纯 HBM KV 亲和综合最优版</strong><span class="cell-sub"><code>kv_cache_affinity</code> <code>lw=0.3</code> + <code>gpu_mem=0.95</code>，不改拓扑</span></td>
+                  <td><strong>MindIE-Motor 纯 HBM KV 亲和综合最优版</strong><span class="cell-sub"><code>kv_<wbr />cache_<wbr />affinity</code> <code>lw=0.3</code> + <code>gpu_<wbr />mem=<wbr />0.95</code>，不改拓扑</span></td>
                   <td><strong><code>1.98M</code></strong><span class="cell-sub"><strong>1.91×</strong></span></td>
-                  <td>HBM: <strong><code>72.80%</code></strong> (+22.3 pct)<span class="cell-sub">抖动: <strong>0.00% (0 tok)</strong></span></td>
-                  <td>P50: <strong><code>1,315.8 ms (-22.6%)</code></strong><span class="cell-sub">Warm均: <strong>1,265.2 ms (-21.0%)</strong></span></td>
-                  <td>Warm P50: <strong><code>1,222.1 ms (-26.9%)</code></strong><span class="cell-sub"><strong>554.3 (-21.3%) / 589.4 (-54.9%)</strong></span></td>
+                  <td>HBM: <strong><code>72.80%</code></strong> (+22.3&nbsp;pct)<span class="cell-sub">抖动: <strong>0.00% (0 tok)</strong></span></td>
+                  <td>P50: <strong><code>1,315.8&<wbr />nbsp;ms (-22.6%)</code></strong><span class="cell-sub">Warm均: <strong>1,265.2&<wbr />nbsp;ms (-21.0%)</strong></span></td>
+                  <td>Warm P50: <strong><code>1,222.1&<wbr />nbsp;ms (-26.9%)</code></strong><span class="cell-sub"><strong>554.3 (-21.3%) / 589.4 (-54.9%)</strong></span></td>
                   <td><strong><code>23,717.1</code></strong><span class="cell-sub"><strong>+3.2% (最高)</strong></span></td>
                 </tr>
                 <tr class="highlight-tr">
                   <td><strong>MindIE-Motor 纯 HBM KV 亲和拓扑扩容旗舰版</strong><span class="cell-sub"><code>DP4×TP2</code> / 客户 <code>DP4×TP4</code> + <code>0.96</code> + <code>lw=0.3</code></span></td>
                   <td><strong><code>3.17M</code></strong><span class="cell-sub"><strong>3.06×</strong></span></td>
-                  <td>HBM: <strong><code>72.80%</code></strong> (+45.95 pct vs 26.85%)<span class="cell-sub">抖动: <strong>0.00% (0 tok)</strong></span></td>
-                  <td>P50: <strong><code>1,244.2 ms (-26.8% 最低)</code></strong><span class="cell-sub">Warm均: <strong>1,218.5 ms (-23.9% 最低)</strong></span></td>
-                  <td>Warm P50: <strong><code>1,209.7 ms (-27.6% 最低)</code></strong><span class="cell-sub">626.9 / 930.2 ms</span></td>
+                  <td>HBM: <strong><code>72.80%</code></strong> (+45.95&nbsp;pct vs 26.85%)<span class="cell-sub">抖动: <strong>0.00% (0 tok)</strong></span></td>
+                  <td>P50: <strong><code>1,244.2&<wbr />nbsp;ms (-26.8% 最低)</code></strong><span class="cell-sub">Warm均: <strong>1,218.5&<wbr />nbsp;ms (-23.9% 最低)</strong></span></td>
+                  <td>Warm P50: <strong><code>1,209.7&<wbr />nbsp;ms (-27.6% 最低)</code></strong><span class="cell-sub">626.9 / 930.2&nbsp;ms</span></td>
                   <td><code>23,593.8</code><span class="cell-sub">tok/s (+2.6%)</span></td>
                 </tr>
               </tbody>
@@ -3469,7 +3469,7 @@ python3 aisbench_test.py \
             <span class="kva-viz-kicker">图解 9.2 · 蓝区真机实测四大核心指标可视化对比</span>
             <h5 class="kva-viz-title">为什么“扩 DP 释放 3.06× HBM 容量”必须与“纯 HBM KV 亲和”绑定交付？看懂这 4 组实测对比条</h5>
             <div class="viz-guide">
-              <div class="viz-guide-row"><span class="viz-guide-tag">主要看什么</span><span>重点盯住第 ①、② 组中<strong>红色条（扩容至 4 独立池但不开亲和）与绿色条（开启纯 HBM 亲和）</strong>的剧烈反差：HBM 命中率从 <code>26.85%</code> 跃升至 <strong><code>72.80% (+45.95 pct)</code></strong>，跨 DP 池化重复拉取抖动从 <code>60.97% (998.5K)</code> 直接归零为 <strong><code>0.00%</code></strong>；再看第 ③ 组热态首响 <code>Warm TTFT P50</code> 从 <code>1,671.6 ms</code> 压降至 <strong><code>1,209.7 ms (-27.6%)</code></strong>。</span></div>
+              <div class="viz-guide-row"><span class="viz-guide-tag">主要看什么</span><span>重点盯住第 ①、② 组中<strong>红色条（扩容至 4 独立池但不开亲和）与绿色条（开启纯 HBM 亲和）</strong>的剧烈反差：HBM 命中率从 <code>26.85%</code> 跃升至 <strong><code>72.80% (+45.95&nbsp;pct)</code></strong>，跨 DP 池化重复拉取抖动从 <code>60.97% (998.5K)</code> 直接归零为 <strong><code>0.00%</code></strong>；再看第 ③ 组热态首响 <code>Warm TTFT P50</code> 从 <code>1,671.6&nbsp;ms</code> 压降至 <strong><code>1,209.7&nbsp;ms (-27.6%)</code></strong>。</span></div>
               <div class="viz-guide-row"><span class="viz-guide-tag is-summary">一句话总结</span><span>真机冷启动实测证明：校准 <code>InProcess</code> 容量可实现纯池化零劣化超越直拉基线，而“DP 拓扑扩容（<code>3.06×</code> HBM 容量）+ 纯 HBM KV 亲和（<code>lw=0.3</code>）”能让多轮会话 100% 锁卡零抖动，夺得最低首字延迟与最高总吞吐。</span></div>
             </div>
 
@@ -3477,7 +3477,7 @@ python3 aisbench_test.py \
               <div class="kva-bar-row">
                 <div class="kva-bar-caption">
                   <span>① 本地 HBM 命中率（越高越好）：<code>DP=4</code> 不开亲和随机撞卡率暴跌至 <code>26.85%</code>，开启亲和瞬间拉满 <code>72.80%</code>！</span>
-                  <span style="color: var(--ok)">+45.95 pct 净跃升</span>
+                  <span style="color: var(--ok)">+45.95&nbsp;pct 净跃升</span>
                 </div>
                 <div style="font-size: 0.8rem; margin-bottom: 0.25rem;">扩容拓扑无亲和对照版（4 独立池 + <code>load_balance</code>）：<strong>26.85%</strong>（多轮会话被随机撒在 4 个 DP 上重复缓存）</div>
                 <div class="kva-seg-track" style="min-height: 22px; margin-bottom: 0.45rem;"><div class="kva-seg kva-seg-blind" style="width: 26.85%">26.85%</div></div>
@@ -3505,14 +3505,14 @@ python3 aisbench_test.py \
                   <span>③ 多轮热态首响中位数 <code>Warm TTFT P50 (T2–T4)</code> &amp; 同卡数集群有效 HBM 容量（<code>1.04M → 3.17M</code>）</span>
                   <span style="color: var(--primary)">Warm TTFT P50 -27.6% · 容量 3.06×</span>
                 </div>
-                <div style="font-size: 0.8rem; margin-bottom: 0.25rem;">原生直拉池化基线（容量 <code>1.04M</code>）：<code>Warm TTFT P50 = <strong>1,671.6 ms</strong></code></div>
-                <div class="kva-seg-track" style="min-height: 22px; margin-bottom: 0.45rem;"><div class="kva-seg kva-seg-weight" style="width: 100%">1,671.6 ms (HBM 容量 1.04M)</div></div>
-                <div style="font-size: 0.8rem; margin-bottom: 0.25rem;">MindIE-Motor 纯池化零劣化对齐版（容量 <code>1.04M</code>）：<code>Warm TTFT P50 = <strong>1,493.9 ms (-10.6%)</strong></code></div>
-                <div class="kva-seg-track" style="min-height: 22px; margin-bottom: 0.45rem;"><div class="kva-seg kva-seg-pool" style="width: 89.4%">1,493.9 ms (零劣化超越直拉!)</div></div>
-                <div style="font-size: 0.8rem; margin-bottom: 0.25rem;">MindIE-Motor 纯 HBM KV 亲和综合最优版（容量 <code>1.98M, 1.91×</code>）：<code>Warm TTFT P50 = <strong>1,222.1 ms (-26.9%)</strong></code></div>
-                <div class="kva-seg-track" style="min-height: 22px; margin-bottom: 0.45rem;"><div class="kva-seg kva-seg-compute" style="width: 73.1%">1,222.1 ms (HBM 容量 1.98M · 总吞吐最高 23,717 tok/s)</div></div>
-                <div style="font-size: 0.8rem; margin-bottom: 0.25rem;">MindIE-Motor 纯 HBM KV 亲和拓扑扩容旗舰版（容量 <strong><code>3.17M, 3.06×</code></strong>）：<code>Warm TTFT P50 = <strong>1,209.7 ms (-27.6% 全场最低)</strong></code>，<code>Warm TTFT P99 = <strong>1,854.0 ms (全场最低)</strong></code></div>
-                <div class="kva-seg-track" style="min-height: 22px;"><div class="kva-seg kva-seg-hbm" style="width: 72.4%">1,209.7 ms (HBM 容量 3.17M [3.06x] · TTFT P50 1,244.2 ms 全场最低!)</div></div>
+                <div style="font-size: 0.8rem; margin-bottom: 0.25rem;">原生直拉池化基线（容量 <code>1.04M</code>）：<code>Warm TTFT P50 = <strong>1,671.6&nbsp;ms</strong></code></div>
+                <div class="kva-seg-track" style="min-height: 22px; margin-bottom: 0.45rem;"><div class="kva-seg kva-seg-weight" style="width: 100%">1,671.6&nbsp;ms (HBM 容量 1.04M)</div></div>
+                <div style="font-size: 0.8rem; margin-bottom: 0.25rem;">MindIE-Motor 纯池化零劣化对齐版（容量 <code>1.04M</code>）：<code>Warm TTFT P50 = <strong>1,493.9&nbsp;ms (-10.6%)</strong></code></div>
+                <div class="kva-seg-track" style="min-height: 22px; margin-bottom: 0.45rem;"><div class="kva-seg kva-seg-pool" style="width: 89.4%">1,493.9&nbsp;ms (零劣化超越直拉!)</div></div>
+                <div style="font-size: 0.8rem; margin-bottom: 0.25rem;">MindIE-Motor 纯 HBM KV 亲和综合最优版（容量 <code>1.98M, 1.91×</code>）：<code>Warm TTFT P50 = <strong>1,222.1&nbsp;ms (-26.9%)</strong></code></div>
+                <div class="kva-seg-track" style="min-height: 22px; margin-bottom: 0.45rem;"><div class="kva-seg kva-seg-compute" style="width: 73.1%">1,222.1&nbsp;ms (HBM 容量 1.98M · 总吞吐最高 23,717&nbsp;tok/s)</div></div>
+                <div style="font-size: 0.8rem; margin-bottom: 0.25rem;">MindIE-Motor 纯 HBM KV 亲和拓扑扩容旗舰版（容量 <strong><code>3.17M, 3.06×</code></strong>）：<code>Warm TTFT P50 = <strong>1,209.7&nbsp;ms (-27.6% 全场最低)</strong></code>，<code>Warm TTFT P99 = <strong>1,854.0&nbsp;ms (全场最低)</strong></code></div>
+                <div class="kva-seg-track" style="min-height: 22px;"><div class="kva-seg kva-seg-hbm" style="width: 72.4%">1,209.7&nbsp;ms (HBM 容量 3.17M [3.06x] · TTFT P50 1,244.2&nbsp;ms 全场最低!)</div></div>
               </div>
             </div>
           </div>
@@ -3520,7 +3520,7 @@ python3 aisbench_test.py \
           <div class="sub-box" style="margin-bottom: 1rem;">
             <strong>🔬 实验硬件环境与零串味冷启动控制（100% 透明披露）：</strong>
             <ul class="eng-list compact-eng-list">
-              <li><strong>硬件与模型同构性：</strong>蓝区验证集群采用 <code>100GbE host_tcp</code> 网络（未预配跨机 ADXL RoCE），因此在 <strong><code>8×昇腾 910B3 (64 GiB 全互联 HCCS) + 3 节点 192 GiB MemCache (AscendStoreConnector)</code></strong> 上运行同架构 <code>DeepSeek-V4.1-Flash-1017-w4a8</code>（完整保留 MoE + MLA <code>H_kv=1</code> + Engram CPU Offload，<code>block_size=128</code>，<code>vllm-ascend v0.34.0</code>，Union <code>DP2×TP4 → DP4×TP2</code>），1:1 隔离复现 <strong>Prefill 本地 HBM 缓存、MemCache 池化、<code>InProcess</code> 8 段乘数效应以及 Motor <code>Coordinator + kv-conductor</code> 纯 HBM 亲和路由链路</strong>。</li>
+              <li><strong>硬件与模型同构性：</strong>蓝区验证集群采用 <code>100GbE host_tcp</code> 网络（未预配跨机 ADXL RoCE），因此在 <strong><code>8×昇腾 910B3 (64&nbsp;GiB 全互联 HCCS) + 3 节点 192&nbsp;GiB MemCache (AscendStoreConnector)</code></strong> 上运行同架构 <code>DeepSeek-V4.1-Flash-1017-w4a8</code>（完整保留 MoE + MLA <code>H_kv=1</code> + Engram CPU Offload，<code>block_size=128</code>，<code>vllm-ascend v0.34.0</code>，Union <code>DP2×TP4 → DP4×TP2</code>），1:1 隔离复现 <strong>Prefill 本地 HBM 缓存、MemCache 池化、<code>InProcess</code> 8 段乘数效应以及 Motor <code>Coordinator + kv-conductor</code> 纯 HBM 亲和路由链路</strong>。</li>
               <li><strong>数学级 <code>0%</code> 串味冷启动隔离：</strong>每一轮实验均在 Prompt 第 0 字节注入唯一等宽 <code>--epoch</code> 盐值前缀，从块哈希根源上保证相邻两轮实验之间在 NPU HBM 与三节点 MemCache 中 <strong><code>0%</code> 跨轮缓存残留污染</strong>。</li>
               <li><strong>双负载交叉验证：</strong>① <strong>Workload B（<code>AgentX</code> 多轮高复用负载）</strong>：48 并发会话 × 4 轮 = <code>192</code> 请求（并发 <code>16</code>，每会话独有 <code>10,240</code> 词代码仓上下文 + 每轮新增 <code>512</code> 词，总输入 <code>2,238,930</code> 词，活跃工作集 <code>~550K</code> 词超过单 DP <code>518K</code> HBM，跨 DP 重复缓存即触发挤出）；② <strong>Workload A（客户单轮回放镜像）</strong>：<code>128</code> 请求（并发 <code>16</code>，70% 共享 <code>1,407</code> 词系统提示词 + <code>2K~16K</code> 混合长尾，总输入 <code>776,917</code> 词）。全部实验 <strong>100% 请求成功（0 失败）</strong>。</li>
             </ul>
@@ -3542,19 +3542,19 @@ python3 aisbench_test.py \
               <tbody>
                 <tr>
                   <td><strong>原生直拉池化基线</strong><span class="cell-sub">原生 <code>vllm serve</code> DP2×TP4 <code>0.90</code> + Standalone <code>3×64GB</code> + 最小堆代理</span></td>
-                  <td>1.04M<span class="cell-sub">9.86 GiB/卡</span></td>
+                  <td>1.04M<span class="cell-sub">9.86&nbsp;GiB/卡</span></td>
                   <td>Avg: 2,292.8<span class="cell-sub">P50: 1,699.1 · P99: 10,754.9</span></td>
                   <td>Avg: 1,601.7<span class="cell-sub">P50: 1,671.6 · P99: 1,983.3</span></td>
                   <td>HBM: 57.29%<span class="cell-sub">抖动: 35.95% (343.8K)</span></td>
-                  <td><strong>22,992.5 tok/s</strong><span class="cell-sub">TPOT: 359.6/704.6 · E2EL: 7,686.5/19,848.3</span></td>
+                  <td><strong>22,992.5&<wbr />nbsp;tok/s</strong><span class="cell-sub">TPOT: 359.6/704.6 · E2EL: 7,686.5/<wbr />19,848.3</span></td>
                 </tr>
                 <tr>
-                  <td><strong>MindIE-Motor 纯池化网关隔离对照版</strong><span class="cell-sub">Motor <code>load_balance (w=4)</code> 接同一套 Standalone 引擎</span></td>
+                  <td><strong>MindIE-Motor 纯池化网关隔离对照版</strong><span class="cell-sub">Motor <code>load_<wbr />balance (w=4)</code> 接同一套 Standalone 引擎</span></td>
                   <td>1.04M<span class="cell-sub">1.00×</span></td>
                   <td>Avg: 2,344.2<span class="cell-sub">P50: 1,752.5 · P99: 10,803.4</span></td>
                   <td>Avg: 1,669.8<span class="cell-sub">P50: 1,704.5 · P99: 2,016.4</span></td>
                   <td>HBM: 52.10%<span class="cell-sub">抖动: 42.51% (455.9K)</span></td>
-                  <td>22,637.8 tok/s<span class="cell-sub">TPOT: 362.3/705.8 · E2EL: 7,778.5/19,894.1</span></td>
+                  <td>22,637.8&<wbr />nbsp;tok/s<span class="cell-sub">TPOT: 362.3/705.8 · E2EL: 7,778.5/<wbr />19,894.1</span></td>
                 </tr>
                 <tr>
                   <td><strong>MindIE-Motor 纯池化未缩放踩坑复现版</strong><span class="cell-sub">未缩放 <code>InProcess 64GB×8=512GB</code> + <code>info</code> + 孤儿 <code>kv-events</code> + <code>w=1</code></span></td>
@@ -3562,71 +3562,71 @@ python3 aisbench_test.py \
                   <td>Avg: 2,340.7<span class="cell-sub">P50: 1,800.8 · P99: 10,613.0</span></td>
                   <td>Avg: 1,684.3<span class="cell-sub">1,635.6 / <strong>2,662.7 (+34.3%!)</strong></span></td>
                   <td>HBM: 51.85%<span class="cell-sub">抖动: 42.79% (461.3K)</span></td>
-                  <td>22,044.7 tok/s (-4.1%)<span class="cell-sub"><strong>TPOT: 376.1 (+16.5)</strong>/693.8 · E2EL: 7,981.4/19,617.3</span></td>
+                  <td>22,044.7&<wbr />nbsp;tok/s (-4.1%)<span class="cell-sub"><strong>TPOT: 376.1 (+16.5)</strong>/693.8 · E2EL: 7,981.4/<wbr />19,617.3</span></td>
                 </tr>
                 <tr class="highlight-tr">
-                  <td><strong>MindIE-Motor 纯池化零劣化对齐版</strong><span class="cell-sub"><code>load_balance (w=4, 关 kv-events)</code> + 对齐 <code>InProcess 8GB×8=64GB</code> + <code>error</code></span></td>
+                  <td><strong>MindIE-Motor 纯池化零劣化对齐版</strong><span class="cell-sub"><code>load_<wbr />balance (w=4, 关 kv-events)</code> + 对齐 <code>InProcess 8GB×8=64GB</code> + <code>error</code></span></td>
                   <td>1.04M<span class="cell-sub">1.00×</span></td>
                   <td><strong>Avg: 2,240.7 (-2.3%)</strong><span class="cell-sub">P50: 1,634.4 (-3.8%) · P99: 10,600.9</span></td>
                   <td><strong>Avg: 1,554.5 (-2.9%)</strong><span class="cell-sub">P50: 1,493.9 · P99: 2,281.8</span></td>
                   <td>HBM: 51.69%<span class="cell-sub">抖动: 42.90% (464.0K)</span></td>
-                  <td>22,595.5 tok/s<span class="cell-sub">TPOT: 366.5/694.8 · E2EL: 7,738.1/19,593.2</span></td>
+                  <td>22,595.5&<wbr />nbsp;tok/s<span class="cell-sub">TPOT: 366.5/694.8 · E2EL: 7,738.1/<wbr />19,593.2</span></td>
                 </tr>
                 <tr>
-                  <td><strong>MindIE-Motor 纯池化进阶调优最优版</strong><span class="cell-sub"><code>load_balance</code> + DP2×TP4 <strong><code>gpu_mem=0.95, batched=4096, seqs=32</code></strong></span></td>
+                  <td><strong>MindIE-Motor 纯池化进阶调优最优版</strong><span class="cell-sub"><code>load_<wbr />balance</code> + DP2×TP4 <strong><code>gpu_<wbr />mem=<wbr />0.95, batched=<wbr />4096, seqs=32</code></strong></span></td>
                   <td><strong>1.98M</strong><span class="cell-sub">1.91× (13.96G)</span></td>
                   <td>Avg: 2,193.1 (-4.3%)<span class="cell-sub">P50: 1,467.6 (-13.6%) · P99: 11,087.5</span></td>
                   <td>Avg: 1,366.5 (-14.7%)<span class="cell-sub">P50: 1,381.1 · P99: 1,944.2</span></td>
                   <td>HBM: 50.51%<span class="cell-sub">抖动: 44.19% (489.6K)</span></td>
-                  <td>23,543.0 tok/s (+2.4%)<span class="cell-sub"><strong>TPOT: 346.3/556.5 (-21%!)</strong> · E2EL: 7,387.3/19,356.2</span></td>
+                  <td>23,543.0&<wbr />nbsp;tok/s (+2.4%)<span class="cell-sub"><strong>TPOT: 346.3/556.5 (-21%!)</strong> · E2EL: 7,387.3/<wbr />19,356.2</span></td>
                 </tr>
                 <tr>
-                  <td><strong>MindIE-Motor 纯 HBM KV 亲和稳健起步版</strong><span class="cell-sub">基线 DP2×TP4 <code>0.90</code> + <code>kv_cache_affinity (lw=1.0)</code></span></td>
+                  <td><strong>MindIE-Motor 纯 HBM KV 亲和稳健起步版</strong><span class="cell-sub">基线 DP2×TP4 <code>0.90</code> + <code>kv_<wbr />cache_<wbr />affinity (lw=1.0)</code></span></td>
                   <td>1.04M<span class="cell-sub">1.00×</span></td>
                   <td>Avg: 2,119.6<span class="cell-sub">P50: 1,378.9 · P99: 11,536.2</span></td>
                   <td>Avg: 1,288.6<span class="cell-sub">P50: 1,289.8 · P99: 2,007.9</span></td>
                   <td><strong>HBM: 72.80% (+21.1)</strong><span class="cell-sub"><strong>抖动: 0.00% (0)</strong></span></td>
-                  <td>22,780.4 tok/s<span class="cell-sub">TPOT: 372.1/738.6 · E2EL: 7,700.9/21,244.5</span></td>
+                  <td>22,780.4&<wbr />nbsp;tok/s<span class="cell-sub">TPOT: 372.1/738.6 · E2EL: 7,700.9/<wbr />21,244.5</span></td>
                 </tr>
                 <tr>
-                  <td><strong>MindIE-Motor 纯 HBM KV 亲和甜点权重消融版</strong><span class="cell-sub">基线 DP2×TP4 <code>0.90</code> + <code>kv_cache_affinity</code> (<strong><code>lw=0.3</code></strong>)</span></td>
+                  <td><strong>MindIE-Motor 纯 HBM KV 亲和甜点权重消融版</strong><span class="cell-sub">基线 DP2×TP4 <code>0.90</code> + <code>kv_<wbr />cache_<wbr />affinity</code> (<strong><code>lw=0.3</code></strong>)</span></td>
                   <td>1.04M<span class="cell-sub">1.00×</span></td>
                   <td><strong>Avg: 2,040.0 (-11.0%)</strong><span class="cell-sub"><strong>P50: 1,337.8 (-21.3%)</strong> · P99: 10,648.1</span></td>
                   <td>Avg: 1,282.3 (-19.9%)<span class="cell-sub">P50: 1,218.2 · P99: 2,153.1</span></td>
                   <td><strong>HBM: 72.80%</strong><span class="cell-sub"><strong>抖动: 0.00% (0)</strong></span></td>
-                  <td>23,301.4 tok/s<span class="cell-sub">TPOT: 364.0/698.7 · E2EL: 7,500.6/19,618.9</span></td>
+                  <td>23,301.4&<wbr />nbsp;tok/s<span class="cell-sub">TPOT: 364.0/698.7 · E2EL: 7,500.6/<wbr />19,618.9</span></td>
                 </tr>
                 <tr>
-                  <td><strong>MindIE-Motor 纯 HBM KV 亲和低权重消融版</strong><span class="cell-sub">基线 DP2×TP4 <code>0.90</code> + <code>kv_cache_affinity (lw=0.1)</code></span></td>
+                  <td><strong>MindIE-Motor 纯 HBM KV 亲和低权重消融版</strong><span class="cell-sub">基线 DP2×TP4 <code>0.90</code> + <code>kv_<wbr />cache_<wbr />affinity (lw=0.1)</code></span></td>
                   <td>1.04M<span class="cell-sub">1.00×</span></td>
                   <td>Avg: 2,072.9<span class="cell-sub">P50: 1,495.2 · P99: 10,654.8</span></td>
                   <td>Avg: 1,326.2<span class="cell-sub">P50: 1,342.7 · P99: 1,858.8</span></td>
                   <td>HBM: 72.80%<span class="cell-sub">抖动: 0.00% (0)</span></td>
-                  <td>23,305.2 tok/s<span class="cell-sub">TPOT: 363.3/699.3 · E2EL: 7,522.9/19,609.2</span></td>
+                  <td>23,305.2&<wbr />nbsp;tok/s<span class="cell-sub">TPOT: 363.3/699.3 · E2EL: 7,522.9/<wbr />19,609.2</span></td>
                 </tr>
                 <tr class="highlight-tr">
-                  <td><strong>MindIE-Motor 纯 HBM KV 亲和综合最优版</strong><span class="cell-sub">调优 DP2×TP4 <code>0.95/4096/32</code> + <code>kv_cache_affinity (lw=0.3)</code></span></td>
+                  <td><strong>MindIE-Motor 纯 HBM KV 亲和综合最优版</strong><span class="cell-sub">调优 DP2×TP4 <code>0.95/<wbr />4096/<wbr />32</code> + <code>kv_<wbr />cache_<wbr />affinity (lw=0.3)</code></span></td>
                   <td><strong>1.98M</strong><span class="cell-sub"><strong>1.91×</strong></span></td>
                   <td>Avg: 2,104.7 (-8.2%)<span class="cell-sub"><strong>P50: 1,315.8 (-22.6%)</strong> · P99: 10,883.1</span></td>
                   <td>Avg: 1,265.2 (-21.0%)<span class="cell-sub">P50: 1,222.1 · P99: 1,949.8</span></td>
                   <td><strong>HBM: 72.80% (+22.3)</strong><span class="cell-sub"><strong>抖动: 0.00% (0)</strong></span></td>
-                  <td><strong>23,717.1 tok/s (最高)</strong><span class="cell-sub"><strong>TPOT: 347.7/554.3 · E2EL: 7,320.2/19,158.7</strong></span></td>
+                  <td><strong>23,717.1&<wbr />nbsp;tok/s (最高)</strong><span class="cell-sub"><strong>TPOT: 347.7/554.3 · E2EL: 7,320.2/<wbr />19,158.7</strong></span></td>
                 </tr>
                 <tr>
-                  <td><strong>扩容拓扑无亲和对照版</strong><span class="cell-sub"><strong>DP4×TP2 <code>0.96/4096/16</code> 不开亲和 (<code>load_balance</code>)</strong></span></td>
+                  <td><strong>扩容拓扑无亲和对照版</strong><span class="cell-sub"><strong>DP4×TP2 <code>0.96/<wbr />4096/<wbr />16</code> 不开亲和 (<code>load_<wbr />balance</code>)</strong></span></td>
                   <td><strong>3.17M</strong><span class="cell-sub"><strong>3.06×!</strong></span></td>
                   <td>Avg: 2,272.9<span class="cell-sub">P50: 1,563.2 · P99: 9,706.1</span></td>
                   <td>Avg: 1,421.8<span class="cell-sub">P50: 1,468.5 · P99: 2,269.1</span></td>
                   <td><strong>HBM: 26.85% (崩溃!)</strong><span class="cell-sub"><strong>抖动: 60.97% (998.5K!)</strong></span></td>
-                  <td>23,362.1 tok/s<span class="cell-sub">TPOT: 351.0/599.4 · E2EL: 7,538.1/17,275.3</span></td>
+                  <td>23,362.1&<wbr />nbsp;tok/s<span class="cell-sub">TPOT: 351.0/599.4 · E2EL: 7,538.1/<wbr />17,275.3</span></td>
                 </tr>
                 <tr class="highlight-tr">
-                  <td><strong>MindIE-Motor 纯 HBM KV 亲和拓扑扩容旗舰版</strong><span class="cell-sub"><strong>DP4×TP2 <code>0.96/4096/16</code> (4 独立池) + <code>kv_cache_affinity (lw=0.3)</code></strong></span></td>
+                  <td><strong>MindIE-Motor 纯 HBM KV 亲和拓扑扩容旗舰版</strong><span class="cell-sub"><strong>DP4×TP2 <code>0.96/<wbr />4096/<wbr />16</code> (4 独立池) + <code>kv_<wbr />cache_<wbr />affinity (lw=0.3)</code></strong></span></td>
                   <td><strong>3.17M</strong><span class="cell-sub"><strong>3.06×!</strong></span></td>
                   <td>Avg: 2,197.4<span class="cell-sub"><strong>P50: 1,244.2 (-26.8% 最低!)</strong> · 10,326.8</span></td>
                   <td><strong>Avg: 1,218.5 (-23.9% 最低!)</strong><span class="cell-sub"><strong>1,209.7 / 1,854.0 (全场最低!)</strong></span></td>
                   <td><strong>HBM: 72.80% (+45.95)</strong><span class="cell-sub"><strong>抖动: 0.00% (0!)</strong></span></td>
-                  <td>23,593.8 tok/s<span class="cell-sub">TPOT: 351.0/626.9 · E2EL: 7,462.1/18,503.3</span></td>
+                  <td>23,593.8&<wbr />nbsp;tok/s<span class="cell-sub">TPOT: 351.0/626.9 · E2EL: 7,462.1/<wbr />18,503.3</span></td>
                 </tr>
               </tbody>
             </table>
@@ -3648,59 +3648,59 @@ python3 aisbench_test.py \
               <tbody>
                 <tr>
                   <td><strong>原生直拉池化基线</strong></td>
-                  <td>Avg: 2,658.7 ms<span class="cell-sub">P50: 2,423.4 · P99: 6,369.5 ms</span></td>
-                  <td>856.2 ms</td>
-                  <td>14,281.1 ms</td>
+                  <td>Avg: 2,658.7&<wbr />nbsp;ms<span class="cell-sub">P50: 2,423.4 · P99: 6,369.5&<wbr />nbsp;ms</span></td>
+                  <td>856.2&nbsp;ms</td>
+                  <td>14,281.1&<wbr />nbsp;ms</td>
                   <td>HBM: 17.32%<span class="cell-sub">池化: 0.48%</span></td>
-                  <td>6,716.0 tok/s</td>
+                  <td>6,716.0&<wbr />nbsp;tok/s</td>
                 </tr>
                 <tr>
                   <td><strong>MindIE-Motor 纯池化网关隔离对照版</strong></td>
-                  <td>Avg: 2,590.6 ms (-2.6%)<span class="cell-sub">P50: 2,220.0 · P99: 5,769.3 ms</span></td>
-                  <td>877.1 ms</td>
-                  <td>14,318.2 ms</td>
+                  <td>Avg: 2,590.6&<wbr />nbsp;ms (-2.6%)<span class="cell-sub">P50: 2,220.0 · P99: 5,769.3&<wbr />nbsp;ms</span></td>
+                  <td>877.1&nbsp;ms</td>
+                  <td>14,318.2&<wbr />nbsp;ms</td>
                   <td>HBM: 17.32%<span class="cell-sub">池化: 0.48%</span></td>
-                  <td>6,703.4 tok/s</td>
+                  <td>6,703.4&<wbr />nbsp;tok/s</td>
                 </tr>
                 <tr>
                   <td><strong>MindIE-Motor 纯池化未缩放踩坑复现版</strong></td>
-                  <td>Avg: 2,644.4 ms<span class="cell-sub">2,232.9 / <strong>P99: 7,365.9 (+15.6%!)</strong></span></td>
-                  <td><strong>2,078.4 ms</strong><span class="cell-sub">2.4× 劣化!</span></td>
-                  <td>14,309.9 ms</td>
+                  <td>Avg: 2,644.4&<wbr />nbsp;ms<span class="cell-sub">2,232.9 / <strong>P99: 7,365.9 (+15.6%!)</strong></span></td>
+                  <td><strong>2,078.4&<wbr />nbsp;ms</strong><span class="cell-sub">2.4× 劣化!</span></td>
+                  <td>14,309.9&<wbr />nbsp;ms</td>
                   <td>HBM: 17.32%<span class="cell-sub">池化: 0.48%</span></td>
-                  <td>6,701.1 tok/s</td>
+                  <td>6,701.1&<wbr />nbsp;tok/s</td>
                 </tr>
                 <tr class="highlight-tr">
                   <td><strong>MindIE-Motor 纯池化零劣化对齐版</strong></td>
-                  <td><strong>Avg: 2,503.4 ms (-5.8%)</strong><span class="cell-sub">P50: 2,233.4 · P99: 6,376.8 (+0.1%)</span></td>
-                  <td>893.6 ms</td>
-                  <td>14,196.1 ms</td>
+                  <td><strong>Avg: 2,503.4&<wbr />nbsp;ms (-5.8%)</strong><span class="cell-sub">P50: 2,233.4 · P99: 6,376.8 (+0.1%)</span></td>
+                  <td>893.6&nbsp;ms</td>
+                  <td>14,196.1&<wbr />nbsp;ms</td>
                   <td>HBM: 17.32%<span class="cell-sub">池化: 0.48%</span></td>
-                  <td>6,740.4 tok/s</td>
+                  <td>6,740.4&<wbr />nbsp;tok/s</td>
                 </tr>
                 <tr>
                   <td><strong>MindIE-Motor 纯 HBM KV 亲和稳健起步版</strong></td>
                   <td>—<span class="cell-sub">验证端到端基线</span></td>
-                  <td>1,794.4 ms</td>
-                  <td>14,096.6 ms</td>
+                  <td>1,794.4&<wbr />nbsp;ms</td>
+                  <td>14,096.6&<wbr />nbsp;ms</td>
                   <td>HBM: 17.51%<span class="cell-sub">池化: 0.24%</span></td>
                   <td>—</td>
                 </tr>
                 <tr class="highlight-tr">
                   <td><strong>MindIE-Motor 纯 HBM KV 亲和综合最优版</strong></td>
-                  <td><strong>Avg: 2,452.3 ms (-7.8% 最低)</strong><span class="cell-sub"><strong>P50: 2,209.1</strong> · P99: 6,271.3 ms</span></td>
-                  <td><strong>623.9 ms</strong><span class="cell-sub">全场最低</span></td>
-                  <td><strong>13,573.5 ms</strong><span class="cell-sub">-5.0%</span></td>
+                  <td><strong>Avg: 2,452.3&<wbr />nbsp;ms (-7.8% 最低)</strong><span class="cell-sub"><strong>P50: 2,209.1</strong> · P99: 6,271.3&<wbr />nbsp;ms</span></td>
+                  <td><strong>623.9&nbsp;ms</strong><span class="cell-sub">全场最低</span></td>
+                  <td><strong>13,573.5&<wbr />nbsp;ms</strong><span class="cell-sub">-5.0%</span></td>
                   <td>HBM: 17.51%<span class="cell-sub">池化: 0.24%</span></td>
-                  <td><strong>7,006.1 tok/s</strong><span class="cell-sub">+4.3%</span></td>
+                  <td><strong>7,006.1&<wbr />nbsp;tok/s</strong><span class="cell-sub">+4.3%</span></td>
                 </tr>
                 <tr>
                   <td><strong>MindIE-Motor 纯 HBM KV 亲和拓扑扩容旗舰版</strong><span class="cell-sub"><code>DP4×TP2</code> 单轮冷算 TP=2 折中</span></td>
-                  <td>Avg: 2,782.7 ms (+4.7%)<span class="cell-sub">P50: 2,439.7 · P99: 5,923.7 ms</span></td>
-                  <td>1,080.3 ms</td>
-                  <td>15,508.1 ms</td>
+                  <td>Avg: 2,782.7&<wbr />nbsp;ms (+4.7%)<span class="cell-sub">P50: 2,439.7 · P99: 5,923.7&<wbr />nbsp;ms</span></td>
+                  <td>1,080.3&<wbr />nbsp;ms</td>
+                  <td>15,508.1&<wbr />nbsp;ms</td>
                   <td>HBM: 17.15%<span class="cell-sub">池化: 0.24%</span></td>
-                  <td>6,153.2 tok/s</td>
+                  <td>6,153.2&<wbr />nbsp;tok/s</td>
                 </tr>
               </tbody>
             </table>
@@ -3759,33 +3759,33 @@ python3 aisbench_test.py \
               <tbody>
                 <tr>
                   <td><strong>1. MindIE-Motor 纯池化零劣化对齐版</strong></td>
-                  <td><a href="https://github.com/studioaower/userQuestion/tree/main/configs/pack2_v1_baseline_align" target="_blank" rel="noopener" style="color: var(--primary); font-weight: 700;"><code>configs/pack2_v1_baseline_align/</code> ↗</a></td>
-                  <td><code>load_balance</code> (<code>num_workers=4</code>)，关闭 <code>kv-events / conductor</code>，保持 <code>DP2×TP8, gpu_mem=0.90</code></td>
-                  <td>共用 <code>mmc-local-inprocess.conf</code> (<code>12GB</code>) + <strong>基线版 <code>env.json</code></strong></td>
+                  <td><a href="https://github.com/studioaower/userQuestion/tree/main/configs/pack2_v1_baseline_align" target="_blank" rel="noopener" style="color: var(--primary); font-weight: 700;"><code>configs/<wbr />pack2_<wbr />v1_<wbr />baseline_<wbr />align/<wbr /></code> ↗</a></td>
+                  <td><code>load_<wbr />balance</code> (<code>num_<wbr />workers=<wbr />4</code>)，关闭 <code>kv-events / conductor</code>，保持 <code>DP2×TP8, gpu_<wbr />mem=<wbr />0.90</code></td>
+                  <td>共用 <code>mmc-local-inprocess.<wbr />conf</code> (<code>12GB</code>) + <strong>基线版 <code>env.json</code></strong></td>
                 </tr>
                 <tr>
                   <td><strong>2. MindIE-Motor 纯池化进阶调优最优版</strong></td>
-                  <td><a href="https://github.com/studioaower/userQuestion/tree/main/configs/pack2_v2_tuned" target="_blank" rel="noopener" style="color: var(--primary); font-weight: 700;"><code>configs/pack2_v2_tuned/</code> ↗</a></td>
-                  <td><code>load_balance</code> (<code>num_workers=4</code>)，<code>DP2×TP8, gpu_mem=0.95, batched=8192, seqs=64</code></td>
-                  <td>共用 <code>mmc-local-inprocess.conf</code> + <strong>调优版 <code>env.json</code></strong> (<code>TASK_QUEUE_ENABLE=1</code>)</td>
+                  <td><a href="https://github.com/studioaower/userQuestion/tree/main/configs/pack2_v2_tuned" target="_blank" rel="noopener" style="color: var(--primary); font-weight: 700;"><code>configs/<wbr />pack2_<wbr />v2_<wbr />tuned/<wbr /></code> ↗</a></td>
+                  <td><code>load_<wbr />balance</code> (<code>num_<wbr />workers=<wbr />4</code>)，<code>DP2×TP8, gpu_<wbr />mem=<wbr />0.95, batched=<wbr />8192, seqs=64</code></td>
+                  <td>共用 <code>mmc-local-inprocess.<wbr />conf</code> + <strong>调优版 <code>env.json</code></strong> (<code>TASK_<wbr />QUEUE_<wbr />ENABLE=<wbr />1</code>)</td>
                 </tr>
                 <tr>
                   <td><strong>3. MindIE-Motor 纯 HBM KV 亲和稳健起步版</strong></td>
-                  <td><a href="https://github.com/studioaower/userQuestion/tree/main/configs/pack3_v1_affinity_starter" target="_blank" rel="noopener" style="color: var(--primary); font-weight: 700;"><code>configs/pack3_v1_affinity_starter/</code> ↗</a></td>
-                  <td><code>kv_cache_affinity</code> (<code>load_weight=1.0, hit_rate_threshold=0.05, re_register=30s</code>)，<code>DP2×TP8, 0.90</code></td>
-                  <td>共用 <code>mmc-local-inprocess.conf</code> + <strong>基线版 <code>env.json</code></strong></td>
+                  <td><a href="https://github.com/studioaower/userQuestion/tree/main/configs/pack3_v1_affinity_starter" target="_blank" rel="noopener" style="color: var(--primary); font-weight: 700;"><code>configs/<wbr />pack3_<wbr />v1_<wbr />affinity_<wbr />starter/<wbr /></code> ↗</a></td>
+                  <td><code>kv_<wbr />cache_<wbr />affinity</code> (<code>load_<wbr />weight=<wbr />1.0, hit_<wbr />rate_<wbr />threshold=<wbr />0.05, re_<wbr />register=<wbr />30s</code>)，<code>DP2×TP8, 0.90</code></td>
+                  <td>共用 <code>mmc-local-inprocess.<wbr />conf</code> + <strong>基线版 <code>env.json</code></strong></td>
                 </tr>
                 <tr class="highlight-tr">
                   <td><strong>4. MindIE-Motor 纯 HBM KV 亲和综合最优版（主力推荐）</strong></td>
-                  <td><a href="https://github.com/studioaower/userQuestion/tree/main/configs/pack3_v2_affinity_tuned" target="_blank" rel="noopener" style="color: var(--primary); font-weight: 700;"><code>configs/pack3_v2_affinity_tuned/</code> ↗</a></td>
-                  <td><code>kv_cache_affinity</code> (<strong><code>load_weight=0.3</code></strong>, <code>hit_rate_threshold=0.05</code>)，<code>DP2×TP8, gpu_mem=0.95, batched=8192, seqs=64</code></td>
-                  <td>共用 <code>mmc-local-inprocess.conf</code> + <strong>调优版 <code>env.json</code></strong></td>
+                  <td><a href="https://github.com/studioaower/userQuestion/tree/main/configs/pack3_v2_affinity_tuned" target="_blank" rel="noopener" style="color: var(--primary); font-weight: 700;"><code>configs/<wbr />pack3_<wbr />v2_<wbr />affinity_<wbr />tuned/<wbr /></code> ↗</a></td>
+                  <td><code>kv_<wbr />cache_<wbr />affinity</code> (<strong><code>load_<wbr />weight=<wbr />0.3</code></strong>, <code>hit_<wbr />rate_<wbr />threshold=<wbr />0.05</code>)，<code>DP2×TP8, gpu_<wbr />mem=<wbr />0.95, batched=<wbr />8192, seqs=64</code></td>
+                  <td>共用 <code>mmc-local-inprocess.<wbr />conf</code> + <strong>调优版 <code>env.json</code></strong></td>
                 </tr>
                 <tr class="highlight-tr">
                   <td><strong>5. MindIE-Motor 纯 HBM KV 亲和拓扑扩容旗舰版</strong></td>
-                  <td><a href="https://github.com/studioaower/userQuestion/tree/main/configs/pack3_v3_dp4tp4_max_opt" target="_blank" rel="noopener" style="color: var(--primary); font-weight: 700;"><code>configs/pack3_v3_dp4tp4_max_opt/</code> ↗</a></td>
-                  <td><strong><code>DP4×TP4</code></strong>（P/D 双端 Mooncake 同步改 <code>dp=4,tp=4</code>），<code>gpu_mem=0.96, batched=4096, seqs=32</code>，<code>lw=0.3</code></td>
-                  <td>共用 <code>mmc-local-inprocess.conf</code> + <strong>调优版 <code>env.json</code></strong></td>
+                  <td><a href="https://github.com/studioaower/userQuestion/tree/main/configs/pack3_v3_dp4tp4_max_opt" target="_blank" rel="noopener" style="color: var(--primary); font-weight: 700;"><code>configs/<wbr />pack3_<wbr />v3_<wbr />dp4tp4_<wbr />max_<wbr />opt/<wbr /></code> ↗</a></td>
+                  <td><strong><code>DP4×TP4</code></strong>（P/D 双端 Mooncake 同步改 <code>dp=4,tp=4</code>），<code>gpu_<wbr />mem=<wbr />0.96, batched=<wbr />4096, seqs=32</code>，<code>lw=0.3</code></td>
+                  <td>共用 <code>mmc-local-inprocess.<wbr />conf</code> + <strong>调优版 <code>env.json</code></strong></td>
                 </tr>
               </tbody>
             </table>
@@ -5084,33 +5084,33 @@ ock.mmc.local_service.storage.enabled = false</code></pre>
                 <tr class="highlight-tr">
                   <td><strong><code>agentx-harness</code></strong><br /><span class="inline-note">(SemiAnalysis 官方压测器)</span></td>
                   <td>
-                    GitHub：<a href="https://github.com/SemiAnalysisAI/agentx-harness" target="_blank" rel="noopener" style="color: var(--primary);"><code>https://github.com/SemiAnalysisAI/agentx-harness</code> ↗</a><br />
-                    PyPI：<code>pip install 'agentx-harness==1.0.14'</code>
+                    GitHub：<a href="https://github.com/SemiAnalysisAI/agentx-harness" target="_blank" rel="noopener" style="color: var(--primary);"><code>https:<wbr />/<wbr />/<wbr />github.<wbr />com/<wbr />SemiAnalysisAI/<wbr />agentx-harness</code> ↗</a><br />
+                    PyPI：<code>pip install 'agentx-harness==<wbr />1.0.14'</code>
                   </td>
                   <td>业界标准多轮 Agentic Coding KV 亲和压测框架，原生按真实会话有状态连续重放多轮 Tool Call 并统计首轮冷启动 vs 后续热轮 <code>WarmTTFT</code>。</td>
                 </tr>
                 <tr class="highlight-tr">
                   <td><strong><code>cc-traces-weka-062126-256k</code></strong><br /><span class="inline-note">(客户环境首选数据集)</span></td>
                   <td>
-                    256K 版（推荐）：<a href="https://huggingface.co/datasets/semianalysisai/cc-traces-weka-062126-256k" target="_blank" rel="noopener" style="color: var(--primary);"><code>huggingface.co/datasets/semianalysisai/cc-traces-weka-062126-256k</code> ↗</a><br />
-                    1M 全量版：<a href="https://huggingface.co/datasets/semianalysisai/cc-traces-weka-062126" target="_blank" rel="noopener" style="color: var(--primary);"><code>huggingface.co/datasets/semianalysisai/cc-traces-weka-062126</code> ↗</a>
+                    256K 版（推荐）：<a href="https://huggingface.co/datasets/semianalysisai/cc-traces-weka-062126-256k" target="_blank" rel="noopener" style="color: var(--primary);"><code>huggingface.<wbr />co/<wbr />datasets/<wbr />semianalysisai/<wbr />cc-traces-weka-062126-256k</code> ↗</a><br />
+                    1M 全量版：<a href="https://huggingface.co/datasets/semianalysisai/cc-traces-weka-062126" target="_blank" rel="noopener" style="color: var(--primary);"><code>huggingface.<wbr />co/<wbr />datasets/<wbr />semianalysisai/<wbr />cc-traces-weka-062126</code> ↗</a>
                   </td>
-                  <td>真实 Claude Code + Weka 多轮编码工具调用轨迹（轮间前缀重合度 <code>90%~97%</code>）。<strong>256K 裁剪版与客户现网 <code>"max-model-len": 262144</code> 完美匹配，零超长截断报错！</strong>（内网可通过 <code>https://hf-mirror.com</code> 离线拉取）。</td>
+                  <td>真实 Claude Code + Weka 多轮编码工具调用轨迹（轮间前缀重合度 <code>90%~97%</code>）。<strong>256K 裁剪版与客户现网 <code>"max-model-len": 262144</code> 完美匹配，零超长截断报错！</strong>（内网可通过 <code>https:<wbr />/<wbr />/<wbr />hf-mirror.<wbr />com</code> 离线拉取）。</td>
                 </tr>
                 <tr>
-                  <td><strong><code>AISBench/benchmark</code></strong><br /><span class="inline-note">(昇腾官方评测套件)</span></td>
+                  <td><strong><code>AISBench/<wbr />benchmark</code></strong><br /><span class="inline-note">(昇腾官方评测套件)</span></td>
                   <td>
-                    源码仓：<a href="https://github.com/AISBench/benchmark" target="_blank" rel="noopener" style="color: var(--primary);"><code>https://github.com/AISBench/benchmark</code> ↗</a><br />
-                    发行版：<a href="https://github.com/AISBench/benchmark/releases" target="_blank" rel="noopener" style="color: var(--primary);"><code>https://github.com/AISBench/benchmark/releases</code> ↗</a>
+                    源码仓：<a href="https://github.com/AISBench/benchmark" target="_blank" rel="noopener" style="color: var(--primary);"><code>https:<wbr />/<wbr />/<wbr />github.<wbr />com/<wbr />AISBench/<wbr />benchmark</code> ↗</a><br />
+                    发行版：<a href="https://github.com/AISBench/benchmark/releases" target="_blank" rel="noopener" style="color: var(--primary);"><code>https:<wbr />/<wbr />/<wbr />github.<wbr />com/<wbr />AISBench/<wbr />benchmark/<wbr />releases</code> ↗</a>
                   </td>
-                  <td>支持 OpenAI 流式接口压测、<code>mooncake_trace_gen</code> 时间戳轨迹回放以及 <code>sharegpt_gen</code> + <code>vllm_api_stream_chat_multiturn</code> 多轮会话评测。</td>
+                  <td>支持 OpenAI 流式接口压测、<code>mooncake_<wbr />trace_<wbr />gen</code> 时间戳轨迹回放以及 <code>sharegpt_<wbr />gen</code> + <code>vllm_<wbr />api_<wbr />stream_<wbr />chat_<wbr />multiturn</code> 多轮会话评测。</td>
                 </tr>
                 <tr>
-                  <td><strong><code>aisbench_auto_tools_prefix</code></strong><br /><span class="inline-note">(可控复用率合成封装)</span></td>
+                  <td><strong><code>aisbench_<wbr />auto_<wbr />tools_<wbr />prefix</code></strong><br /><span class="inline-note">(可控复用率合成封装)</span></td>
                   <td>
-                    GitHub：<a href="https://github.com/rayn-zzz/aisbench_auto_tools_prefix" target="_blank" rel="noopener" style="color: var(--primary);"><code>https://github.com/rayn-zzz/aisbench_auto_tools_prefix</code> ↗</a>
+                    GitHub：<a href="https://github.com/rayn-zzz/aisbench_auto_tools_prefix" target="_blank" rel="noopener" style="color: var(--primary);"><code>https:<wbr />/<wbr />/<wbr />github.<wbr />com/<wbr />rayn-zzz/<wbr />aisbench_<wbr />auto_<wbr />tools_<wbr />prefix</code> ↗</a>
                   </td>
-                  <td>支持通过 <code>--repeat_rate 0.9 --prefix_num 16 --dp 2</code> 精确合成“总工作集大于单 DP HBM、小于多 DP 聚合 HBM”的定量验收流量。</td>
+                  <td>支持通过 <code>--repeat_<wbr />rate 0.9 --prefix_<wbr />num 16 --dp 2</code> 精确合成“总工作集大于单 DP HBM、小于多 DP 聚合 HBM”的定量验收流量。</td>
                 </tr>
               </tbody>
             </table>
