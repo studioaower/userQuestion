@@ -653,7 +653,8 @@ mark {
 }
 
 .roi-matrix-table {
-  min-width: 880px;
+  min-width: 0;
+  width: 100%;
 }
 
 .clean-table {
@@ -669,8 +670,18 @@ mark {
   text-align: left;
   border-bottom: 1px solid var(--border-color);
   vertical-align: top;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
   word-break: break-word;
+}
+
+.roi-matrix-table.clean-table {
+  font-size: 0.84rem;
+}
+
+.roi-matrix-table.clean-table th,
+.roi-matrix-table.clean-table td {
+  padding: 0.54rem 0.6rem;
+  line-height: 1.48;
 }
 
 .clean-table tr:last-child td {
@@ -684,21 +695,55 @@ mark {
   font-size: 0.85rem;
 }
 
+.roi-matrix-table.clean-table th {
+  font-size: 0.81rem;
+}
+
 .highlight-tr td {
   background: var(--primary-soft);
 }
 
 .mono-table {
-  min-width: 820px;
-  font-size: 0.82rem;
+  min-width: 0;
+  width: 100%;
+  font-size: 0.79rem;
 }
 
 .mono-table th,
 .mono-table td {
-  white-space: nowrap;
-  word-break: normal;
-  overflow-wrap: normal;
-  padding: 0.52rem 0.65rem;
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  padding: 0.45rem 0.48rem;
+  line-height: 1.42;
+}
+
+.mono-table.clean-table th {
+  font-size: 0.78rem;
+}
+
+.compact-num-table.clean-table {
+  font-size: 0.77rem;
+}
+
+.compact-num-table.clean-table th,
+.compact-num-table.clean-table td {
+  padding: 0.42rem 0.36rem;
+}
+
+.cell-sub {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+  line-height: 1.38;
+}
+
+@media (max-width: 899px) {
+  .roi-matrix-table.clean-table,
+  .mono-table.clean-table {
+    min-width: 560px;
+  }
 }
 
 .inline-note {
@@ -2803,5 +2848,63 @@ input[type="range"] {
 
   .md-workbench {
     padding: 1rem;
+  }
+}
+
+/* ==========================================================================
+   全站图解卡片统一导读组件 (.viz-guide：主要看什么 + 一句话总结)
+   ========================================================================== */
+.viz-guide {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-strong);
+  border-left: 3.5px solid var(--primary);
+  border-radius: 9px;
+  padding: 0.68rem 0.9rem;
+  margin: 0.55rem 0 0.95rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  line-height: 1.56;
+  color: var(--text-secondary);
+  min-width: 0;
+}
+
+.viz-guide-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.52rem;
+  min-width: 0;
+}
+
+.viz-guide-tag {
+  flex-shrink: 0;
+  display: inline-block;
+  font-size: 0.73rem;
+  font-weight: 800;
+  padding: 0.1rem 0.48rem;
+  border-radius: 5px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  border: 1px solid var(--primary-border);
+  line-height: 1.4;
+}
+
+.viz-guide-tag.is-summary {
+  background: var(--ok-soft);
+  color: var(--ok);
+  border-color: var(--ok-border);
+}
+
+.viz-guide-row > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-primary);
+}
+
+@media (max-width: 640px) {
+  .viz-guide-row {
+    flex-direction: column;
+    gap: 0.2rem;
   }
 }

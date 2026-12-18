@@ -177,6 +177,10 @@
 
           <div class="flow-strip">
             <div class="flow-strip-title">📐 第 460 行报错的精确行数还原（四机 A3 PD 分离场景）：</div>
+            <div class="viz-guide">
+              <div class="viz-guide-row"><span class="viz-guide-tag">主要看什么</span><span>紧盯中间第 2 格<strong>“第 460 行（撞车点）”</strong>：前 459 行已完整输出过一遍 Prefill 指标块，第 460 行进入直接上下拼接的 Decode 块首行，再次出现字典序第 1 个指标的同名 <code># HELP http_request_duration_highr_seconds</code>。</span></div>
+              <div class="viz-guide-row"><span class="viz-guide-tag is-summary">一句话总结</span><span>PD 分离下按角色/实例直接拼接文本违反了 Prometheus“同名指标族全局只能声明一次 HELP/TYPE”的铁律，触发解析器原子级整包丢弃。</span></div>
+            </div>
             <div class="flow-steps">
               <div class="flow-step">
                 <span class="flow-idx">第 1 ~ 459 行</span>
