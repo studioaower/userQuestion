@@ -9,3 +9,8 @@
 3. **激进释放 HBM 给 KV Cache**：Prefill `gpu_memory_utilization: 0.96`、`max-num-batched-tokens: 4096`、`max-num-seqs: 32`。
 4. **亲和调度参数**：`kv_affinity.load_weight: 0.3`、`hit_rate_threshold: 0.05`（在 DP=4 场景下，不开启亲和时多轮随机命中率会跌向 `1/4`，开启亲和后跨 DP 抖动骤降、收益倍增）。
 5. **可选镜像升级建议**：若环境允许升级至 `vllm-ascend >= 0.34.0`（支持 `swa_bounded_replay` 混合注意力安全回放），可进一步提升长上下文与复杂路由稳定性。
+
+## 2026-12-21 对齐加固说明
+- `env.json`：已补齐直拉脚本中的 `LD_PRELOAD=/usr/lib/aarch64-linux-gnu/libjemalloc.so.2`（部署前请先在容器内 `find /usr -name "libjemalloc*"` 核验路径，若镜像未内置请改为实际路径或移除该行），并移除易覆盖 K8s Pod/Service 网段的占位 `no_proxy`（仅在集群启用 `http_proxy` 时按需填写并包含 Pod CIDR 与 `.svc,.cluster.local`）。
+- `user_config.json`：新增 `motor_deploy_config.dshm_size = "512Gi"` 对齐直拉 `--shm-size=512g`（老版本部署器若不识别请移除）；KV 亲和方案已默认移除 `re_register_interval_sec: 30`（仅建议在已合入 PR `#2146` 分段锁优化的 `v3.3.0+` 上启用，避免老版本每 30s 触发写锁阻塞）。
+- `mmc-local-inprocess.conf`：保留 K8s 官方模板的 `mindie-motor-kvs-master`、`backend_id = <POD_IP>` 与 `dram.best_effort.enabled = true`，仅校准 `dram.size = 12GB` 与 `log_level = error`。
