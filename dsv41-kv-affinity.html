@@ -166,6 +166,10 @@
           <span class="step-num">第七章</span>
           <span class="step-label">零劣化要点 &amp; GitHub 全量原始产物与脱敏日志</span>
         </a>
+        <a href="#ch-7" class="nav-link" data-target="ch-7">
+          <span class="step-num">第八章</span>
+          <span class="step-label">三脚本实操手册：先体检补缺，再依次跑实验一 / 二 / 三</span>
+        </a>
       </nav>
 
       <div class="sidebar-bottom">
@@ -2325,6 +2329,599 @@ ubsio.standalone.device_count = 1</code></pre></div>
               </tbody>
             </table>
           </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- 第八章：三脚本工具包实操——先体检缺啥补啥，再依次跑实验一 / 二 / 三 -->
+      <!-- ================================================================= -->
+      <section id="ch-7" class="doc-section">
+        <div class="step-heading">
+          <span class="step-tag">第八章 · 三脚本实操手册（先体检补缺，再跑实验一 / 二 / 三）</span>
+          <h3>客户已有数据集与 AISBench：先跑 <code>check_env.sh</code> 缺啥补啥，再依次跑实验一 / 二 / 三（首选抓日志脚本，异常再用裸跑兜底）</h3>
+        </div>
+
+        <!-- 8.0 三脚本包说明 + 环境体检 -->
+        <div class="context-card">
+          <div class="context-kicker">动手前先体检（仅 ~10 KB 纯脚本包，不含数据集）· 缺啥补啥，不盲跑</div>
+          <h4>8.0 解压三脚本工具包，先跑 <code>check_env.sh</code> 一键体检</h4>
+          <div class="sop-roadmap-box">
+            <strong>工具包内仅包含 3 个核心脚本（外加 1 份 <code>README.md</code>，总计约 10 KB，不重复打包数据集）：</strong>
+            <ol style="margin:0.35rem 0 0;padding-left:1.35rem;">
+              <li><strong><code>check_env.sh</code>（先跑体检，缺啥补啥）：</strong>自动检测 <code>ais_bench --mode agentx_raw</code>、<code>agentx-harness==1.0.13</code>、256K 数据集是否已拆成 393 个 <code>.json</code>（加 <code>--fix</code> 可把单文件 <code>traces.jsonl</code> 原地自动补拆）、本地 Tokenizer、K8s Pod、<code>libjemalloc.so.2</code> 与 MemCache <code>384 GiB</code> 容量，并逐项打印「缺什么 → 怎么补」；</li>
+              <li><strong><code>run_exp_and_collect.sh</code>（每组首选，带全量日志采集）：</strong>一键完成 2 条烟测 + <code>t0</code>/<code>t1</code> Prefill <code>/metrics</code> 命中率增量 + 900s 压测 + 自动拉取全部 K8s Pod（或直拉）日志并打成单个 <code>exp_evidence_*.tar.gz</code>；</li>
+              <li><strong><code>sample_prefill_cache_hit.py</code>（被上面自动调用）：</strong>精确采样 Prefill P0/P1 的 HBM 命中率、MemCache 条件命中率与 MemCache 占总输入比例。</li>
+            </ol>
+            <p style="margin:0.45rem 0 0;"><strong>降级策略：</strong>实验一 / 二 / 三均<strong>优先跑 <code>run_exp_and_collect.sh</code></strong>；若个别环境因权限受限或网络隔离导致抓日志脚本跑不起来，直接点开每组下方的<strong>「降级兜底：不带日志裸跑 <code>ais_bench</code>」</strong>折叠框先出压测结果。</p>
+          </div>
+
+          <div class="code-box" style="margin-top:0.8rem;">
+            <div class="code-box-head">
+              <span>Step 0 · 解包 <code>dsv41-exp-scripts-kit.tar.gz</code> 并运行 <code>check_env.sh</code> 一键体检（缺啥补啥）</span>
+              <button class="copy-btn copy-btn-primary" type="button" data-copy-target="copyCh8Init">一键复制体检命令</button>
+            </div>
+            <pre id="copyCh8Init"><code># 1) 解压三脚本工具包（仅 ~10 KB，不含数据集）
+tar -xzf dsv41-exp-scripts-kit.tar.gz
+cd dsv41-exp-scripts-kit
+
+# 2) 指定你们已准备好的数据集路径与权重路径，跑一键环境体检（缺啥会在末尾逐条给出补齐命令）
+DATA_JSON_DIR="/你的路径/cc-traces-weka-062126-256k-json" MODEL_DIR="/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8" K8S_NS="mindie-motor" bash check_env.sh
+
+# （提示：如果你们手里目前是单文件 traces.jsonl 还没拆成 393 个 .json，直接加 --fix 自动原地拆好：
+#  DATA_JSONL="/你的路径/traces.jsonl" MODEL_DIR="/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8" bash check_env.sh --fix）</code></pre>
+          </div>
+
+          <div class="sub-box" style="margin-top:0.65rem;">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.6rem;">
+              <div><strong><code>scripts/check_env.sh</code></strong> · <a href="https://github.com/studioaower/userQuestion/blob/main/scripts/check_env.sh" target="_blank" rel="noopener" style="color:var(--primary);">GitHub 原文件 ↗</a></div>
+              <button class="copy-btn" type="button" data-copy-target="copyCheckEnvSrc">一键复制体检脚本源码</button>
+            </div>
+            <details class="deep-drawer" style="margin-top:0.5rem;">
+              <summary>展开查看完整 <code>check_env.sh</code>（默认折叠）</summary>
+              <div class="code-box" style="margin-top:0.5rem;"><pre id="copyCheckEnvSrc"><code>#!/usr/bin/env bash
+# ==============================================================================
+# DeepSeek-V4.1-Flash 256K AgentX 客户环境一键体检 + 缺啥补啥诊断脚本
+# 用途：在跑实验一 / 二 / 三之前执行一次，逐项核查压测栈、256K 数据集、Tokenizer、
+#       K8s / 直拉推理服务、libjemalloc2 与 MemCache 池容量，并针对缺失项给出精确补齐命令。
+# 支持参数：
+#   --fix   仅对本地无害项执行自动补齐（如把已有 traces.jsonl 无损拆成 393 个 .json）
+# 常用环境变量（按需覆盖）：
+#   DEPLOY_MODE=motor|direct   K8S_NS=mindie-motor
+#   DATA_JSON_DIR=/path/to/cc-traces-weka-062126-256k-json
+#   DATA_JSONL=/path/to/traces.jsonl
+#   MODEL_DIR=/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8
+#   AISBENCH_BIN=/path/to/ais_bench   AGENTX_PY=/path/to/venv-agentx/bin/python
+#   TARGET_URL=http://&lt;IP&gt;:&lt;PORT&gt;     P0_METRICS_URL=...  P1_METRICS_URL=...
+# ==============================================================================
+set -uo pipefail
+
+AUTO_FIX=0
+for arg in &quot;$@&quot;; do
+  case &quot;$arg&quot; in
+    --fix) AUTO_FIX=1 ;;
+    -h|--help)
+      sed -n &#x27;2,16p&#x27; &quot;${BASH_SOURCE[0]}&quot;
+      exit 0
+      ;;
+  esac
+done
+
+SCRIPT_DIR=&quot;$(cd &quot;$(dirname &quot;${BASH_SOURCE[0]}&quot;)&quot; &amp;&amp; pwd)&quot;
+DEPLOY_MODE=&quot;${DEPLOY_MODE:-motor}&quot;
+K8S_NS=&quot;${K8S_NS:-mindie-motor}&quot;
+INSTALL_ROOT=&quot;${INSTALL_ROOT:-$HOME/exp_bench_offline}&quot;
+AISBENCH_BIN=&quot;${AISBENCH_BIN:-}&quot;
+AGENTX_PY=&quot;${AGENTX_PY:-}&quot;
+DATA_JSON_DIR=&quot;${DATA_JSON_DIR:-}&quot;
+DATA_JSONL=&quot;${DATA_JSONL:-}&quot;
+MODEL_DIR=&quot;${MODEL_DIR:-/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8}&quot;
+TARGET_URL=&quot;${TARGET_URL:-}&quot;
+P0_METRICS_URL=&quot;${P0_METRICS_URL:-}&quot;
+P1_METRICS_URL=&quot;${P1_METRICS_URL:-}&quot;
+METASERVICE_URL=&quot;${METASERVICE_URL:-}&quot;
+
+PASS_CNT=0
+WARN_CNT=0
+FAIL_CNT=0
+REMEDIATIONS=()
+
+ok()   { PASS_CNT=$((PASS_CNT + 1)); echo &quot;[PASS] $*&quot;; }
+warn() { WARN_CNT=$((WARN_CNT + 1)); echo &quot;[WARN] $*&quot;; }
+fail() { FAIL_CNT=$((FAIL_CNT + 1)); echo &quot;[FAIL] $*&quot;; }
+add_fix() { REMEDIATIONS+=(&quot;$1&quot;); }
+
+echo &quot;========================================================================&quot;
+echo &quot; DeepSeek-V4.1-Flash 256K 压测环境一键体检 (DEPLOY_MODE=$DEPLOY_MODE, AUTO_FIX=$AUTO_FIX)&quot;
+echo &quot;========================================================================&quot;
+
+# ------------------------------------------------------------------------------
+# 1. 基础系统工具与代理检查
+# ------------------------------------------------------------------------------
+echo &quot;&quot;
+echo &quot;--- [1/6] 基础系统工具与网络代理 ---&quot;
+ARCH=&quot;$(uname -m)&quot;
+echo &quot;  CPU 架构: $ARCH | 内核: $(uname -r)&quot;
+for cmd in bash python3 curl tar; do
+  if command -v &quot;$cmd&quot; &gt;/dev/null 2&gt;&amp;1; then
+    ok &quot;基础命令 $cmd 可用 ($(command -v &quot;$cmd&quot;))&quot;
+  else
+    fail &quot;缺少基础命令: $cmd&quot;
+    add_fix &quot;【缺基础工具 $cmd】请在压测机安装 $cmd（如 apt-get install -y $cmd 或在已装容器内运行）。&quot;
+  fi
+done
+
+if [ -n &quot;${http_proxy:-}${https_proxy:-}${HTTP_PROXY:-}${HTTPS_PROXY:-}&quot; ]; then
+  warn &quot;检测到环境变量配置了代理 (http_proxy/https_proxy)，可能误拦截 K8s Service 或内网 IP！&quot;
+  add_fix &quot;【代理拦截风险】压测前务必执行：unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ftp_proxy FTP_PROXY（run_exp_and_collect.sh 已内置自动清理）。&quot;
+else
+  ok &quot;未检测到干扰内网通信的 http_proxy / https_proxy&quot;
+fi
+
+# ------------------------------------------------------------------------------
+# 2. AISBench 与 agentx-harness==1.0.13 检查
+# ------------------------------------------------------------------------------
+echo &quot;&quot;
+echo &quot;--- [2/6] AISBench 与 agentx-harness==1.0.13 ---&quot;
+if [ -z &quot;$AISBENCH_BIN&quot; ]; then
+  if command -v ais_bench &gt;/dev/null 2&gt;&amp;1; then
+    AISBENCH_BIN=&quot;$(command -v ais_bench)&quot;
+  elif [ -x &quot;$INSTALL_ROOT/venv-aisbench/bin/ais_bench&quot; ]; then
+    AISBENCH_BIN=&quot;$INSTALL_ROOT/venv-aisbench/bin/ais_bench&quot;
+  fi
+fi
+
+if [ -n &quot;$AISBENCH_BIN&quot; ] &amp;&amp; [ -x &quot;$AISBENCH_BIN&quot; ]; then
+  if &quot;$AISBENCH_BIN&quot; --help 2&gt;&amp;1 | grep -qi &quot;agentx&quot;; then
+    ok &quot;AISBench 可用且支持 --mode agentx_raw ($AISBENCH_BIN)&quot;
+  else
+    fail &quot;找到 $AISBENCH_BIN，但 --help 中不包含 agentx_raw（版本偏旧，仅支持旧版 GSM8K/GPQA）&quot;
+    add_fix &quot;【AISBench 版本偏旧】需升级到支持 --mode agentx_raw 的 AISBench/benchmark (master / 3.1.0+)；无外网环境可按交付页第五章 Step 1/2 离线补装 venv-aisbench。&quot;
+  fi
+else
+  fail &quot;未找到可执行 ais_bench&quot;
+  add_fix &quot;【未找到 ais_bench】若已装在虚拟环境中，请在执行命令前传入 AISBENCH_BIN=/path/to/ais_bench；若尚未安装，按交付页第五章 Step 1/2 离线安装。&quot;
+fi
+
+# 探测 agentx-harness Python
+if [ -z &quot;$AGENTX_PY&quot; ]; then
+  if [ -x &quot;$INSTALL_ROOT/venv-agentx/bin/python&quot; ]; then
+    AGENTX_PY=&quot;$INSTALL_ROOT/venv-agentx/bin/python&quot;
+  elif command -v agentx &gt;/dev/null 2&gt;&amp;1; then
+    SHEBANG_PY=&quot;$(head -n 1 &quot;$(command -v agentx)&quot; | sed -n &#x27;s/^#!//p&#x27; | awk &#x27;{print $1}&#x27;)&quot;
+    [ -n &quot;$SHEBANG_PY&quot; ] &amp;&amp; [ -x &quot;$SHEBANG_PY&quot; ] &amp;&amp; AGENTX_PY=&quot;$SHEBANG_PY&quot;
+  fi
+  if [ -z &quot;$AGENTX_PY&quot; ] &amp;&amp; command -v python3 &gt;/dev/null 2&gt;&amp;1; then
+    if python3 -c &quot;import importlib.metadata as m; m.version(&#x27;agentx-harness&#x27;)&quot; &gt;/dev/null 2&gt;&amp;1; then
+      AGENTX_PY=&quot;$(command -v python3)&quot;
+    fi
+  fi
+fi
+
+if [ -n &quot;$AGENTX_PY&quot; ] &amp;&amp; [ -x &quot;$AGENTX_PY&quot; ]; then
+  AX_VER=&quot;$(&quot;$AGENTX_PY&quot; -c &quot;import importlib.metadata as m; print(m.version(&#x27;agentx-harness&#x27;))&quot; 2&gt;/dev/null || true)&quot;
+  AX_PYVER=&quot;$(&quot;$AGENTX_PY&quot; -c &quot;import sys; print(f&#x27;{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}&#x27;)&quot; 2&gt;/dev/null || true)&quot;
+  if [ &quot;$AX_VER&quot; = &quot;1.0.13&quot; ]; then
+    ok &quot;agentx-harness==$AX_VER 就绪 ($AGENTX_PY, Python $AX_PYVER)&quot;
+  elif [ -n &quot;$AX_VER&quot; ]; then
+    warn &quot;检测到 agentx-harness==$AX_VER ($AGENTX_PY, Python $AX_PYVER)，基线锁定版本为 1.0.13&quot;
+    add_fix &quot;【agentx-harness 版本差异】建议对齐 agentx-harness==1.0.13（独立 Python 3.11-3.13 venv），确保统计口径与 4 机 32 卡基线一致。&quot;
+  else
+    fail &quot;$AGENTX_PY 中未安装 agentx-harness&quot;
+    add_fix &quot;【缺 agentx-harness==1.0.13】注意 AISBench 锁 Pillow==11.2.1，与 agentx-harness 要求的 pillow~=12.3.0 冲突，必须装在独立 Python 3.11-3.13 venv 中，并通过 AGENTX_PY=/path/to/venv-agentx/bin/python 传入。&quot;
+  fi
+else
+  fail &quot;未检测到装有 agentx-harness 的 Python 环境&quot;
+  add_fix &quot;【缺 agentx-harness==1.0.13】请准备独立 Python 3.11-3.13 虚拟环境离线安装 agentx-harness==1.0.13（切勿直接 pip install 到 AISBench 同一个 venv，避免 Pillow 冲突），运行时传入 AGENTX_PY=/path/to/venv-agentx/bin/python。&quot;
+fi
+
+# ------------------------------------------------------------------------------
+# 3. 公开 256K 轨迹数据集检查（支持 --fix 自动把 traces.jsonl 拆成 393 个 .json）
+# ------------------------------------------------------------------------------
+echo &quot;&quot;
+echo &quot;--- [3/6] 256K 公开轨迹数据集（393 条单文件 .json 防 pyarrow 10MiB 溢出） ---&quot;
+if [ -z &quot;$DATA_JSON_DIR&quot; ]; then
+  for cand in \
+    &quot;$PWD/cc-traces-weka-062126-256k-json&quot; \
+    &quot;$SCRIPT_DIR/cc-traces-weka-062126-256k-json&quot; \
+    &quot;$PWD/cc-traces-weka-062126-256k-offline/cc-traces-weka-062126-256k-json&quot; \
+    &quot;$INSTALL_ROOT&quot;/dsv41_agentx_offline_bundle_*/data/cc-traces-weka-062126-256k-json; do
+    if [ -d &quot;$cand&quot; ]; then
+      DATA_JSON_DIR=&quot;$cand&quot;
+      break
+    fi
+  done
+fi
+
+if [ -z &quot;$DATA_JSONL&quot; ]; then
+  for cand in \
+    &quot;$PWD/cc-traces-weka-062126-256k/traces.jsonl&quot; \
+    &quot;$PWD/traces.jsonl&quot; \
+    &quot;$PWD/cc-traces-weka-062126-256k-offline/cc-traces-weka-062126-256k/traces.jsonl&quot;; do
+    if [ -f &quot;$cand&quot; ]; then
+      DATA_JSONL=&quot;$cand&quot;
+      break
+    fi
+  done
+fi
+
+JSON_CNT=0
+if [ -n &quot;$DATA_JSON_DIR&quot; ] &amp;&amp; [ -d &quot;$DATA_JSON_DIR&quot; ]; then
+  JSON_CNT=&quot;$(find &quot;$DATA_JSON_DIR&quot; -maxdepth 1 -name &#x27;*.json&#x27; 2&gt;/dev/null | wc -l | tr -d &#x27; &#x27;)&quot;
+fi
+
+if [ &quot;$JSON_CNT&quot; -eq 393 ]; then
+  ok &quot;已拆分 256K 单文件 JSON 目录就绪：$DATA_JSON_DIR（共 393 个 .json）&quot;
+elif [ -n &quot;$DATA_JSONL&quot; ] &amp;&amp; [ -f &quot;$DATA_JSONL&quot; ]; then
+  EXPECTED_SHA=&quot;e39cd2ff3eba21d4a3664be51da743ac3d2149a1933898cafc7bfeac8147eeef&quot;
+  ACTUAL_SHA=&quot;$( (sha256sum &quot;$DATA_JSONL&quot; 2&gt;/dev/null || shasum -a 256 &quot;$DATA_JSONL&quot;) | awk &#x27;{print $1}&#x27; )&quot;
+  if [ &quot;$ACTUAL_SHA&quot; = &quot;$EXPECTED_SHA&quot; ]; then
+    ok &quot;找到原始 traces.jsonl 且官方 SHA-256 校验通过：$DATA_JSONL&quot;
+  else
+    warn &quot;找到 $DATA_JSONL 但 SHA-256 ($ACTUAL_SHA) 与官方 256K 版本 ($EXPECTED_SHA) 不一致&quot;
+  fi
+  TARGET_SPLIT=&quot;${DATA_JSON_DIR:-$(dirname &quot;$DATA_JSONL&quot;)/../cc-traces-weka-062126-256k-json}&quot;
+  if [ &quot;$AUTO_FIX&quot; -eq 1 ]; then
+    echo &quot;  [AUTO-FIX] 正在把 $DATA_JSONL 无损拆分为 393 个 .json 至 $TARGET_SPLIT ...&quot;
+    rm -rf &quot;$TARGET_SPLIT&quot; &amp;&amp; mkdir -p &quot;$TARGET_SPLIT&quot;
+    python3 - &quot;$DATA_JSONL&quot; &quot;$TARGET_SPLIT&quot; &lt;&lt;&#x27;PY&#x27;
+import pathlib, sys
+src, dst = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+n = 0
+for i, line in enumerate(src.open(&quot;r&quot;, encoding=&quot;utf-8&quot;)):
+    if line.strip():
+        (dst / f&quot;trace_{i:04d}.json&quot;).write_text(line, encoding=&quot;utf-8&quot;)
+        n += 1
+print(f&quot;  [AUTO-FIX DONE] 已拆出 {n} 条轨迹至 {dst}&quot;)
+PY
+    DATA_JSON_DIR=&quot;$(cd &quot;$TARGET_SPLIT&quot; &amp;&amp; pwd)&quot;
+    JSON_CNT=&quot;$(find &quot;$DATA_JSON_DIR&quot; -maxdepth 1 -name &#x27;*.json&#x27; | wc -l | tr -d &#x27; &#x27;)&quot;
+    [ &quot;$JSON_CNT&quot; -eq 393 ] &amp;&amp; ok &quot;自动补拆完成：$DATA_JSON_DIR（393 个 .json）&quot; || warn &quot;拆出 $JSON_CNT 个 .json（基线为 393）&quot;
+  else
+    fail &quot;尚未将 traces.jsonl 拆分为 393 个单文件 .json（直接传 traces.jsonl 会触发 pyarrow 10MiB 溢出）&quot;
+    add_fix &quot;【需拆分 traces.jsonl】直接重跑：DATA_JSONL=$DATA_JSONL bash check_env.sh --fix（自动原地无损拆成 393 个 .json）。&quot;
+  fi
+else
+  fail &quot;未找到 256K 数据集（既未检测到 393 个 .json 目录，也未检测到 traces.jsonl）&quot;
+  add_fix &quot;【指定数据集路径】若数据集在其他目录，请传入 DATA_JSON_DIR=/你的路径/cc-traces-weka-062126-256k-json（或传 DATA_JSONL=/你的路径/traces.jsonl 加 --fix 自动拆分）。&quot;
+fi
+
+# ------------------------------------------------------------------------------
+# 4. 本地 Tokenizer / 权重目录检查
+# ------------------------------------------------------------------------------
+echo &quot;&quot;
+echo &quot;--- [4/6] 本地模型权重 / Tokenizer 目录 ---&quot;
+if [ -d &quot;$MODEL_DIR&quot; ] &amp;&amp; [ -f &quot;$MODEL_DIR/tokenizer_config.json&quot; ] &amp;&amp; [ -f &quot;$MODEL_DIR/config.json&quot; ]; then
+  ok &quot;模型 Tokenizer 目录可用：$MODEL_DIR&quot;
+else
+  fail &quot;模型目录 $MODEL_DIR 不存在或缺少 tokenizer_config.json / config.json&quot;
+  add_fix &quot;【指定权重/Tokenizer路径】AgentX 离线运行需本地读取分词器，请传入实际权重路径：MODEL_DIR=/实际路径/DeepSeek-V4.1-Flash-1017-w8a8（无需拷全量 safetensors，有 config + tokenizer 文件即可）。&quot;
+fi
+
+# ------------------------------------------------------------------------------
+# 5. 本包脚本可执行权限与配套文件检查
+# ------------------------------------------------------------------------------
+echo &quot;&quot;
+echo &quot;--- [5/6] 配套压测采集脚本检查 ---&quot;
+for f in run_exp_and_collect.sh sample_prefill_cache_hit.py; do
+  if [ -f &quot;$SCRIPT_DIR/$f&quot; ]; then
+    if [ &quot;$AUTO_FIX&quot; -eq 1 ] &amp;&amp; [ ! -x &quot;$SCRIPT_DIR/$f&quot; ]; then
+      chmod +x &quot;$SCRIPT_DIR/$f&quot;
+    fi
+    ok &quot;配套脚本就绪：$SCRIPT_DIR/$f&quot;
+  else
+    fail &quot;缺少配套脚本：$SCRIPT_DIR/$f&quot;
+    add_fix &quot;【缺配套脚本 $f】请确认已完整解压 dsv41-exp-scripts-kit.tar.gz 且未移动单个文件。&quot;
+  fi
+done
+
+# ------------------------------------------------------------------------------
+# 6. 推理服务态检查（K8s Motor 或 Docker 直拉）
+# ------------------------------------------------------------------------------
+echo &quot;&quot;
+echo &quot;--- [6/6] 推理服务、libjemalloc2、ZMQ 与 MemCache 池状态 ---&quot;
+unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ftp_proxy FTP_PROXY
+
+if [ &quot;$DEPLOY_MODE&quot; = &quot;motor&quot; ]; then
+  if command -v kubectl &gt;/dev/null 2&gt;&amp;1; then
+    PODS_RAW=&quot;$(kubectl -n &quot;$K8S_NS&quot; get pods -o wide 2&gt;&amp;1 || true)&quot;
+    if echo &quot;$PODS_RAW&quot; | grep -qiE &quot;No resources found|not found|Unable to connect|refused&quot;; then
+      warn &quot;当前 kubectl 在命名空间 &#x27;$K8S_NS&#x27; 未发现运行中的 Motor Pod（若尚未部署完或命名空间不同，请传 K8S_NS=&lt;实际NS&gt;）&quot;
+      add_fix &quot;【检查 K8s 命名空间】确认 Motor 部署所在命名空间并传入 K8S_NS=&lt;实际NS&gt;；若服务尚未拉起，先用 configs/ 下对应配置部署后再复检。&quot;
+    else
+      ok &quot;kubectl 连接正常，命名空间 &#x27;$K8S_NS&#x27; 检测到 Pod&quot;
+      echo &quot;$PODS_RAW&quot; | awk &#x27;NR==1 || /coordinator|conductor|prefill|decode|kv-store|controller/ {print &quot;    &quot; $0}&#x27;
+
+      # 检查 coordinator 1/1 vs 2/2 与 kv-conductor
+      COORD_LINE=&quot;$(echo &quot;$PODS_RAW&quot; | grep -i coordinator | head -n 1 || true)&quot;
+      COND_POD=&quot;$(kubectl -n &quot;$K8S_NS&quot; get pods -o jsonpath=&#x27;{.items[*].metadata.name}&#x27; 2&gt;/dev/null | tr &#x27; &#x27; &#x27;\n&#x27; | grep -i conductor | head -n 1 || true)&quot;
+      if [ -n &quot;$COND_POD&quot; ]; then
+        if echo &quot;$COORD_LINE&quot; | grep -q &quot;2/2&quot;; then
+          ok &quot;检测到实验三（KV 亲和）形态：coordinator 2/2（含 vllm-render）+ $COND_POD&quot;
+        else
+          fail &quot;检测到 $COND_POD，但 coordinator 不是 2/2（缺少 vllm-render 边车或未就绪）&quot;
+          add_fix &quot;【Coordinator 边车异常】检查 kubectl -n $K8S_NS describe pod vllm-coordinator-0，确认套 2 配置已生效且 vllm-render 正常启动。&quot;
+        fi
+        W_JSON=&quot;$(kubectl -n &quot;$K8S_NS&quot; exec &quot;$COND_POD&quot; -- curl -sS --max-time 5 http://127.0.0.1:13333/workers 2&gt;/dev/null || true)&quot;
+        if echo &quot;$W_JSON&quot; | grep -q &#x27;&quot;worker_count&quot;&#x27;; then
+          ok &quot;kv-conductor /workers 可达：$W_JSON&quot;
+        else
+          warn &quot;kv-conductor :13333/workers 暂未返回 worker_count（若模型仍在冷加载中属正常，加载完再复查）&quot;
+        fi
+      else
+        ok &quot;当前为实验二（纯 MemCache 池化，不含 kv-conductor）7 Pod 形态&quot;
+      fi
+
+      # 检查 Prefill Pod 内 libjemalloc2 与 LD_PRELOAD / MOTOR_ENABLE_IPC_HOST
+      P_POD=&quot;$(kubectl -n &quot;$K8S_NS&quot; get pods -o jsonpath=&#x27;{.items[*].metadata.name}&#x27; 2&gt;/dev/null | tr &#x27; &#x27; &#x27;\n&#x27; | grep -i prefill | head -n 1 || true)&quot;
+      if [ -n &quot;$P_POD&quot; ]; then
+        JEM_OUT=&quot;$(kubectl -n &quot;$K8S_NS&quot; exec &quot;$P_POD&quot; -- bash -c &#x27;test -f /usr/lib/aarch64-linux-gnu/libjemalloc.so.2 &amp;&amp; echo HAS_SO || echo NO_SO; echo &quot;LD_PRELOAD=${LD_PRELOAD:-}&quot;; echo &quot;IPC=${MOTOR_ENABLE_IPC_HOST:-}&quot;&#x27; 2&gt;/dev/null || true)&quot;
+        if echo &quot;$JEM_OUT&quot; | grep -q &quot;HAS_SO&quot;; then
+          ok &quot;Prefill Pod ($P_POD) 镜像内已存在 /usr/lib/aarch64-linux-gnu/libjemalloc.so.2&quot;
+        else
+          fail &quot;Prefill Pod ($P_POD) 镜像内缺少 /usr/lib/aarch64-linux-gnu/libjemalloc.so.2（会导致 LD_PRELOAD 失效引发劣化！）&quot;
+          add_fix &quot;【补装 libjemalloc2】在 Motor 镜像中离线 dpkg -i libjemalloc2_*.deb 补一层薄镜像（详见交付页第五章 5.1 折叠命令），再重拉 Pod。&quot;
+        fi
+        if echo &quot;$JEM_OUT&quot; | grep -q &quot;LD_PRELOAD=.*libjemalloc&quot;; then
+          ok &quot;Prefill Pod LD_PRELOAD 已正确注入&quot;
+        else
+          fail &quot;Prefill Pod 未注入 LD_PRELOAD=libjemalloc.so.2&quot;
+          add_fix &quot;【对齐 env.json】请使用本包 configs/*/env.json（含 P/D 双端 LD_PRELOAD 与 MOTOR_ENABLE_IPC_HOST=1）。&quot;
+        fi
+      fi
+
+      # 检查 MetaService DRAM 容量（期望 384 GiB）
+      KVS_IP=&quot;$(kubectl -n &quot;$K8S_NS&quot; get pods -o jsonpath=&#x27;{range .items[*]}{.metadata.name}{&quot;\t&quot;}{.status.podIP}{&quot;\n&quot;}{end}&#x27; 2&gt;/dev/null | grep -i kv-store | head -n 1 | awk &#x27;{print $2}&#x27; || true)&quot;
+      if [ -n &quot;$KVS_IP&quot; ]; then
+        DRAM_LINE=&quot;$(curl -sS --max-time 5 &quot;http://${KVS_IP}:50090/metrics&quot; 2&gt;/dev/null | grep &#x27;memcache_total_capacity_bytes{medium=&quot;dram&quot;}&#x27; | head -n 1 || true)&quot;
+        if [ -n &quot;$DRAM_LINE&quot; ]; then
+          DRAM_BYTES=&quot;$(echo &quot;$DRAM_LINE&quot; | awk &#x27;{print $NF}&#x27;)&quot;
+          DRAM_GIB=&quot;$(python3 -c &quot;print(round(float(&#x27;$DRAM_BYTES&#x27;)/1073741824, 1))&quot; 2&gt;/dev/null || echo &quot;?&quot;)&quot;
+          if python3 -c &quot;exit(0 if 300 &lt;= float(&#x27;$DRAM_BYTES&#x27;)/1073741824 &lt;= 450 else 1)&quot; 2&gt;/dev/null; then
+            ok &quot;MemCache DRAM 池容量正常：${DRAM_GIB} GiB（基线 32×12 GiB = 384 GiB）&quot;
+          else
+            warn &quot;MemCache DRAM 池容量为 ${DRAM_GIB} GiB（基线预期 384 GiB；若高达 ~3200 GiB 请核对 mmc-local-inprocess.conf 中 dram.size 是否误设为 100GB）&quot;
+            add_fix &quot;【核对 MemCache dram.size】确保 mmc-local-inprocess.conf 使用 dram.size=12GB 且覆盖到了 deployer 模板目录。&quot;
+          fi
+        else
+          warn &quot;MetaService http://${KVS_IP}:50090/metrics 暂未查到 DRAM 容量指标（若引擎仍在冷加载中可稍后复查）&quot;
+        fi
+      fi
+    fi
+  else
+    warn &quot;当前机器未安装 kubectl（若在独立压测机上跑，请在执行 run_exp_and_collect.sh 时显式传入 TARGET_URL / P0_METRICS_URL / P1_METRICS_URL / METASERVICE_URL）&quot;
+  fi
+fi
+
+# 可选端点连通性探测
+if [ -n &quot;$TARGET_URL&quot; ]; then
+  if curl -sS --max-time 5 &quot;${TARGET_URL%/}/v1/models&quot; &gt;/dev/null 2&gt;&amp;1; then
+    ok &quot;推理入口可达：${TARGET_URL%/}/v1/models&quot;
+  else
+    fail &quot;推理入口不可达：${TARGET_URL%/}/v1/models&quot;
+    add_fix &quot;【推理入口不通】确认服务已完成冷加载且端口/防火墙放通：curl -sS ${TARGET_URL%/}/v1/models。&quot;
+  fi
+fi
+for lbl_url in &quot;P0:$P0_METRICS_URL&quot; &quot;P1:$P1_METRICS_URL&quot;; do
+  lbl=&quot;${lbl_url%%:*}&quot;
+  u=&quot;${lbl_url#*:}&quot;
+  if [ -n &quot;$u&quot; ]; then
+    if curl -sS --max-time 5 &quot;${u%/}/metrics&quot; 2&gt;/dev/null | grep -q &quot;vllm:prefix_cache_queries_total&quot;; then
+      ok &quot;$lbl /metrics 可达且含前缀缓存计数器 (${u%/}/metrics)&quot;
+    else
+      warn &quot;$lbl /metrics 暂不可达或未暴露 vllm:prefix_cache_queries_total (${u%/}/metrics)&quot;
+    fi
+  fi
+done
+
+# ------------------------------------------------------------------------------
+# 7. 总结与「缺啥补啥」行动清单
+# ------------------------------------------------------------------------------
+echo &quot;&quot;
+echo &quot;========================================================================&quot;
+echo &quot; 体检汇总：PASS=$PASS_CNT | WARN=$WARN_CNT | FAIL=$FAIL_CNT&quot;
+echo &quot;========================================================================&quot;
+if [ &quot;${#REMEDIATIONS[@]}&quot; -gt 0 ]; then
+  echo &quot; 【缺啥补啥清单】请按以下提示逐项补齐后再开跑：&quot;
+  idx=1
+  for item in &quot;${REMEDIATIONS[@]}&quot;; do
+    echo &quot;  $idx. $item&quot;
+    idx=$((idx + 1))
+  done
+  echo &quot;&quot;
+fi
+
+if [ &quot;$FAIL_CNT&quot; -eq 0 ]; then
+  echo &quot;✅ 核心环境已全部就绪！可以直接执行 run_exp_and_collect.sh 开跑实验：&quot;
+  echo &quot;   AISBENCH_BIN=\&quot;$AISBENCH_BIN\&quot; AGENTX_PY=\&quot;$AGENTX_PY\&quot; DATA_JSON_DIR=\&quot;$DATA_JSON_DIR\&quot; MODEL_DIR=\&quot;$MODEL_DIR\&quot; bash $SCRIPT_DIR/run_exp_and_collect.sh&quot;
+  exit 0
+else
+  echo &quot;⚠️  存在 $FAIL_CNT 项必补缺口，请先处理上方【缺啥补啥清单】后重跑 bash check_env.sh 复验。&quot;
+  exit 1
+fi</code></pre></div>
+            </details>
+            <details class="deep-drawer" style="margin-top:0.45rem;">
+              <summary>✅ <code>check_env.sh</code> 预期输出长啥样？点开对照</summary>
+              <div class="code-box" style="margin-top:0.5rem;"><pre><code>--- [2/6] AISBench 与 agentx-harness==1.0.13 ---
+[PASS] AISBench 可用且支持 --mode agentx_raw (/path/to/ais_bench)
+[PASS] agentx-harness==1.0.13 就绪 (/path/to/venv-agentx/bin/python, Python 3.12.16)
+--- [3/6] 256K 公开轨迹数据集 ---
+[PASS] 已拆分 256K 单文件 JSON 目录就绪：.../cc-traces-weka-062126-256k-json（共 393 个 .json）
+--- [4/6] 本地模型权重 / Tokenizer 目录 ---
+[PASS] 模型 Tokenizer 目录可用：/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8
+--- [6/6] 推理服务、libjemalloc2、ZMQ 与 MemCache 池状态 ---
+[PASS] Prefill Pod 镜像内已存在 /usr/lib/aarch64-linux-gnu/libjemalloc.so.2
+[PASS] MemCache DRAM 池容量正常：384.0 GiB（基线 32×12 GiB = 384 GiB）
+========================================================================
+ 体检汇总：PASS=13 | WARN=0 | FAIL=0
+✅ 核心环境已全部就绪！可以直接执行 run_exp_and_collect.sh 开跑实验</code></pre></div>
+              <p style="margin:0.45rem 0 0;font-size:0.84rem;color:var(--text-secondary);"><strong>缺项自动指路：</strong>如果出现任何 <code>[FAIL]</code>（例如缺少 <code>agentx-harness==1.0.13</code>、AISBench 版本太老、未拆 393 文件、镜像缺 <code>libjemalloc.so.2</code> 或 <code>dram.size</code> 错配），脚本末尾会自动列出编号化的<strong>【缺啥补啥清单】</strong>，补齐后重跑 <code>check_env.sh</code> 直到 <code>FAIL=0</code> 即可。</p>
+            </details>
+          </div>
+        </div>
+
+        <!-- 8.1 实验一 -->
+        <div class="context-card">
+          <div class="context-kicker">实验一（Exp 1）· 原生 Docker 直拉 + Standalone MemCache（基线对照）</div>
+          <h4>8.1 跑实验一：原生 Docker 直拉基线（首选抓日志脚本，跑不起来再用裸跑兜底）</h4>
+          <div class="sub-box" style="border-left:4px solid var(--primary);margin-bottom:0.65rem;">
+            <strong>🎯 意图与发压前准备：</strong>用同一份 256K 轨迹集（<code>c=32</code>、<code>900s</code>）测出原生 Docker 直拉 + Standalone MemCache 的真实基线。先在 4 节点清页缓存（<code>sync &amp;&amp; echo 3 &gt; /proc/sys/vm/drop_caches</code>）后拉起直拉服务，确认直拉 Proxy（如 <code>:18020</code>）与 P0/P1 <code>/metrics</code>（如 <code>:7100</code>）可达；可先跑一次 <code>DEPLOY_MODE=direct TARGET_URL=http://&lt;P0_IP&gt;:18020 P0_METRICS_URL=http://&lt;P0_IP&gt;:7100 P1_METRICS_URL=http://&lt;P1_IP&gt;:7100 bash check_env.sh</code> 确认全绿。
+          </div>
+
+          <div class="code-box">
+            <div class="code-box-head">
+              <span>✅ 首选 · 自动抓日志 + 算 <code>/metrics</code> 增量 + 打 <code>.tar.gz</code>（实验一）</span>
+              <button class="copy-btn copy-btn-primary" type="button" data-copy-target="copyCh8Exp1Log">一键复制实验一（带日志）</button>
+            </div>
+            <pre id="copyCh8Exp1Log"><code># 在 dsv41-exp-scripts-kit 目录下执行（如工具在独立 venv，在命令前追加 AISBENCH_BIN=... AGENTX_PY=...）
+EXP_NAME="exp1_direct_memcache" DEPLOY_MODE="direct" TARGET_URL="http://&lt;P0_IP&gt;:18020" P0_METRICS_URL="http://&lt;P0_IP&gt;:7100" P1_METRICS_URL="http://&lt;P1_IP&gt;:7100" METASERVICE_URL="http://&lt;P0_IP&gt;:7000/metrics" DIRECT_LOG_DIR="/data01/dsv41_flash_test_p2d2-v1" DATA_JSON_DIR="/你的路径/cc-traces-weka-062126-256k-json" MODEL_DIR="/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8" MODEL_NAME="dsv41" bash run_exp_and_collect.sh</code></pre>
+          </div>
+
+          <details class="deep-drawer" style="margin-top:0.5rem;">
+            <summary>⚠️ 如果上面脚本跑不起来 → 降级兜底：不带日志采集，直接裸跑 <code>ais_bench</code>（实验一）</summary>
+            <div class="code-box" style="margin-top:0.5rem;">
+              <div class="code-box-head">
+                <span>降级方案 · 纯 <code>ais_bench</code> 裸跑（实验一，不自动抓日志）</span>
+                <button class="copy-btn" type="button" data-copy-target="copyCh8Exp1Bare">一键复制裸跑命令</button>
+              </div>
+              <pre id="copyCh8Exp1Bare"><code>unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ftp_proxy FTP_PROXY
+
+ais_bench --mode agentx_raw   --agentx-python &lt;装有agentx-harness的python路径，如 python3 或 /path/to/venv-agentx/bin/python&gt;   --agentx-env HF_HUB_OFFLINE=1   --agentx-env TRANSFORMERS_OFFLINE=1   --agentx-env NO_PROXY='*'   --agentx-env AGENTX_PROCESS_TIMEOUT=7200   --agentx-extra-arg "--url http://&lt;P0_IP&gt;:18020 --endpoint /v1/chat/completions --model dsv41 --concurrency 32 --custom-dataset-type weka_trace --input-file /你的路径/cc-traces-weka-062126-256k-json --tokenizer /data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8 --benchmark-duration 900.0 --unsafe-override"   --work-dir ./out_exp1_direct_bare</code></pre>
+            </div>
+            <p style="margin:0.45rem 0 0;font-size:0.84rem;color:var(--text-secondary);"><strong>补救提示：</strong>裸跑结束后请手动保存 <code>./out_exp1_direct_bare/**/agentx_summary.csv</code> 与 <code>proxy.log / output.log</code>，以及压测前后各抓一次 P0/P1 <code>:7100/metrics</code>。</p>
+          </details>
+
+          <details class="deep-drawer" style="margin-top:0.45rem;">
+            <summary>✅ 实验一预期验收要点（点开对照）</summary>
+            <div class="code-box" style="margin-top:0.5rem;"><pre><code>EXIT_CODE=0 | Request Error Rate (%) = 0.00
+Prefill HBM Hit Rate (HBM/Total)             ≈ 15%
+Prefill MemCache Conditional (EXT/EXT_Q)     ≈ 86%
+Prefill MemCache Share of Total (EXT/Total)  ≈ 73.5%
+产出压缩包：exp_evidence_exp1_direct_memcache_&lt;时间戳&gt;.tar.gz</code></pre></div>
+          </details>
+        </div>
+
+        <!-- 8.2 实验二 -->
+        <div class="context-card">
+          <div class="context-kicker">实验二（Exp 2）· MindIE-Motor + MemCache 池化（不开 KV 亲和 · 零劣化验证）</div>
+          <h4>8.2 跑实验二：K8s 拉起配置套 1（<code>configs/motor_memcache/</code>），验证单开 MemCache 零劣化</h4>
+          <div class="sub-box" style="border-left:4px solid var(--primary);margin-bottom:0.65rem;">
+            <strong>🎯 切组与拉起步骤：</strong>① 停掉实验一全部 Docker 容器，4 节点执行 <code>sync &amp;&amp; echo 3 &gt; /proc/sys/vm/drop_caches</code> 确认 <code>0/32</code> 卡空闲；② 用第六章<strong>配置套 1（<code>configs/motor_memcache/</code>）</strong>覆盖 <code>mmc-local-inprocess.conf</code> 并 <code>deploy.py</code> 拉起 K8s RBG；③ 确认 <strong>7 个 Pod</strong> 全部 <code>Running</code>（<code>controller / coordinator 1/1 / kv-store / prefill×2 / decode×2</code>）且 <code>bash check_env.sh</code> 检测 <code>libjemalloc.so.2</code> 与 <code>384 GiB</code> 全绿。
+          </div>
+
+          <div class="code-box">
+            <div class="code-box-head">
+              <span>✅ 首选 · 自动发现 K8s Pod + 抓全量 7 Pod 日志 + 算 <code>/metrics</code> 增量（实验二）</span>
+              <button class="copy-btn copy-btn-primary" type="button" data-copy-target="copyCh8Exp2Log">一键复制实验二（带日志）</button>
+            </div>
+            <pre id="copyCh8Exp2Log"><code># 在可访问 kubectl 的节点上执行（自动发现 Coordinator / P0 / P1 / KV-Store Pod IP）
+EXP_NAME="exp2_motor_memcache" DEPLOY_MODE="motor" K8S_NS="mindie-motor" DATA_JSON_DIR="/你的路径/cc-traces-weka-062126-256k-json" CONFIG_DIR="/你的配置路径/motor_memcache" MODEL_DIR="/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8" MODEL_NAME="dsv41" bash run_exp_and_collect.sh
+
+# （若压测机上没有 kubectl，在上面命令里额外补 4 个 URL 即可继续自动采指标并打包：
+#  TARGET_URL="http://&lt;NODE_IP&gt;:31015" P0_METRICS_URL="http://&lt;P0_POD_IP&gt;:10000" #  P1_METRICS_URL="http://&lt;P1_POD_IP&gt;:10000" METASERVICE_URL="http://&lt;KVS_POD_IP&gt;:50090/metrics"）</code></pre>
+          </div>
+
+          <details class="deep-drawer" style="margin-top:0.5rem;">
+            <summary>⚠️ 如果上面脚本跑不起来 → 降级兜底：不带日志采集，直接裸跑 <code>ais_bench</code>（实验二）</summary>
+            <div class="code-box" style="margin-top:0.5rem;">
+              <div class="code-box-head">
+                <span>降级方案 · 纯 <code>ais_bench</code> 裸跑（实验二，不自动抓日志）</span>
+                <button class="copy-btn" type="button" data-copy-target="copyCh8Exp2Bare">一键复制裸跑命令</button>
+              </div>
+              <pre id="copyCh8Exp2Bare"><code>unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ftp_proxy FTP_PROXY
+
+ais_bench --mode agentx_raw   --agentx-python &lt;装有agentx-harness的python路径，如 python3 或 /path/to/venv-agentx/bin/python&gt;   --agentx-env HF_HUB_OFFLINE=1   --agentx-env TRANSFORMERS_OFFLINE=1   --agentx-env NO_PROXY='*'   --agentx-env AGENTX_PROCESS_TIMEOUT=7200   --agentx-extra-arg "--url http://&lt;Coordinator_PodIP或NodeIP&gt;:&lt;1025或31015&gt; --endpoint /v1/chat/completions --model dsv41 --concurrency 32 --custom-dataset-type weka_trace --input-file /你的路径/cc-traces-weka-062126-256k-json --tokenizer /data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8 --benchmark-duration 900.0 --unsafe-override"   --work-dir ./out_exp2_motor_bare</code></pre>
+            </div>
+          </details>
+
+          <details class="deep-drawer" style="margin-top:0.45rem;">
+            <summary>✅ 实验二预期验收要点（点开对照）</summary>
+            <div class="code-box" style="margin-top:0.5rem;"><pre><code>EXIT_CODE=0 | Request Error Rate (%) = 0.00
+MetaService DRAM 注册容量 = 384 GiB (32 × 12 GiB)
+与实验一相比：总吞吐反超（约 +10%）、ITL / TTST 显著下降，确认无劣化
+Prefill HBM Hit Rate ≈ 15%~16% | MemCache Share of Total ≈ 73%
+产出压缩包：exp_evidence_exp2_motor_memcache_&lt;时间戳&gt;.tar.gz</code></pre></div>
+          </details>
+        </div>
+
+        <!-- 8.3 实验三 -->
+        <div class="context-card">
+          <div class="context-kicker">实验三（Exp 3）· MindIE-Motor + MemCache 池化 + 纯 HBM KV 亲和（严格单变量收益验证）</div>
+          <h4>8.3 跑实验三：K8s 拉起配置套 2（<code>configs/motor_memcache_kv_affinity/</code>），验证纯 HBM KV 亲和收益</h4>
+          <div class="sub-box" style="border-left:4px solid var(--primary);margin-bottom:0.65rem;">
+            <strong>🎯 切组与拉起步骤：</strong>① 删掉实验二 RBG，4 节点执行 <code>sync &amp;&amp; echo 3 &gt; /proc/sys/vm/drop_caches</code> 确认 <code>0/32</code> 卡空闲；② 改用第六章<strong>配置套 2（<code>configs/motor_memcache_kv_affinity/</code>，与实验二严格仅 4 项差异）</strong>重拉 K8s RBG；③ 确认 <strong>8 个 Pod</strong> 全 <code>Running</code>，务必核对 <code>vllm-coordinator-0</code> 为 <strong><code>2/2</code></strong>（含 <code>vllm-render</code> 边车）且新增 <strong><code>vllm-kv-conductor-0 (1/1)</code></strong>，跑一次 <code>bash check_env.sh</code> 确认 <code>/workers</code> 正常。
+          </div>
+
+          <div class="code-box">
+            <div class="code-box-head">
+              <span>✅ 首选 · 自动发现 K8s Pod + 抓全量 8 Pod &amp; <code>kv-conductor</code> 日志 + 算 <code>/metrics</code> 增量（实验三）</span>
+              <button class="copy-btn copy-btn-primary" type="button" data-copy-target="copyCh8Exp3Log">一键复制实验三（带日志）</button>
+            </div>
+            <pre id="copyCh8Exp3Log"><code># 在可访问 kubectl 的节点上执行（自动抓取 ZMQ 5557/6557、kv-conductor /workers t0/t1 及 8 个 Pod 全日志）
+EXP_NAME="exp3_motor_memcache_kv_affinity" DEPLOY_MODE="motor" K8S_NS="mindie-motor" DATA_JSON_DIR="/你的路径/cc-traces-weka-062126-256k-json" CONFIG_DIR="/你的配置路径/motor_memcache_kv_affinity" MODEL_DIR="/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8" MODEL_NAME="dsv41" bash run_exp_and_collect.sh
+
+# （无 kubectl 时同样额外补 TARGET_URL / P0_METRICS_URL / P1_METRICS_URL / METASERVICE_URL 即可）</code></pre>
+          </div>
+
+          <details class="deep-drawer" style="margin-top:0.5rem;">
+            <summary>⚠️ 如果上面脚本跑不起来 → 降级兜底：不带日志采集，直接裸跑 <code>ais_bench</code>（实验三）</summary>
+            <div class="code-box" style="margin-top:0.5rem;">
+              <div class="code-box-head">
+                <span>降级方案 · 纯 <code>ais_bench</code> 裸跑（实验三，不自动抓日志）</span>
+                <button class="copy-btn" type="button" data-copy-target="copyCh8Exp3Bare">一键复制裸跑命令</button>
+              </div>
+              <pre id="copyCh8Exp3Bare"><code>unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ftp_proxy FTP_PROXY
+
+ais_bench --mode agentx_raw   --agentx-python &lt;装有agentx-harness的python路径，如 python3 或 /path/to/venv-agentx/bin/python&gt;   --agentx-env HF_HUB_OFFLINE=1   --agentx-env TRANSFORMERS_OFFLINE=1   --agentx-env NO_PROXY='*'   --agentx-env AGENTX_PROCESS_TIMEOUT=7200   --agentx-extra-arg "--url http://&lt;Coordinator_PodIP或NodeIP&gt;:&lt;1025或31015&gt; --endpoint /v1/chat/completions --model dsv41 --concurrency 32 --custom-dataset-type weka_trace --input-file /你的路径/cc-traces-weka-062126-256k-json --tokenizer /data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8 --benchmark-duration 900.0 --unsafe-override"   --work-dir ./out_exp3_motor_kv_bare</code></pre>
+            </div>
+          </details>
+
+          <details class="deep-drawer" style="margin-top:0.45rem;">
+            <summary>✅ 实验三预期验收要点（点开对照）</summary>
+            <div class="code-box" style="margin-top:0.5rem;"><pre><code>EXIT_CODE=0 | Request Error Rate (%) = 0.00
+kv_conductor_workers_t1.json：注册 2 个 DP Worker，total_blocks &gt; 0（参考实测 ~11,836 blocks）
+Prefill HBM Hit Rate (HBM/Total)             显著抬升（参考 15.75% -&gt; 24.29%，+8.54 pp）
+Prefill MemCache Share of Total (EXT/Total)  同步等量回落（参考 73.00% -&gt; 65.18%，-7.82 pp）
+Prefill MemCache Conditional (EXT/EXT_Q)     保持 ~86% 属正常数学口径（原理见第三章）
+TTFT Avg / P50 / P95 较实验二全面下降且反超实验一
+产出压缩包：exp_evidence_exp3_motor_memcache_kv_affinity_&lt;时间戳&gt;.tar.gz</code></pre></div>
+          </details>
+        </div>
+
+        <!-- 8.4 三组跑完后如何速查与回传 -->
+        <div class="context-card">
+          <div class="context-kicker">收尾对照 · 三组跑完后先看哪 3 个文件？出现偏差怎么回传排查？</div>
+          <h4>8.4 三组产物速查对照表</h4>
+          <div class="compare-table-wrap ab-table-wrap">
+            <table class="clean-table">
+              <thead>
+                <tr>
+                  <th style="width:20%">实验组</th>
+                  <th style="width:34%">首选脚本产出归档（可直接回传）</th>
+                  <th style="width:46%">优先核对的 3 个核心文件</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>实验一（直拉）</strong></td>
+                  <td><code>exp_evidence_exp1_direct_memcache_*.tar.gz</code></td>
+                  <td>① <code>aisbench_out/**/agentx_summary.csv</code>（吞吐 / TTFT / ITL 全分位）；② <code>metrics_delta.txt</code>（HBM 与 EXT 占比）；③ <code>direct_logs/</code>。</td>
+                </tr>
+                <tr>
+                  <td><strong>实验二（Motor 池化）</strong></td>
+                  <td><code>exp_evidence_exp2_motor_memcache_*.tar.gz</code></td>
+                  <td>① <code>agentx_summary.csv</code>（核对相对实验一无劣化）；② <code>metaservice_metrics_t1.txt</code>（核对 <code>384 GiB</code>）；③ <code>k8s_logs/</code>（7 Pods）。</td>
+                </tr>
+                <tr class="highlight-tr">
+                  <td><strong>实验三（Motor 亲和）</strong></td>
+                  <td><code>exp_evidence_exp3_motor_memcache_kv_affinity_*.tar.gz</code></td>
+                  <td>① <code>agentx_summary.csv</code>（核对 TTFT 下降）；② <code>metrics_delta.txt</code>（核对 <code>HBM/Total</code> 涨、<code>EXT/Total</code> 降）；③ <code>k8s_logs/kv_conductor_workers_t1.json</code> 与 <code>vllm-coordinator-0.log</code>。</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p style="margin-top:0.65rem;font-size:0.86rem;color:var(--text-secondary);">
+            <strong>排查建议：</strong>只要跑的是首选 <code>run_exp_and_collect.sh</code>，无论压测成功或异常中断都会自动生成上述 <code>.tar.gz</code>；遇到任何指标偏差或报错，直接把对应实验的 <code>.tar.gz</code> 发回即可一站定位，无需来回补抓日志。
+          </p>
         </div>
       </section>
 
