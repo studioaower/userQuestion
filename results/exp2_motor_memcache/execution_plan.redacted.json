@@ -1,0 +1,80 @@
+{
+  "run_id": "agentx_raw_batchsize_32",
+  "run_mode": "benchmark",
+  "concurrency": 32,
+  "cooldown": 5.0,
+  "duration": null,
+  "trace_limit": null,
+  "argv": [
+    "~/exp_bench/venv-agentx/bin/python",
+    "-m",
+    "agentx_cli",
+    "profile",
+    "--concurrency",
+    "32",
+    "--output-artifact-dir",
+    "/data01/exp_dsv41_1017/results/exp2_motor_memcache/aisbench_out/20261222_052931/performances/agentx_raw_batchsize_32/agentx_raw",
+    "--url",
+    "http://<POD_IP>:1025",
+    "--endpoint",
+    "/v1/chat/completions",
+    "--model",
+    "dsv41",
+    "--custom-dataset-type",
+    "weka_trace",
+    "--input-file",
+    "/data01/exp_dsv41_1017/bench/data/cc-traces-weka-062126-256k-json",
+    "--tokenizer",
+    "/data01/exp_dsv41_1017/DeepSeek-V4.1-Flash-1017-w8a8",
+    "--benchmark-duration",
+    "900.0",
+    "--unsafe-override"
+  ],
+  "ignored_extra_args": [
+    "--concurrency",
+    "32"
+  ],
+  "env": {
+    "HF_HUB_OFFLINE": "1",
+    "AGENTX_PROCESS_TIMEOUT": "7200",
+    "NO_PROXY": "*"
+  },
+  "cwd": "/data01/exp_dsv41_1017/results/exp2_motor_memcache/aisbench_out/20261222_052931",
+  "run_dir": "/data01/exp_dsv41_1017/results/exp2_motor_memcache/aisbench_out/20261222_052931/performances/agentx_raw_batchsize_32",
+  "artifact_dir": "/data01/exp_dsv41_1017/results/exp2_motor_memcache/aisbench_out/20261222_052931/performances/agentx_raw_batchsize_32/agentx_raw",
+  "summary_path": "/data01/exp_dsv41_1017/results/exp2_motor_memcache/aisbench_out/20261222_052931/performances/agentx_raw_batchsize_32/agentx_raw/profile_export_aiperf.json",
+  "summary_csv_path": "/data01/exp_dsv41_1017/results/exp2_motor_memcache/aisbench_out/20261222_052931/performances/agentx_raw_batchsize_32/agentx_raw/profile_export_aiperf.csv",
+  "log_path": "/data01/exp_dsv41_1017/results/exp2_motor_memcache/aisbench_out/20261222_052931/logs/agentx_raw_batchsize_32/agentx_stdout.log",
+  "adapter_log": "/data01/exp_dsv41_1017/results/exp2_motor_memcache/aisbench_out/20261222_052931/logs/agentx_raw_batchsize_32/agentx_adapter.log",
+  "plan_path": "/data01/exp_dsv41_1017/results/exp2_motor_memcache/aisbench_out/20261222_052931/performances/agentx_raw_batchsize_32/execution_plan.redacted.json",
+  "manifest_path": "/data01/exp_dsv41_1017/results/exp2_motor_memcache/aisbench_out/20261222_052931/performances/agentx_raw_batchsize_32/manifest.json",
+  "harness": {
+    "python_version": "3.12.16",
+    "agentx_version": "1.0.13",
+    "upstream_aiperf": false,
+    "distribution": "agentx-harness",
+    "version": "1.0.13",
+    "python": "~/exp_bench/venv-agentx/bin/python",
+    "platform": "Linux-5.15.0-94-generic-aarch64-with-glibc2.35",
+    "entry": [
+      "~/exp_bench/venv-agentx/bin/python",
+      "-m",
+      "agentx_cli"
+    ]
+  },
+  "dataset": {
+    "variant": "raw",
+    "registry_alias": null,
+    "repo": null,
+    "revision": null,
+    "expected_sha256": null,
+    "actual_sha256": null,
+    "source": "raw",
+    "alias": null,
+    "verification": [
+      "not_verified"
+    ],
+    "sha256_mismatch": false,
+    "num_dataset_entries": null
+  }
+}

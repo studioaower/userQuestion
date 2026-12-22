@@ -1,0 +1,28 @@
+NAME                          READY   STATUS    RESTARTS   AGE   IP                NODE      NOMINATED NODE   READINESS GATES
+pod/vllm-controller-0         1/1     Running   0          43m   <POD_IP>   node-06   <none>           2/2
+pod/vllm-coordinator-0        1/1     Running   0          43m   <POD_IP>   node-06   <none>           2/2
+pod/vllm-decode-0-engine-0    1/1     Running   0          43m   <POD_IP>    node-03   <none>           2/2
+pod/vllm-decode-0-engine-1    1/1     Running   0          43m   <POD_IP>     node-04   <none>           2/2
+pod/vllm-kv-store-0           1/1     Running   0          43m   <POD_IP>   node-06   <none>           2/2
+pod/vllm-prefill-0-engine-0   1/1     Running   0          43m   <POD_IP>    node-01   <none>           2/2
+pod/vllm-prefill-0-engine-1   1/1     Running   0          43m   <POD_IP>     node-02   <none>           2/2
+
+NAME                                     READY   AGE
+rolebasedgroup.workloads.x-k8s.io/vllm   True    43m
+
+NAME                                                        TYPE        CLUSTER-IP       EXTERNAL-IP   PORT(S)                                  AGE   SELECTOR
+service/mindie-motor-coordinator-infer-vllm-0-coordinator   NodePort    <SVC_CLUSTER_IP>    <none>        1025:31015/TCP                           43m   app=mindie-motor-coordinator,rbg.workloads.x-k8s.io/group-name=vllm,rbg.workloads.x-k8s.io/role-name=coordinator
+service/mindie-motor-coordinator-mgmt-vllm-0-coordinator    ClusterIP   <SVC_CLUSTER_IP>    <none>        1026/TCP                                 43m   app=mindie-motor-coordinator,rbg.workloads.x-k8s.io/group-name=vllm,rbg.workloads.x-k8s.io/role-name=coordinator
+service/mindie-motor-coordinator-obs-vllm-0-coordinator     NodePort    <SVC_CLUSTER_IP>    <none>        1027:31017/TCP                           43m   app=mindie-motor-coordinator,rbg.workloads.x-k8s.io/group-name=vllm,rbg.workloads.x-k8s.io/role-name=coordinator
+service/mindie-motor-kvs-master-vllm-0-kv-store             ClusterIP   <SVC_CLUSTER_IP>    <none>        50088/TCP,50089/TCP,50090/TCP,5557/TCP   43m   app=mindie-motor-kv-store,rbg.workloads.x-k8s.io/group-name=vllm,rbg.workloads.x-k8s.io/role-name=kv-store
+service/mindie-motor-observability-vllm-0-controller        NodePort    <SVC_CLUSTER_IP>   <none>        1027:31027/TCP                           43m   app=mindie-motor-controller,rbg.workloads.x-k8s.io/group-name=vllm,rbg.workloads.x-k8s.io/role-name=controller
+service/mindie-motor-service-vllm-0-controller              ClusterIP   <SVC_CLUSTER_IP>    <none>        1026/TCP                                 43m   app=mindie-motor-controller,rbg.workloads.x-k8s.io/group-name=vllm,rbg.workloads.x-k8s.io/role-name=controller
+service/s-vllm-controller                                   ClusterIP   None             <none>        <none>                                   43m   rbg.workloads.x-k8s.io/group-name=vllm,rbg.workloads.x-k8s.io/role-name=controller
+service/s-vllm-coordinator                                  ClusterIP   None             <none>        <none>                                   43m   rbg.workloads.x-k8s.io/group-name=vllm,rbg.workloads.x-k8s.io/role-name=coordinator
+service/s-vllm-decode                                       ClusterIP   None             <none>        <none>                                   43m   rbg.workloads.x-k8s.io/group-name=vllm,rbg.workloads.x-k8s.io/role-name=decode
+service/s-vllm-encode                                       ClusterIP   None             <none>        <none>                                   43m   rbg.workloads.x-k8s.io/group-name=vllm,rbg.workloads.x-k8s.io/role-name=encode
+service/s-vllm-kv-conductor                                 ClusterIP   None             <none>        <none>                                   43m   rbg.workloads.x-k8s.io/group-name=vllm,rbg.workloads.x-k8s.io/role-name=kv-conductor
+service/s-vllm-kv-store                                     ClusterIP   None             <none>        <none>                                   43m   rbg.workloads.x-k8s.io/group-name=vllm,rbg.workloads.x-k8s.io/role-name=kv-store
+service/s-vllm-mf-store                                     ClusterIP   None             <none>        <none>                                   43m   rbg.workloads.x-k8s.io/group-name=vllm,rbg.workloads.x-k8s.io/role-name=mf-store
+service/s-vllm-prefill                                      ClusterIP   None             <none>        <none>                                   43m   rbg.workloads.x-k8s.io/group-name=vllm,rbg.workloads.x-k8s.io/role-name=prefill
+service/s-vllm-union                                        ClusterIP   None             <none>        <none>                                   43m   rbg.workloads.x-k8s.io/group-name=vllm,rbg.workloads.x-k8s.io/role-name=union

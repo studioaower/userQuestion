@@ -1,0 +1,120 @@
+# HELP memcache_segment_capacity_bytes Segment total capacity in bytes
+# TYPE memcache_segment_capacity_bytes gauge
+memcache_segment_capacity_bytes{segment="rank-0-dram"} 12884901888
+memcache_segment_capacity_bytes{segment="rank-1-dram"} 12884901888
+memcache_segment_capacity_bytes{segment="rank-2-dram"} 12884901888
+memcache_segment_capacity_bytes{segment="rank-3-dram"} 12884901888
+memcache_segment_capacity_bytes{segment="rank-4-dram"} 12884901888
+memcache_segment_capacity_bytes{segment="rank-5-dram"} 12884901888
+memcache_segment_capacity_bytes{segment="rank-6-dram"} 12884901888
+memcache_segment_capacity_bytes{segment="rank-7-dram"} 12884901888
+memcache_segment_capacity_bytes{segment="rank-8-dram"} 12884901888
+memcache_segment_capacity_bytes{segment="rank-9-dram"} 12884901888
+memcache_segment_capacity_bytes{segment="rank-10-dram"} 12884901888
+memcache_segment_capacity_bytes{segment="rank-11-dram"} 12884901888
+memcache_segment_capacity_bytes{segment="rank-12-dram"} 12884901888
+memcache_segment_capacity_bytes{segment="rank-13-dram"} 12884901888
+memcache_segment_capacity_bytes{segment="rank-14-dram"} 12884901888
+memcache_segment_capacity_bytes{segment="rank-15-dram"} 12884901888
+memcache_segment_capacity_bytes{segment="rank-16-dram"} 12884901888
+memcache_segment_capacity_bytes{segment="rank-17-dram"} 12884901888
+memcache_segment_capacity_bytes{segment="rank-18-dram"} 12884901888
+memcache_segment_capacity_bytes{segment="rank-19-dram"} 12884901888
+memcache_segment_capacity_bytes{segment="rank-20-dram"} 12884901888
+memcache_segment_capacity_bytes{segment="rank-21-dram"} 12884901888
+memcache_segment_capacity_bytes{segment="rank-22-dram"} 12884901888
+memcache_segment_capacity_bytes{segment="rank-23-dram"} 12884901888
+memcache_segment_capacity_bytes{segment="rank-24-dram"} 12884901888
+memcache_segment_capacity_bytes{segment="rank-25-dram"} 12884901888
+memcache_segment_capacity_bytes{segment="rank-26-dram"} 12884901888
+memcache_segment_capacity_bytes{segment="rank-27-dram"} 12884901888
+memcache_segment_capacity_bytes{segment="rank-28-dram"} 12884901888
+memcache_segment_capacity_bytes{segment="rank-29-dram"} 12884901888
+memcache_segment_capacity_bytes{segment="rank-30-dram"} 12884901888
+memcache_segment_capacity_bytes{segment="rank-31-dram"} 12884901888
+# HELP memcache_segment_allocated_bytes Segment allocated bytes
+# TYPE memcache_segment_allocated_bytes gauge
+memcache_segment_allocated_bytes{segment="rank-0-dram"} 0
+memcache_segment_allocated_bytes{segment="rank-1-dram"} 0
+memcache_segment_allocated_bytes{segment="rank-2-dram"} 0
+memcache_segment_allocated_bytes{segment="rank-3-dram"} 0
+memcache_segment_allocated_bytes{segment="rank-4-dram"} 0
+memcache_segment_allocated_bytes{segment="rank-5-dram"} 0
+memcache_segment_allocated_bytes{segment="rank-6-dram"} 0
+memcache_segment_allocated_bytes{segment="rank-7-dram"} 0
+memcache_segment_allocated_bytes{segment="rank-8-dram"} 0
+memcache_segment_allocated_bytes{segment="rank-9-dram"} 0
+memcache_segment_allocated_bytes{segment="rank-10-dram"} 0
+memcache_segment_allocated_bytes{segment="rank-11-dram"} 0
+memcache_segment_allocated_bytes{segment="rank-12-dram"} 0
+memcache_segment_allocated_bytes{segment="rank-13-dram"} 0
+memcache_segment_allocated_bytes{segment="rank-14-dram"} 0
+memcache_segment_allocated_bytes{segment="rank-15-dram"} 0
+memcache_segment_allocated_bytes{segment="rank-16-dram"} 0
+memcache_segment_allocated_bytes{segment="rank-17-dram"} 0
+memcache_segment_allocated_bytes{segment="rank-18-dram"} 0
+memcache_segment_allocated_bytes{segment="rank-19-dram"} 0
+memcache_segment_allocated_bytes{segment="rank-20-dram"} 0
+memcache_segment_allocated_bytes{segment="rank-21-dram"} 0
+memcache_segment_allocated_bytes{segment="rank-22-dram"} 0
+memcache_segment_allocated_bytes{segment="rank-23-dram"} 0
+memcache_segment_allocated_bytes{segment="rank-24-dram"} 0
+memcache_segment_allocated_bytes{segment="rank-25-dram"} 0
+memcache_segment_allocated_bytes{segment="rank-26-dram"} 0
+memcache_segment_allocated_bytes{segment="rank-27-dram"} 0
+memcache_segment_allocated_bytes{segment="rank-28-dram"} 0
+memcache_segment_allocated_bytes{segment="rank-29-dram"} 0
+memcache_segment_allocated_bytes{segment="rank-30-dram"} 0
+memcache_segment_allocated_bytes{segment="rank-31-dram"} 0
+# HELP memcache_segment_fragmentation_bytes Segment internal fragmentation bytes (chunked minus requested)
+# TYPE memcache_segment_fragmentation_bytes gauge
+memcache_segment_fragmentation_bytes{segment="rank-0-dram"} 0
+memcache_segment_fragmentation_bytes{segment="rank-1-dram"} 0
+memcache_segment_fragmentation_bytes{segment="rank-2-dram"} 0
+memcache_segment_fragmentation_bytes{segment="rank-3-dram"} 0
+memcache_segment_fragmentation_bytes{segment="rank-4-dram"} 0
+memcache_segment_fragmentation_bytes{segment="rank-5-dram"} 0
+memcache_segment_fragmentation_bytes{segment="rank-6-dram"} 0
+memcache_segment_fragmentation_bytes{segment="rank-7-dram"} 0
+memcache_segment_fragmentation_bytes{segment="rank-8-dram"} 0
+memcache_segment_fragmentation_bytes{segment="rank-9-dram"} 0
+memcache_segment_fragmentation_bytes{segment="rank-10-dram"} 0
+memcache_segment_fragmentation_bytes{segment="rank-11-dram"} 0
+memcache_segment_fragmentation_bytes{segment="rank-12-dram"} 0
+memcache_segment_fragmentation_bytes{segment="rank-13-dram"} 0
+memcache_segment_fragmentation_bytes{segment="rank-14-dram"} 0
+memcache_segment_fragmentation_bytes{segment="rank-15-dram"} 0
+memcache_segment_fragmentation_bytes{segment="rank-16-dram"} 0
+memcache_segment_fragmentation_bytes{segment="rank-17-dram"} 0
+memcache_segment_fragmentation_bytes{segment="rank-18-dram"} 0
+memcache_segment_fragmentation_bytes{segment="rank-19-dram"} 0
+memcache_segment_fragmentation_bytes{segment="rank-20-dram"} 0
+memcache_segment_fragmentation_bytes{segment="rank-21-dram"} 0
+memcache_segment_fragmentation_bytes{segment="rank-22-dram"} 0
+memcache_segment_fragmentation_bytes{segment="rank-23-dram"} 0
+memcache_segment_fragmentation_bytes{segment="rank-24-dram"} 0
+memcache_segment_fragmentation_bytes{segment="rank-25-dram"} 0
+memcache_segment_fragmentation_bytes{segment="rank-26-dram"} 0
+memcache_segment_fragmentation_bytes{segment="rank-27-dram"} 0
+memcache_segment_fragmentation_bytes{segment="rank-28-dram"} 0
+memcache_segment_fragmentation_bytes{segment="rank-29-dram"} 0
+memcache_segment_fragmentation_bytes{segment="rank-30-dram"} 0
+memcache_segment_fragmentation_bytes{segment="rank-31-dram"} 0
+# HELP memcache_total_capacity_bytes Total capacity by medium in bytes
+# TYPE memcache_total_capacity_bytes gauge
+memcache_total_capacity_bytes{medium="hbm"} 0
+memcache_total_capacity_bytes{medium="dram"} 412316860416
+# HELP memcache_allocated_bytes Allocated bytes by medium
+# TYPE memcache_allocated_bytes gauge
+memcache_allocated_bytes{medium="hbm"} 0
+memcache_allocated_bytes{medium="dram"} 0
+# HELP memcache_alloc_requests_total Total number of Alloc requests
+# TYPE memcache_alloc_requests_total counter
+memcache_alloc_requests_total 0
+# HELP memcache_alloc_successes_total Total number of Alloc successes
+# TYPE memcache_alloc_successes_total counter
+memcache_alloc_successes_total 0
+# HELP memcache_alloc_failures_total Total number of Alloc failures
+# TYPE memcache_alloc_failures_total counter
+memcache_alloc_failures_total 0
+# HELP memcache_batch_alloc_requests_total Total number of BatchAlloc requests

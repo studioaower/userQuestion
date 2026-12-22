@@ -1,0 +1,5 @@
+~/exp_bench/venv-aisbench/bin/ais_bench --mode agentx_raw \
+  --agentx-python ~/exp_bench/venv-agentx/bin/python \
+  --agentx-env HF_HUB_OFFLINE=1 --agentx-env NO_PROXY=* --agentx-env AGENTX_PROCESS_TIMEOUT=7200 \
+  --agentx-extra-arg "--url http://<POD_IP>:1025 --endpoint /v1/chat/completions --model dsv41 --concurrency 32 --custom-dataset-type weka_trace --input-file /data01/exp_dsv41_1017/bench/data/cc-traces-weka-062126-256k-json --tokenizer /data01/exp_dsv41_1017/DeepSeek-V4.1-Flash-1017-w8a8 --benchmark-duration 900.0 --unsafe-override" \
+  --work-dir /data01/exp_dsv41_1017/results/exp2_motor_memcache/aisbench_out

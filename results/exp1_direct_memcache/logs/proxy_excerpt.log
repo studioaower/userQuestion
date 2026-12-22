@@ -1,0 +1,141 @@
+INFO:     Started server process [26359]
+INFO:     Waiting for application startup.
+2026-12-22 04:26:06,358 INFO [load_balance_proxy_server_example] Initialized 2 prefill clients and 8 decode clients in worker 26359.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://<P0_DATA_IP>:18020 (Press CTRL+C to quit)
+INFO:     <BENCH_DRIVER_IP>:55654 - "GET /healthcheck HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:55662 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+2026-12-22 04:27:09,089 WARNING [load_balance_proxy_server_example] Streaming from decoder <D0_DATA_IP>:7100 was cancelled; releasing request 8e366955-6a0d-4bfd-ae35-30c14585e83a resources
+INFO:     <BENCH_DRIVER_IP>:60070 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:45500 - "GET /metrics HTTP/1.1" 404 Not Found
+INFO:     <BENCH_DRIVER_IP>:48642 - "GET /version HTTP/1.1" 404 Not Found
+INFO:     <BENCH_DRIVER_IP>:48654 - "GET /v1/models HTTP/1.1" 404 Not Found
+INFO:     <BENCH_DRIVER_IP>:33050 - "GET /metrics HTTP/1.1" 404 Not Found
+INFO:     <BENCH_DRIVER_IP>:33062 - "GET /version HTTP/1.1" 404 Not Found
+INFO:     <BENCH_DRIVER_IP>:33078 - "GET /v1/models HTTP/1.1" 404 Not Found
+INFO:     <BENCH_DRIVER_IP>:51934 - "GET /metrics HTTP/1.1" 404 Not Found
+INFO:     <BENCH_DRIVER_IP>:42180 - "GET /version HTTP/1.1" 404 Not Found
+INFO:     <BENCH_DRIVER_IP>:42190 - "GET /v1/models HTTP/1.1" 404 Not Found
+INFO:     <BENCH_DRIVER_IP>:45846 - "GET /metrics HTTP/1.1" 404 Not Found
+INFO:     <BENCH_DRIVER_IP>:54436 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:54454 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:54434 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:54470 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:54472 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:54484 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:54490 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:54496 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:54506 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:54520 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:54532 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:54534 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:54552 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:54568 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:54536 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:54584 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:54564 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:54598 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:54612 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:54654 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:54628 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:54666 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:54642 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:54630 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:54668 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:54672 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:54678 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:54680 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:38570 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:38582 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:38572 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:37948 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:37958 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:38572 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:38582 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:37970 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:37986 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:38040 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:37996 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:37984 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:38028 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+... [TAIL] ...
+INFO:     <BENCH_DRIVER_IP>:59370 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:40268 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:59358 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:38188 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:54502 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:45950 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:52664 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:56650 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:46004 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:38894 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:52842 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:53844 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:57846 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:36116 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:39550 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:55896 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:38188 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:38894 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:45938 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:40252 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:60360 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:45950 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:50144 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:42862 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:53806 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:52842 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:48390 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:36116 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:38894 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:38188 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:60360 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:52664 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:33676 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:42936 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:59358 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:53844 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:38894 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:38188 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:60360 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:55896 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:60360 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:46004 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:38894 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:52664 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:54502 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:59370 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:41364 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:60360 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:38894 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:45950 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:50144 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:52664 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:55896 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:53844 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:52842 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:60360 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:38894 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:57846 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:60360 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:48390 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     <BENCH_DRIVER_IP>:59370 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+2026-12-22 05:02:12,879 WARNING [load_balance_proxy_server_example] Streaming from decoder <D1_DATA_IP>:7100 was cancelled; releasing request 85e8face-6e4e-4a49-af62-08582aa027f4 resources
+2026-12-22 05:02:12,880 WARNING [load_balance_proxy_server_example] Streaming from decoder <D1_DATA_IP>:7102 was cancelled; releasing request 59e998a7-813c-43ff-9693-76670eba27d1 resources
+2026-12-22 05:02:12,880 WARNING [load_balance_proxy_server_example] Streaming from decoder <D1_DATA_IP>:7100 was cancelled; releasing request 7d5a5587-94f8-4309-9ca1-69566003bb99 resources
+2026-12-22 05:02:12,882 WARNING [load_balance_proxy_server_example] Streaming from decoder <D1_DATA_IP>:7103 was cancelled; releasing request f4a05496-81dd-4a32-88a3-3f83415e15d6 resources
+2026-12-22 05:02:12,883 WARNING [load_balance_proxy_server_example] Streaming from decoder <D0_DATA_IP>:7103 was cancelled; releasing request 404dfd74-751c-4b36-b3f6-7fcfff8b2188 resources
+2026-12-22 05:02:12,883 WARNING [load_balance_proxy_server_example] Streaming from decoder <D1_DATA_IP>:7100 was cancelled; releasing request 0bd8fa17-f6ff-479d-90ac-0bb4ec8bc020 resources
+2026-12-22 05:02:12,884 WARNING [load_balance_proxy_server_example] Streaming from decoder <D0_DATA_IP>:7102 was cancelled; releasing request 806ff3cf-40ec-4cda-85fe-71fa4c1d728e resources
+2026-12-22 05:02:12,884 WARNING [load_balance_proxy_server_example] Streaming from decoder <D1_DATA_IP>:7101 was cancelled; releasing request 798c608a-0844-47fe-a036-cbe01712afb9 resources
+2026-12-22 05:02:12,885 WARNING [load_balance_proxy_server_example] Streaming from decoder <D0_DATA_IP>:7101 was cancelled; releasing request 20b12779-a782-4995-9945-82ad6244846d resources
+2026-12-22 05:02:12,885 WARNING [load_balance_proxy_server_example] Streaming from decoder <D1_DATA_IP>:7101 was cancelled; releasing request 07eb1565-4d64-4bfb-a3e4-7ccb805f3005 resources
+2026-12-22 05:02:12,885 WARNING [load_balance_proxy_server_example] Streaming from decoder <D0_DATA_IP>:7102 was cancelled; releasing request f6ec1306-c825-4ba3-890b-4926c2507153 resources
+2026-12-22 05:02:12,885 WARNING [load_balance_proxy_server_example] Streaming from decoder <D0_DATA_IP>:7101 was cancelled; releasing request 0ceb62c5-00cc-4cd1-beb1-04b3b9724631 resources
+2026-12-22 05:02:12,885 WARNING [load_balance_proxy_server_example] Streaming from decoder <D1_DATA_IP>:7102 was cancelled; releasing request 1989538f-f9fe-4f7c-9be1-fddfa4b503fb resources
+2026-12-22 05:02:12,886 WARNING [load_balance_proxy_server_example] Streaming from decoder <D1_DATA_IP>:7103 was cancelled; releasing request 02adaff2-6b6c-40ee-b9da-93cb961bc1f8 resources
+2026-12-22 05:02:12,886 WARNING [load_balance_proxy_server_example] Streaming from decoder <D0_DATA_IP>:7102 was cancelled; releasing request ac8ad649-5260-4d74-a285-9813f36c5491 resources
+2026-12-22 05:02:12,887 WARNING [load_balance_proxy_server_example] Streaming from decoder <D1_DATA_IP>:7103 was cancelled; releasing request 38ec848d-24f5-4880-93be-fc9a5bc49131 resources
+2026-12-22 05:02:12,887 WARNING [load_balance_proxy_server_example] Streaming from decoder <D1_DATA_IP>:7100 was cancelled; releasing request dbeb2b55-5592-4783-8878-6332fbdac75c resources
+INFO:     <BENCH_DRIVER_IP>:57724 - "GET /version HTTP/1.1" 404 Not Found
+INFO:     <BENCH_DRIVER_IP>:57732 - "GET /v1/models HTTP/1.1" 404 Not Found

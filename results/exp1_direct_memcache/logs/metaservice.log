@@ -1,0 +1,8 @@
+2026-12-22 04:07:13.732624 INFO [181-181][MMC mmc_configuration.cpp:159 LoadFromFile] Loaded 4 config items:
+2026-12-22 04:07:13.732965 INFO [181-181][MMC mmc_configuration.cpp:167 LoadFromFile]   ock.mmc.log_level = error
+2026-12-22 04:07:13.732975 INFO [181-181][MMC mmc_configuration.cpp:167 LoadFromFile]   ock.mmc.meta_service_url = tcp://<P0_DATA_IP>:5000
+2026-12-22 04:07:13.732979 INFO [181-181][MMC mmc_configuration.cpp:167 LoadFromFile]   ock.mmc.meta_service.config_store_url = tcp://<P0_DATA_IP>:6000
+2026-12-22 04:07:13.732983 INFO [181-181][MMC mmc_configuration.cpp:167 LoadFromFile]   ock.mmc.meta_service.metrics_url = http://<P0_DATA_IP>:7000
+2026-12-22 04:07:13.732988 INFO [181-181][MMC mmc_configuration.cpp:783 ResolveAllUrlDomains] start resolving all URL domains.
+2026-12-22 04:07:13.733357 INFO [181-181][MMC mmc_meta_service_process.cpp:231 ResolveAllUrlDomains] start resolving all URL domains.
+Meta service log level 3, log path: /var/log/memcache_hybrid/logs/mmc-meta.log, audit log path: /var/log/memcache_hybrid/logs/mmc-meta-audit.log, log rotation file size: 20971520, log rotation file count: 50, log output target: 1
