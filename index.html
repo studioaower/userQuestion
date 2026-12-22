@@ -82,31 +82,31 @@
         </div>
       </article>
 
-      <!-- 案例 01：原来的 KV 亲和案例 -->
+      <!-- 案例 01：4 机 32 卡 1:1 复刻、KV 亲和剖析与两套严格单变量配置 -->
       <article class="case-card case-card-accent">
         <div>
           <div class="case-meta-row">
-            <span class="case-index-badge">案例 01 · 调度、两级缓存与真机实测交付</span>
-            <span class="case-date">共 10 章 · 含蓝区 11 组真机实测 &amp; 5 套交付配置</span>
+            <span class="case-index-badge">案例 01 · 4 机 32 卡 1:1 复刻与单变量配置交付</span>
+            <span class="case-date">共 10 章 · 1:1 复刻进行中 · 仅保留 2 套严格单变量配置</span>
           </div>
-          <h3>开启纯 HBM KV 亲和（叠加 MemCache 池化）后，为什么 TTFT 与命中率完全没变？</h3>
+          <h3>开启纯 HBM KV 亲和（叠加 MemCache 池化）后，为什么 TTFT 与命中率未达预期？</h3>
           <div class="case-env-pills">
-            <span class="env-pill">DeepSeek-V4.1-Flash</span>
-            <span class="env-pill">800I A2 (4机32卡) &amp; 蓝区 8×910B3</span>
-            <span class="env-pill">MindIE-Motor 3.3.0</span>
-            <span class="env-pill">AgentX 256K &amp; AISBench</span>
+            <span class="env-pill">DeepSeek-V4.1-Flash-1017-w8a8</span>
+            <span class="env-pill">4 机 32 卡 800I A2 (910B3 + 200G RoCE)</span>
+            <span class="env-pill">MindIE-Motor (RBG v0.8.0)</span>
+            <span class="env-pill">AISBench --mode agentx (256K)</span>
           </div>
           <p class="case-summary">
-            客户在单开 MemCache 池化基础上叠加开启纯 HBM KV 亲和，回放 1 小时流量发现初期指标无变化且近期测试出现 <code>TTFT Avg 4.76s</code> 波动；本手册从源码精算、现网四组实验破案到蓝区 8×910B3 真机冷启动实测与五套正式配置交付完成端到端闭环。
+            面向 4 机 32 卡昇腾 800I A2 生产环境（<code>P: DP2×TP8</code> / <code>D: DP8×TP2</code> + MemCache 池化），完整覆盖两级前缀缓存与亲和调度源码原理、客户现网四组对比破案、<strong>100% 1:1 复刻实验方案与对齐清单</strong>、<strong>两套严格单变量配置交付</strong>，以及基于公开数据集 <code>cc-traces-weka-062126-256k</code> 的 <code>AISBench --mode agentx</code> 全链路复现教程。
           </p>
           <ul class="case-highlights">
-            <li><strong>现网四组破案与调度账本还原：</strong>14 行调度账本零误差还原；揭示现网 <code>TTFT Avg 4.76s</code> 源于 <code>InProcess</code> 8 倍 DRAM 乘数引发 <code>TTFT P99 = 71.3s (7.7×)</code> 页回收毛刺，而 KV 亲和实际已净增 <code>+6.22&nbsp;pct (+535万 Token)</code> HBM 命中。</li>
-            <li><strong>蓝区 8×910B3 三代方案真机冷启动实测：</strong>对比「原生直拉池化基线」「MindIE-Motor 纯池化（对齐版 / 进阶调优最优版）」与「MindIE-Motor 纯 HBM KV 亲和（综合最优版 / 拓扑扩容旗舰版）」，实现 <strong><code>HBM 命中率 72.80% (+45.95&nbsp;pct)</code>、<code>跨 DP 抖动 0.00%</code>、<code>Warm TTFT P50 -27.6%</code>、<code>3.06×</code> 独立 HBM 容量</strong>。</li>
-            <li><strong>五套脱敏配置交付与 AgentX / AISBench 教程：</strong>内置 5 套经 <code>json.tool</code> 校验的折叠态一键复制配置方案（直链 <code>configs/</code>）以及 <code>AgentX</code> 256K 国内镜像离线下载、<code>AISBench</code> 多轮压测与 <code>/metrics</code> 增量命中率采样脚本。</li>
+            <li><strong>1:1 硬件与软件栈对齐表（已清退旧 8 卡数据）：</strong>逐项核对 4 机 32 卡 910B3 + 200G HCCN RoCE、官方 <code>1017-w8a8</code> 权重、双边 <code>libjemalloc2</code>、<code>MindIE-Motor</code> 12-10 基线与 RBG v0.8.0 的对齐与差异边界。</li>
+            <li><strong>仅保留 2 套严格单变量正式配置：</strong><code>configs/motor_memcache/</code> 与 <code>configs/motor_memcache_kv_affinity/</code>，<code>env.json</code> 和 <code>mmc-local-inprocess.conf</code> 字节级一致，<code>user_config.json</code> 仅 4 项 KV 亲和差异，内置折叠态一键复制与 Diff 审计表。</li>
+            <li><strong>公开可复现 <code>AISBench --mode agentx</code> 实操 SOP：</strong>提供双环境安装、<code>hf-mirror</code> 离线下载与 SHA-256 校验、<code>--batch-size 32 --agentx-duration 900</code> 实跑命令与 <code>/metrics</code> 增量采样脚本；三组实测完成后将全量回填数据与原始日志文件。</li>
           </ul>
         </div>
         <div class="case-card-footer">
-          <span class="case-chapters-count">含三代方案收益总表 · 五套一键复制配置 · 离线压测 SOP</span>
+          <span class="case-chapters-count">含 1:1 对齐清单 · 2 套单变量配置 · AgentX 256K 实操教程</span>
           <a href="kv-affinity.html" class="case-enter-btn">进入案例 01 手册 →</a>
         </div>
       </article>

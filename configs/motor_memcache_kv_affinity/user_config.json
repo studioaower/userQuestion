@@ -10,7 +10,6 @@
     "image_name": "swr.cn-south-1.myhuaweicloud.com/ascendhub/mindie-motor:3.2.0-vllm_ascend0.30.0-a2-ubuntu22.04-py3.12",
     "job_id": "mindie-motor",
     "hardware_type": "800I_A2",
-    "dshm_size": "512Gi",
     "weight_mount_path": "/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8",
     "deploy_mode": "rbg",
     "scheduling_queue": "default",
@@ -35,7 +34,7 @@
       "decode_scheduler_type": "load_balance",
       "kv_affinity": {
         "mode": "unified",
-        "load_weight": 1.0,
+        "load_weight": 0.3,
         "hit_rate_threshold": 0.05
       }
     }

@@ -75,11 +75,11 @@
         </a>
         <a href="#ch-9" class="nav-link" data-target="ch-9">
           <span class="step-num">第九章</span>
-          <span class="step-label">真机实测：现网四组破案、三代方案收益总表 &amp; 五套交付配置</span>
+          <span class="step-label">1:1 复刻计划、对齐表、三组实测与两套单变量配置</span>
         </a>
         <a href="#ch-10" class="nav-link" data-target="ch-10">
           <span class="step-num">第十章</span>
-          <span class="step-label">压测实战：AgentX / AISBench 下载与端到端复现教程</span>
+          <span class="step-label">压测复现：AISBench --mode agentx 256K 全流程教程</span>
         </a>
       </nav>
 
@@ -3218,15 +3218,15 @@ python3 aisbench_test.py \
 
 
       <!-- ================================================================= -->
-      <!-- 第九章：客户四组真实 AISBench 实验对比、蓝区 910B3 三代方案真机实测全景与五套正式配置方案交付 -->
+      <!-- 第九章：现网四组破案、4 机 32 卡 1:1 复刻实验方案与两套严格单变量配置交付 -->
       <!-- ================================================================= -->
       <section id="ch-9" class="doc-section">
         <div class="step-heading">
-          <span class="step-tag">第九章 · 现网四组破案、蓝区 8×910B3 三代方案真机实测与五套正式配置交付</span>
-          <h3>从 <code>TTFT P99 = 71.3s</code> 尾延迟悬崖破案，到蓝区真机三代方案冷启动实测（<code>HBM 72.80% / 跨 DP 抖动 0.00%</code>）与五套开箱交付配置</h3>
+          <span class="step-tag">第九章 · 现网四组破案、4 机 32 卡 1:1 复刻方案与两套严格单变量配置交付</span>
+          <h3>从现网四组对比破案，到 4 机 32 卡 800I A2 1:1 复刻对齐清单、三组冷启动实测计划与两套严格单变量配置</h3>
         </div>
         <p>
-          为了将前八章的工程推导落到 100% 可复现的真机证据上，本章完整呈现两部分实测闭环：第一部分（<code>9.1</code>）横向拆解客户在 4 机 32 卡 <code>800I A2</code> 上跑出的 <strong>4 组真实 1 小时 <code>AISBench</code> 压测全量指标</strong>；第二部分（<code>9.2</code>）公开我们在蓝区 <strong><code>8×昇腾 910B3 (64&nbsp;GiB) + 3 节点 192&nbsp;GiB MemCache</code></strong> 集群上严格按 <code>--epoch</code> 零串味冷启动完成的 <strong>「原生直拉池化基线」vs「MindIE-Motor 纯池化方案」vs「MindIE-Motor 纯 HBM KV 亲和方案（含 DP4 拓扑扩容）」全系列真机实测对比</strong>，并在 <code>9.3</code> 节提供可直接一键复制替换的 <strong>5 套正式交付配置方案</strong>。
+          为了彻底消除跨规模外推疑虑并交付 100% 可直接落地的单变量配置，本章完整呈现三部分内容：<code>9.1</code> 保留客户在 4 机 32 卡 <code>800I A2</code> 上的 4 组原始 <code>AISBench</code> 现场对比破案；<code>9.2</code> 公开本次 <strong>4 机 32 卡昇腾 800I A2 (910B3) 1:1 全量复刻实验方案、逐项对齐核查表与三组冷启动实测进度</strong>；<code>9.3</code> 交付精简后的 <strong>仅 2 套严格单变量正式配置（<code>configs/motor_memcache/</code> 与 <code>configs/motor_memcache_kv_affinity/</code>）</strong>及折叠态一键复制代码框。
         </p>
 
         <!-- 9.1 客户 4 组真实 AISBench 实验全量横向对比 -->
@@ -3410,1848 +3410,764 @@ python3 aisbench_test.py \
           </div>
         </div>
 
-        <!-- 9.2 蓝区 8×910B3 真机三代方案实测对比 -->
+        <!-- 9.2 4 机 32 卡 800I A2 1:1 复刻方案、对齐清单与三组冷启动对照 -->
         <div class="context-card">
-          <div class="context-kicker">实测闭环 2 / 3 · 三代方案最优收益对比总表 &amp; 蓝区 8×910B3 全量消融实测</div>
-          <h4>9.2 三代核心方案最优收益对比总表（原生直拉池化基线 vs MindIE-Motor 纯池化 vs MindIE-Motor 纯 HBM KV 亲和）</h4>
+          <div class="context-kicker">实测闭环 2 / 3 · 4 机 32 卡 800I A2 1:1 复刻对齐表与三组冷启动实验计划</div>
+          <h4>9.2 4 机 32 卡 <code>800I A2 (910B3)</code> 1:1 复刻环境对齐清单与三组实测对照（进行中）</h4>
 
-          <!-- 最醒目位置：三代方案最优收益对比总表 -->
-          <div class="kva-lead-note" style="margin-bottom: 0.85rem;">
-            <strong>🏆 核心结论先行（蓝区 8×昇腾 910B3 64&nbsp;GiB + 3 节点 192&nbsp;GiB MemCache 真机冷启动实测）：</strong><br />
-            1. <strong>对齐零劣化：</strong>校准 <code>InProcess</code> 8 段内存乘数后，<strong>MindIE-Motor 纯池化零劣化对齐版</strong>在单轮与多轮负载下均优于原生直拉池化基线（<code>AgentX TTFT P50 -3.8%</code>、<code>Warm TTFT P50 -10.6%</code>，单轮回放 <code>TTFT Avg -5.8%</code>）；进一步收敛批处理释放显存后，<strong>MindIE-Motor 纯池化进阶调优最优版</strong>将有效 HBM 容量扩大 <code>1.91×</code>、<code>TPOT P99 -21.0%</code>。<br />
-            2. <strong>亲和质变跃升：</strong>开启纯 HBM KV 亲和后，<strong>MindIE-Motor 纯 HBM KV 亲和综合最优版</strong>将多轮 HBM 命中率推高至 <strong><code>72.80% (+22.3&nbsp;pct)</code></strong>、跨 DP MemCache 抖动率直接降至 <strong><code>0.00%</code></strong>、总吞吐达全场最高（<code>23,717.1&nbsp;tok/s</code>）；在不加任何硬件卡的前提下重构 DP/TP 切分后，<strong>MindIE-Motor 纯 HBM KV 亲和拓扑扩容旗舰版</strong>将集群独立 HBM 容量扩大 <strong><code>3.06×</code></strong>，对比同拓扑无亲和（<code>26.85%</code>）净增 <strong><code>+45.95&nbsp;pct</code></strong> 命中率，<code>TTFT P50 (-26.8%)</code> 与 <code>Warm TTFT P50 (-27.6%)</code> 均创全场最低！
-          </div>
-
-          <div class="compare-table-wrap ab-table-wrap">
-            <table class="clean-table roi-matrix-table">
-              <thead>
-                <tr>
-                  <th style="width: 24%">正式方案名称</th>
-                  <th style="width: 11%">集群 HBM 容量</th>
-                  <th style="width: 16%">HBM 命中 / 池化抖动</th>
-                  <th style="width: 17%">TTFT P50 / Warm 均值<span class="cell-sub">(Δ vs 基线)</span></th>
-                  <th style="width: 20%">Warm P50 / 尾延迟<span class="cell-sub">(TPOT P99 · ITL Max)</span></th>
-                  <th style="width: 12%">AgentX 总吞吐</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td><strong>原生直拉池化基线</strong><span class="cell-sub"><code>vLLM-Ascend</code> 直拉 + <code>Standalone MemCache</code> + 代理负载均衡</span></td>
-                  <td><code>1.04M</code><span class="cell-sub">1.00×</span></td>
-                  <td>HBM: <code>57.29%</code><span class="cell-sub">抖动: 35.95% (343.8K)</span></td>
-                  <td>P50: <code>1,699.1&nbsp;ms</code><span class="cell-sub">Warm均: 1,601.7&nbsp;ms (基线)</span></td>
-                  <td>Warm P50: <code>1,671.6&nbsp;ms</code><span class="cell-sub">TPOT P99: 704.6 · ITL Max: 1,306.7</span></td>
-                  <td><code>22,992.5</code><span class="cell-sub">tok/s (基线)</span></td>
-                </tr>
-                <tr>
-                  <td><strong>MindIE-Motor 纯池化零劣化对齐版</strong><span class="cell-sub"><code>load_<wbr />balance</code> + <code>InProcess</code> 容量对齐 + <code>error</code> 日志</span></td>
-                  <td><code>1.04M</code><span class="cell-sub">1.00×</span></td>
-                  <td>HBM: <code>51.69%</code><span class="cell-sub">抖动: 42.90% (464.0K)</span></td>
-                  <td>P50: <code>1,634.4&nbsp;ms</code> (<strong>-3.8%</strong>)<span class="cell-sub">Warm均: 1,554.5&nbsp;ms (<strong>-2.9%</strong>)</span></td>
-                  <td>Warm P50: <code>1,493.9&nbsp;ms</code> (<strong>-10.6%</strong>)<span class="cell-sub">694.8 / 863.4&nbsp;ms (-33.9% Max)</span></td>
-                  <td><code>22,595.5</code><span class="cell-sub">tok/s</span></td>
-                </tr>
-                <tr>
-                  <td><strong>MindIE-Motor 纯池化进阶调优最优版</strong><span class="cell-sub"><code>load_<wbr />balance</code> + <code>gpu_<wbr />mem=<wbr />0.95</code> + 批处理收敛</span></td>
-                  <td><strong><code>1.98M</code></strong><span class="cell-sub"><strong>1.91×</strong></span></td>
-                  <td>HBM: <code>50.51%</code><span class="cell-sub">抖动: 44.19% (489.6K)</span></td>
-                  <td>P50: <code>1,467.6&nbsp;ms</code> (<strong>-13.6%</strong>)<span class="cell-sub">Warm均: 1,366.5&nbsp;ms (<strong>-14.7%</strong>)</span></td>
-                  <td>Warm P50: <code>1,381.1&nbsp;ms</code> (<strong>-17.4%</strong>)<span class="cell-sub"><strong>556.5 (-21.0%) / 707.7 (-45.8%)</strong></span></td>
-                  <td><code>23,543.0</code><span class="cell-sub">tok/s (+2.4%)</span></td>
-                </tr>
-                <tr class="highlight-tr">
-                  <td><strong>MindIE-Motor 纯 HBM KV 亲和综合最优版</strong><span class="cell-sub"><code>kv_<wbr />cache_<wbr />affinity</code> <code>lw=0.3</code> + <code>gpu_<wbr />mem=<wbr />0.95</code>，不改拓扑</span></td>
-                  <td><strong><code>1.98M</code></strong><span class="cell-sub"><strong>1.91×</strong></span></td>
-                  <td>HBM: <strong><code>72.80%</code></strong> (+22.3&nbsp;pct)<span class="cell-sub">抖动: <strong>0.00% (0 tok)</strong></span></td>
-                  <td>P50: <strong><code>1,315.8&nbsp;ms (-22.6%)</code></strong><span class="cell-sub">Warm均: <strong>1,265.2&nbsp;ms (-21.0%)</strong></span></td>
-                  <td>Warm P50: <strong><code>1,222.1&nbsp;ms (-26.9%)</code></strong><span class="cell-sub"><strong>554.3 (-21.3%) / 589.4 (-54.9%)</strong></span></td>
-                  <td><strong><code>23,717.1</code></strong><span class="cell-sub"><strong>+3.2% (最高)</strong></span></td>
-                </tr>
-                <tr class="highlight-tr">
-                  <td><strong>MindIE-Motor 纯 HBM KV 亲和拓扑扩容旗舰版</strong><span class="cell-sub"><code>DP4×TP2</code> / 客户 <code>DP4×TP4</code> + <code>0.96</code> + <code>lw=0.3</code></span></td>
-                  <td><strong><code>3.17M</code></strong><span class="cell-sub"><strong>3.06×</strong></span></td>
-                  <td>HBM: <strong><code>72.80%</code></strong> (+45.95&nbsp;pct vs 26.85%)<span class="cell-sub">抖动: <strong>0.00% (0 tok)</strong></span></td>
-                  <td>P50: <strong><code>1,244.2&nbsp;ms (-26.8% 最低)</code></strong><span class="cell-sub">Warm均: <strong>1,218.5&nbsp;ms (-23.9% 最低)</strong></span></td>
-                  <td>Warm P50: <strong><code>1,209.7&nbsp;ms (-27.6% 最低)</code></strong><span class="cell-sub">626.9 / 930.2&nbsp;ms</span></td>
-                  <td><code>23,593.8</code><span class="cell-sub">tok/s (+2.6%)</span></td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <!-- 纯 HTML/CSS 可视化四维对比图 9.2 -->
-          <div class="kva-viz-box">
-            <span class="kva-viz-kicker">图解 9.2 · 蓝区真机实测四大核心指标可视化对比</span>
-            <h5 class="kva-viz-title">为什么“扩 DP 释放 3.06× HBM 容量”必须与“纯 HBM KV 亲和”绑定交付？看懂这 4 组实测对比条</h5>
-            <div class="viz-guide">
-              <div class="viz-guide-row"><span class="viz-guide-tag">主要看什么</span><span>重点盯住第 ①、② 组中<strong>红色条（扩容至 4 独立池但不开亲和）与绿色条（开启纯 HBM 亲和）</strong>的剧烈反差：HBM 命中率从 <code>26.85%</code> 跃升至 <strong><code>72.80% (+45.95&nbsp;pct)</code></strong>，跨 DP 池化重复拉取抖动从 <code>60.97% (998.5K)</code> 直接归零为 <strong><code>0.00%</code></strong>；再看第 ③ 组热态首响 <code>Warm TTFT P50</code> 从 <code>1,671.6&nbsp;ms</code> 压降至 <strong><code>1,209.7&nbsp;ms (-27.6%)</code></strong>。</span></div>
-              <div class="viz-guide-row"><span class="viz-guide-tag is-summary">一句话总结</span><span>真机冷启动实测证明：校准 <code>InProcess</code> 容量可实现纯池化零劣化超越直拉基线，而“DP 拓扑扩容（<code>3.06×</code> HBM 容量）+ 纯 HBM KV 亲和（<code>lw=0.3</code>）”能让多轮会话 100% 锁卡零抖动，夺得最低首字延迟与最高总吞吐。</span></div>
-            </div>
-
-            <div class="kva-bar-group">
-              <div class="kva-bar-row">
-                <div class="kva-bar-caption">
-                  <span>① 本地 HBM 命中率（越高越好）：<code>DP=4</code> 不开亲和随机撞卡率暴跌至 <code>26.85%</code>，开启亲和瞬间拉满 <code>72.80%</code>！</span>
-                  <span style="color: var(--ok)">+45.95&nbsp;pct 净跃升</span>
-                </div>
-                <div style="font-size: 0.8rem; margin-bottom: 0.25rem;">扩容拓扑无亲和对照版（4 独立池 + <code>load_balance</code>）：<strong>26.85%</strong>（多轮会话被随机撒在 4 个 DP 上重复缓存）</div>
-                <div class="kva-seg-track" style="min-height: 22px; margin-bottom: 0.45rem;"><div class="kva-seg kva-seg-blind" style="width: 26.85%">26.85%</div></div>
-                <div style="font-size: 0.8rem; margin-bottom: 0.25rem;">MindIE-Motor 纯池化零劣化对齐版（2 独立池 + <code>load_balance</code>）：<strong>51.69%</strong></div>
-                <div class="kva-seg-track" style="min-height: 22px; margin-bottom: 0.45rem;"><div class="kva-seg kva-seg-pool" style="width: 51.69%">51.69%</div></div>
-                <div style="font-size: 0.8rem; margin-bottom: 0.25rem;">MindIE-Motor 纯 HBM KV 亲和综合最优版 &amp; 拓扑扩容旗舰版（<code>lw=0.3</code>）：<strong>72.80%（逼近 4 轮会话扣除首轮冷启动的理论上限！）</strong></div>
-                <div class="kva-seg-track" style="min-height: 22px;"><div class="kva-seg kva-seg-hbm" style="width: 72.80%">72.80% (会话 100% 锁卡命中)</div></div>
-              </div>
-
-              <div class="kva-bar-row">
-                <div class="kva-bar-caption">
-                  <span>② 跨 DP MemCache 重复拉取抖动率 Bounce%（越低越好）：亲和路由彻底消除近百万 Token 的跨节点主机内存回拉！</span>
-                  <span style="color: var(--ok)">60.97% → 0.00% (清零!)</span>
-                </div>
-                <div style="font-size: 0.8rem; margin-bottom: 0.25rem;">扩容拓扑无亲和对照版：<strong>60.97%（998.5K Tokens 跨网从 DRAM 池回拉写入 HBM）</strong></div>
-                <div class="kva-seg-track" style="min-height: 22px; margin-bottom: 0.45rem;"><div class="kva-seg kva-seg-blind" style="width: 60.97%">60.97% (998.5K 跨 DP 抖动)</div></div>
-                <div style="font-size: 0.8rem; margin-bottom: 0.25rem;">MindIE-Motor 纯池化零劣化对齐版：<strong>42.90%（464.0K Tokens 跨 DP 抖动）</strong></div>
-                <div class="kva-seg-track" style="min-height: 22px; margin-bottom: 0.45rem;"><div class="kva-seg kva-seg-pool" style="width: 42.90%">42.90% (464.0K)</div></div>
-                <div style="font-size: 0.8rem; margin-bottom: 0.25rem;">MindIE-Motor 纯 HBM KV 亲和全系方案（起步版 / 综合最优版 / 拓扑扩容旗舰版）：<strong>0.00%（0 Tokens 跨 DP 抖动，第 2~4 轮 100% 原地 HBM 命中！）</strong></div>
-                <div class="kva-seg-track" style="min-height: 22px;"><div class="kva-seg kva-seg-hbm" style="width: 3%">0%</div></div>
-              </div>
-
-              <div class="kva-bar-row">
-                <div class="kva-bar-caption">
-                  <span>③ 多轮热态首响中位数 <code>Warm TTFT P50 (T2–T4)</code> &amp; 同卡数集群有效 HBM 容量（<code>1.04M → 3.17M</code>）</span>
-                  <span style="color: var(--primary)">Warm TTFT P50 -27.6% · 容量 3.06×</span>
-                </div>
-                <div style="font-size: 0.8rem; margin-bottom: 0.25rem;">原生直拉池化基线（容量 <code>1.04M</code>）：<code>Warm TTFT P50 = <strong>1,671.6&nbsp;ms</strong></code></div>
-                <div class="kva-seg-track" style="min-height: 22px; margin-bottom: 0.45rem;"><div class="kva-seg kva-seg-weight" style="width: 100%">1,671.6&nbsp;ms (HBM 容量 1.04M)</div></div>
-                <div style="font-size: 0.8rem; margin-bottom: 0.25rem;">MindIE-Motor 纯池化零劣化对齐版（容量 <code>1.04M</code>）：<code>Warm TTFT P50 = <strong>1,493.9&nbsp;ms (-10.6%)</strong></code></div>
-                <div class="kva-seg-track" style="min-height: 22px; margin-bottom: 0.45rem;"><div class="kva-seg kva-seg-pool" style="width: 89.4%">1,493.9&nbsp;ms (零劣化超越直拉!)</div></div>
-                <div style="font-size: 0.8rem; margin-bottom: 0.25rem;">MindIE-Motor 纯 HBM KV 亲和综合最优版（容量 <code>1.98M, 1.91×</code>）：<code>Warm TTFT P50 = <strong>1,222.1&nbsp;ms (-26.9%)</strong></code></div>
-                <div class="kva-seg-track" style="min-height: 22px; margin-bottom: 0.45rem;"><div class="kva-seg kva-seg-compute" style="width: 73.1%">1,222.1&nbsp;ms (HBM 容量 1.98M · 总吞吐最高 23,717&nbsp;tok/s)</div></div>
-                <div style="font-size: 0.8rem; margin-bottom: 0.25rem;">MindIE-Motor 纯 HBM KV 亲和拓扑扩容旗舰版（容量 <strong><code>3.17M, 3.06×</code></strong>）：<code>Warm TTFT P50 = <strong>1,209.7&nbsp;ms (-27.6% 全场最低)</strong></code>，<code>Warm TTFT P99 = <strong>1,854.0&nbsp;ms (全场最低)</strong></code></div>
-                <div class="kva-seg-track" style="min-height: 22px;"><div class="kva-seg kva-seg-hbm" style="width: 72.4%">1,209.7&nbsp;ms (HBM 容量 3.17M [3.06x] · TTFT P50 1,244.2&nbsp;ms 全场最低!)</div></div>
-              </div>
-            </div>
-          </div>
-
-          <div class="sub-box" style="margin-bottom: 1rem;">
-            <strong>🔬 实验硬件环境与零串味冷启动控制（100% 透明披露）：</strong>
-            <ul class="eng-list compact-eng-list">
-              <li><strong>硬件与模型同构性：</strong>蓝区验证集群采用 <code>100GbE host_tcp</code> 网络（未预配跨机 ADXL RoCE），因此在 <strong><code>8×昇腾 910B3 (64&nbsp;GiB 全互联 HCCS) + 3 节点 192&nbsp;GiB MemCache (AscendStoreConnector)</code></strong> 上运行同架构 <code>DeepSeek-V4.1-Flash-1017-w4a8</code>（完整保留 MoE + MLA <code>H_kv=1</code> + Engram CPU Offload，<code>block_size=128</code>，<code>vllm-ascend v0.34.0</code>，Union <code>DP2×TP4 → DP4×TP2</code>），1:1 隔离复现 <strong>Prefill 本地 HBM 缓存、MemCache 池化、<code>InProcess</code> 8 段乘数效应以及 Motor <code>Coordinator + kv-conductor</code> 纯 HBM 亲和路由链路</strong>。</li>
-              <li><strong>数学级 <code>0%</code> 串味冷启动隔离：</strong>每一轮实验均在 Prompt 第 0 字节注入唯一等宽 <code>--epoch</code> 盐值前缀，从块哈希根源上保证相邻两轮实验之间在 NPU HBM 与三节点 MemCache 中 <strong><code>0%</code> 跨轮缓存残留污染</strong>。</li>
-              <li><strong>双负载交叉验证：</strong>① <strong>Workload B（<code>AgentX</code> 多轮高复用负载）</strong>：48 并发会话 × 4 轮 = <code>192</code> 请求（并发 <code>16</code>，每会话独有 <code>10,240</code> 词代码仓上下文 + 每轮新增 <code>512</code> 词，总输入 <code>2,238,930</code> 词，活跃工作集 <code>~550K</code> 词超过单 DP <code>518K</code> HBM，跨 DP 重复缓存即触发挤出）；② <strong>Workload A（客户单轮回放镜像）</strong>：<code>128</code> 请求（并发 <code>16</code>，70% 共享 <code>1,407</code> 词系统提示词 + <code>2K~16K</code> 混合长尾，总输入 <code>776,917</code> 词）。全部实验 <strong>100% 请求成功（0 失败）</strong>。</li>
+          <div class="sub-box" style="border-left: 4px solid var(--warn, #d97706); background: rgba(217, 119, 6, 0.06);">
+            <strong>⏳ 实验进度实时公告（更新于 2026-12-21 PST）：</strong><br />
+            当前正在 <strong>4 机 32 卡昇腾 800I A2 (910B3) + 200G HCCN RoCE v2</strong> 集群执行全量 1:1 复刻（历史非 1:1 缩比数据已全部清理）：
+            <ul class="eng-list compact-eng-list" style="margin-top: 0.4rem;">
+              <li>✅ <strong>已完成：</strong>4 机 32 卡无争抢独占锁定；200G HCCN 跨机 RoCE 连通性验证（0.045–0.108&nbsp;ms 零丢包）；双边 <code>libjemalloc2</code> 镜像构建与全节点分发（直拉 <code>vllm-ascend:v0.30.0-jemalloc</code> + Motor <code>d9183c8f-jemalloc</code>）；RBG v0.8.0 + Volcano 安装及 Exp 2 / Exp 3 <code>deploy.py --dry-run</code> 双双通过；独立无卡压测机 <code>AISBench (master) --mode agentx</code> + <code>agentx-harness==1.0.13</code> + <code>cc-traces-weka-062126-256k</code> SHA-256 核验与 <code>--dry-run</code> 通过。</li>
+              <li>🔄 <strong>正在进行：</strong>官方权重 <code>Eco-Tech/DeepSeek-V4.1-Flash-1017-w8a8</code>（152 文件 / 727.81&nbsp;GiB，逐文件 SHA-256 校验）高速拉取中，完成后立即按冷启动顺序依次执行 <strong>Exp 1 → Exp 2 → Exp 3</strong>（每组 <code>--batch-size 32 --agentx-duration 900</code>）。</li>
+              <li>📦 <strong>现场保留承诺：</strong>三组跑完后，所有脱敏后的完整 <code>ais_bench</code> 结果文件（<code>agentx_summary.json/csv</code>、<code>profile_export_aiperf.json/csv</code>、<code>manifest.json</code>、<code>execution_plan.redacted.json</code>）、精确命令、P0/P1 <code>/metrics</code> 增量数据与关键日志将统一上传至仓库 <a href="https://github.com/studioaower/userQuestion/tree/main/results" target="_blank" rel="noopener" style="color: var(--primary);"><code>results/</code> ↗</a> 并回填本页表格与图表。</li>
             </ul>
           </div>
 
-          <h5>表 9.2B：Workload B（<code>AgentX</code> 多轮高复用，<code>192/192</code> 成功）全量 11 组消融实测明细表</h5>
+          <h5 style="margin-top: 1.15rem;">① 1:1 复刻环境逐项对齐核查表（明确标出已对齐项与透明差异边界）</h5>
           <div class="compare-table-wrap ab-table-wrap">
-            <table class="clean-table mono-table">
-              <thead>
-                <tr>
-                  <th style="width: 24%">正式方案名称 &amp; 核心参数</th>
-                  <th style="width: 10%">集群 HBM</th>
-                  <th style="width: 17%">TTFT<span class="cell-sub">Avg / P50 / P99 (ms)</span></th>
-                  <th style="width: 17%">Warm TTFT (T2–T4)<span class="cell-sub">Avg / P50 / P99 (ms)</span></th>
-                  <th style="width: 14%">HBM 命中 / 池化抖动</th>
-                  <th style="width: 18%">总吞吐 · TPOT · E2EL<span class="cell-sub">(Avg / P99 ms)</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td><strong>原生直拉池化基线</strong><span class="cell-sub">原生 <code>vllm serve</code> DP2×TP4 <code>0.90</code> + Standalone <code>3×64GB</code> + 最小堆代理</span></td>
-                  <td>1.04M<span class="cell-sub">9.86&nbsp;GiB/卡</span></td>
-                  <td>Avg: 2,292.8<span class="cell-sub">P50: 1,699.1 · P99: 10,754.9</span></td>
-                  <td>Avg: 1,601.7<span class="cell-sub">P50: 1,671.6 · P99: 1,983.3</span></td>
-                  <td>HBM: 57.29%<span class="cell-sub">抖动: 35.95% (343.8K)</span></td>
-                  <td><strong>22,992.5&nbsp;tok/s</strong><span class="cell-sub">TPOT: 359.6/704.6 · E2EL: 7,686.5/<wbr />19,848.3</span></td>
-                </tr>
-                <tr>
-                  <td><strong>MindIE-Motor 纯池化网关隔离对照版</strong><span class="cell-sub">Motor <code>load_<wbr />balance (w=4)</code> 接同一套 Standalone 引擎</span></td>
-                  <td>1.04M<span class="cell-sub">1.00×</span></td>
-                  <td>Avg: 2,344.2<span class="cell-sub">P50: 1,752.5 · P99: 10,803.4</span></td>
-                  <td>Avg: 1,669.8<span class="cell-sub">P50: 1,704.5 · P99: 2,016.4</span></td>
-                  <td>HBM: 52.10%<span class="cell-sub">抖动: 42.51% (455.9K)</span></td>
-                  <td>22,637.8&nbsp;tok/s<span class="cell-sub">TPOT: 362.3/705.8 · E2EL: 7,778.5/<wbr />19,894.1</span></td>
-                </tr>
-                <tr>
-                  <td><strong>MindIE-Motor 纯池化未缩放踩坑复现版</strong><span class="cell-sub">未缩放 <code>InProcess 64GB×8=512GB</code> + <code>info</code> + 孤儿 <code>kv-events</code> + <code>w=1</code></span></td>
-                  <td>1.04M<span class="cell-sub">1.00×</span></td>
-                  <td>Avg: 2,340.7<span class="cell-sub">P50: 1,800.8 · P99: 10,613.0</span></td>
-                  <td>Avg: 1,684.3<span class="cell-sub">1,635.6 / <strong>2,662.7 (+34.3%!)</strong></span></td>
-                  <td>HBM: 51.85%<span class="cell-sub">抖动: 42.79% (461.3K)</span></td>
-                  <td>22,044.7&nbsp;tok/s (-4.1%)<span class="cell-sub"><strong>TPOT: 376.1 (+16.5)</strong>/693.8 · E2EL: 7,981.4/<wbr />19,617.3</span></td>
-                </tr>
-                <tr class="highlight-tr">
-                  <td><strong>MindIE-Motor 纯池化零劣化对齐版</strong><span class="cell-sub"><code>load_<wbr />balance (w=4, 关 kv-events)</code> + 对齐 <code>InProcess 8GB×8=64GB</code> + <code>error</code></span></td>
-                  <td>1.04M<span class="cell-sub">1.00×</span></td>
-                  <td><strong>Avg: 2,240.7 (-2.3%)</strong><span class="cell-sub">P50: 1,634.4 (-3.8%) · P99: 10,600.9</span></td>
-                  <td><strong>Avg: 1,554.5 (-2.9%)</strong><span class="cell-sub">P50: 1,493.9 · P99: 2,281.8</span></td>
-                  <td>HBM: 51.69%<span class="cell-sub">抖动: 42.90% (464.0K)</span></td>
-                  <td>22,595.5&nbsp;tok/s<span class="cell-sub">TPOT: 366.5/694.8 · E2EL: 7,738.1/<wbr />19,593.2</span></td>
-                </tr>
-                <tr>
-                  <td><strong>MindIE-Motor 纯池化进阶调优最优版</strong><span class="cell-sub"><code>load_<wbr />balance</code> + DP2×TP4 <strong><code>gpu_<wbr />mem=<wbr />0.95, batched=<wbr />4096, seqs=32</code></strong></span></td>
-                  <td><strong>1.98M</strong><span class="cell-sub">1.91× (13.96G)</span></td>
-                  <td>Avg: 2,193.1 (-4.3%)<span class="cell-sub">P50: 1,467.6 (-13.6%) · P99: 11,087.5</span></td>
-                  <td>Avg: 1,366.5 (-14.7%)<span class="cell-sub">P50: 1,381.1 · P99: 1,944.2</span></td>
-                  <td>HBM: 50.51%<span class="cell-sub">抖动: 44.19% (489.6K)</span></td>
-                  <td>23,543.0&nbsp;tok/s (+2.4%)<span class="cell-sub"><strong>TPOT: 346.3/556.5 (-21%!)</strong> · E2EL: 7,387.3/<wbr />19,356.2</span></td>
-                </tr>
-                <tr>
-                  <td><strong>MindIE-Motor 纯 HBM KV 亲和稳健起步版</strong><span class="cell-sub">基线 DP2×TP4 <code>0.90</code> + <code>kv_<wbr />cache_<wbr />affinity (lw=1.0)</code></span></td>
-                  <td>1.04M<span class="cell-sub">1.00×</span></td>
-                  <td>Avg: 2,119.6<span class="cell-sub">P50: 1,378.9 · P99: 11,536.2</span></td>
-                  <td>Avg: 1,288.6<span class="cell-sub">P50: 1,289.8 · P99: 2,007.9</span></td>
-                  <td><strong>HBM: 72.80% (+21.1)</strong><span class="cell-sub"><strong>抖动: 0.00% (0)</strong></span></td>
-                  <td>22,780.4&nbsp;tok/s<span class="cell-sub">TPOT: 372.1/738.6 · E2EL: 7,700.9/<wbr />21,244.5</span></td>
-                </tr>
-                <tr>
-                  <td><strong>MindIE-Motor 纯 HBM KV 亲和甜点权重消融版</strong><span class="cell-sub">基线 DP2×TP4 <code>0.90</code> + <code>kv_<wbr />cache_<wbr />affinity</code> (<strong><code>lw=0.3</code></strong>)</span></td>
-                  <td>1.04M<span class="cell-sub">1.00×</span></td>
-                  <td><strong>Avg: 2,040.0 (-11.0%)</strong><span class="cell-sub"><strong>P50: 1,337.8 (-21.3%)</strong> · P99: 10,648.1</span></td>
-                  <td>Avg: 1,282.3 (-19.9%)<span class="cell-sub">P50: 1,218.2 · P99: 2,153.1</span></td>
-                  <td><strong>HBM: 72.80%</strong><span class="cell-sub"><strong>抖动: 0.00% (0)</strong></span></td>
-                  <td>23,301.4&nbsp;tok/s<span class="cell-sub">TPOT: 364.0/698.7 · E2EL: 7,500.6/<wbr />19,618.9</span></td>
-                </tr>
-                <tr>
-                  <td><strong>MindIE-Motor 纯 HBM KV 亲和低权重消融版</strong><span class="cell-sub">基线 DP2×TP4 <code>0.90</code> + <code>kv_<wbr />cache_<wbr />affinity (lw=0.1)</code></span></td>
-                  <td>1.04M<span class="cell-sub">1.00×</span></td>
-                  <td>Avg: 2,072.9<span class="cell-sub">P50: 1,495.2 · P99: 10,654.8</span></td>
-                  <td>Avg: 1,326.2<span class="cell-sub">P50: 1,342.7 · P99: 1,858.8</span></td>
-                  <td>HBM: 72.80%<span class="cell-sub">抖动: 0.00% (0)</span></td>
-                  <td>23,305.2&nbsp;tok/s<span class="cell-sub">TPOT: 363.3/699.3 · E2EL: 7,522.9/<wbr />19,609.2</span></td>
-                </tr>
-                <tr class="highlight-tr">
-                  <td><strong>MindIE-Motor 纯 HBM KV 亲和综合最优版</strong><span class="cell-sub">调优 DP2×TP4 <code>0.95/<wbr />4096/<wbr />32</code> + <code>kv_<wbr />cache_<wbr />affinity (lw=0.3)</code></span></td>
-                  <td><strong>1.98M</strong><span class="cell-sub"><strong>1.91×</strong></span></td>
-                  <td>Avg: 2,104.7 (-8.2%)<span class="cell-sub"><strong>P50: 1,315.8 (-22.6%)</strong> · P99: 10,883.1</span></td>
-                  <td>Avg: 1,265.2 (-21.0%)<span class="cell-sub">P50: 1,222.1 · P99: 1,949.8</span></td>
-                  <td><strong>HBM: 72.80% (+22.3)</strong><span class="cell-sub"><strong>抖动: 0.00% (0)</strong></span></td>
-                  <td><strong>23,717.1&nbsp;tok/s (最高)</strong><span class="cell-sub"><strong>TPOT: 347.7/554.3 · E2EL: 7,320.2/<wbr />19,158.7</strong></span></td>
-                </tr>
-                <tr>
-                  <td><strong>扩容拓扑无亲和对照版</strong><span class="cell-sub"><strong>DP4×TP2 <code>0.96/<wbr />4096/<wbr />16</code> 不开亲和 (<code>load_<wbr />balance</code>)</strong></span></td>
-                  <td><strong>3.17M</strong><span class="cell-sub"><strong>3.06×!</strong></span></td>
-                  <td>Avg: 2,272.9<span class="cell-sub">P50: 1,563.2 · P99: 9,706.1</span></td>
-                  <td>Avg: 1,421.8<span class="cell-sub">P50: 1,468.5 · P99: 2,269.1</span></td>
-                  <td><strong>HBM: 26.85% (崩溃!)</strong><span class="cell-sub"><strong>抖动: 60.97% (998.5K!)</strong></span></td>
-                  <td>23,362.1&nbsp;tok/s<span class="cell-sub">TPOT: 351.0/599.4 · E2EL: 7,538.1/<wbr />17,275.3</span></td>
-                </tr>
-                <tr class="highlight-tr">
-                  <td><strong>MindIE-Motor 纯 HBM KV 亲和拓扑扩容旗舰版</strong><span class="cell-sub"><strong>DP4×TP2 <code>0.96/<wbr />4096/<wbr />16</code> (4 独立池) + <code>kv_<wbr />cache_<wbr />affinity (lw=0.3)</code></strong></span></td>
-                  <td><strong>3.17M</strong><span class="cell-sub"><strong>3.06×!</strong></span></td>
-                  <td>Avg: 2,197.4<span class="cell-sub"><strong>P50: 1,244.2 (-26.8% 最低!)</strong> · 10,326.8</span></td>
-                  <td><strong>Avg: 1,218.5 (-23.9% 最低!)</strong><span class="cell-sub"><strong>1,209.7 / 1,854.0 (全场最低!)</strong></span></td>
-                  <td><strong>HBM: 72.80% (+45.95)</strong><span class="cell-sub"><strong>抖动: 0.00% (0!)</strong></span></td>
-                  <td>23,593.8&nbsp;tok/s<span class="cell-sub">TPOT: 351.0/626.9 · E2EL: 7,462.1/<wbr />18,503.3</span></td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <h5>表 9.2C：Workload A（客户单轮回放镜像 <code>customer_replay</code>，<code>128/128</code> 成功）实测对比与客观选型边界</h5>
-          <div class="compare-table-wrap ab-table-wrap">
-            <table class="clean-table mono-table">
-              <thead>
-                <tr>
-                  <th style="width: 28%">正式方案名称</th>
-                  <th style="width: 22%">TTFT (Avg / P50 / P99)</th>
-                  <th style="width: 12%">ITL Max</th>
-                  <th style="width: 13%">E2EL Avg</th>
-                  <th style="width: 13%">HBM / 池化命中</th>
-                  <th style="width: 12%">总吞吐</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td><strong>原生直拉池化基线</strong></td>
-                  <td>Avg: 2,658.7&nbsp;ms<span class="cell-sub">P50: 2,423.4 · P99: 6,369.5&nbsp;ms</span></td>
-                  <td>856.2&nbsp;ms</td>
-                  <td>14,281.1&nbsp;ms</td>
-                  <td>HBM: 17.32%<span class="cell-sub">池化: 0.48%</span></td>
-                  <td>6,716.0&nbsp;tok/s</td>
-                </tr>
-                <tr>
-                  <td><strong>MindIE-Motor 纯池化网关隔离对照版</strong></td>
-                  <td>Avg: 2,590.6&nbsp;ms (-2.6%)<span class="cell-sub">P50: 2,220.0 · P99: 5,769.3&nbsp;ms</span></td>
-                  <td>877.1&nbsp;ms</td>
-                  <td>14,318.2&nbsp;ms</td>
-                  <td>HBM: 17.32%<span class="cell-sub">池化: 0.48%</span></td>
-                  <td>6,703.4&nbsp;tok/s</td>
-                </tr>
-                <tr>
-                  <td><strong>MindIE-Motor 纯池化未缩放踩坑复现版</strong></td>
-                  <td>Avg: 2,644.4&nbsp;ms<span class="cell-sub">2,232.9 / <strong>P99: 7,365.9 (+15.6%!)</strong></span></td>
-                  <td><strong>2,078.4&nbsp;ms</strong><span class="cell-sub">2.4× 劣化!</span></td>
-                  <td>14,309.9&nbsp;ms</td>
-                  <td>HBM: 17.32%<span class="cell-sub">池化: 0.48%</span></td>
-                  <td>6,701.1&nbsp;tok/s</td>
-                </tr>
-                <tr class="highlight-tr">
-                  <td><strong>MindIE-Motor 纯池化零劣化对齐版</strong></td>
-                  <td><strong>Avg: 2,503.4&nbsp;ms (-5.8%)</strong><span class="cell-sub">P50: 2,233.4 · P99: 6,376.8 (+0.1%)</span></td>
-                  <td>893.6&nbsp;ms</td>
-                  <td>14,196.1&nbsp;ms</td>
-                  <td>HBM: 17.32%<span class="cell-sub">池化: 0.48%</span></td>
-                  <td>6,740.4&nbsp;tok/s</td>
-                </tr>
-                <tr>
-                  <td><strong>MindIE-Motor 纯 HBM KV 亲和稳健起步版</strong></td>
-                  <td>—<span class="cell-sub">验证端到端基线</span></td>
-                  <td>1,794.4&nbsp;ms</td>
-                  <td>14,096.6&nbsp;ms</td>
-                  <td>HBM: 17.51%<span class="cell-sub">池化: 0.24%</span></td>
-                  <td>—</td>
-                </tr>
-                <tr class="highlight-tr">
-                  <td><strong>MindIE-Motor 纯 HBM KV 亲和综合最优版</strong></td>
-                  <td><strong>Avg: 2,452.3&nbsp;ms (-7.8% 最低)</strong><span class="cell-sub"><strong>P50: 2,209.1</strong> · P99: 6,271.3&nbsp;ms</span></td>
-                  <td><strong>623.9&nbsp;ms</strong><span class="cell-sub">全场最低</span></td>
-                  <td><strong>13,573.5&nbsp;ms</strong><span class="cell-sub">-5.0%</span></td>
-                  <td>HBM: 17.51%<span class="cell-sub">池化: 0.24%</span></td>
-                  <td><strong>7,006.1&nbsp;tok/s</strong><span class="cell-sub">+4.3%</span></td>
-                </tr>
-                <tr>
-                  <td><strong>MindIE-Motor 纯 HBM KV 亲和拓扑扩容旗舰版</strong><span class="cell-sub"><code>DP4×TP2</code> 单轮冷算 TP=2 折中</span></td>
-                  <td>Avg: 2,782.7&nbsp;ms (+4.7%)<span class="cell-sub">P50: 2,439.7 · P99: 5,923.7&nbsp;ms</span></td>
-                  <td>1,080.3&nbsp;ms</td>
-                  <td>15,508.1&nbsp;ms</td>
-                  <td>HBM: 17.15%<span class="cell-sub">池化: 0.24%</span></td>
-                  <td>6,153.2&nbsp;tok/s</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p style="font-size: 0.89rem; margin-bottom: 0.9rem;">
-            <strong>💡 客观选型边界说明：</strong>表 9.2C 清晰印证：① <strong>MindIE-Motor 纯池化零劣化对齐版</strong>在单轮回放上较原生直拉池化基线零劣化且略快 <code>-5.8%</code>；② <strong>MindIE-Motor 纯 HBM KV 亲和综合最优版</strong>是单轮与多轮兼顾的“全能主力推荐”（单轮 TTFT <code>-7.8%</code>、多轮 HBM 命中 <code>72.80%</code> 且吞吐全场第一）；③ <strong>MindIE-Motor 纯 HBM KV 亲和拓扑扩容旗舰版</strong>将 TP 减半换取 <code>3.06×</code> 独立 HBM 容量，在重度多轮 Agent 高复用下首响全场最低，但在纯单轮超长冷提示硬算时单请求并行算力减半会有约 <code>+4.7%</code> 的冷算折中（客户生产 4 机 32 卡上对应 <code>DP4×TP4</code>，单请求仍享有 4 卡 TP 算力，折中更小）。
-          </p>
-
-          <!-- 3 大真机实测踩坑发现 -->
-          <h5>🚨 蓝区真机实测锤死的 3 大生产踩坑预警（上现网前必查！）</h5>
-          <div class="md-pitfall-grid">
-            <div class="md-pitfall-card">
-              <span class="badge-inline badge-err">真机实证坑 01 · MetaService 注册表实锤</span>
-              <h5><code>InProcess</code> 模式下 8 卡节点注册 8 个独立 Segment（8 倍 DRAM 乘数！）</h5>
-              <div>
-                在 <code>800I_A2</code> 上 Motor 强制以 <code>InProcess</code> 模式运行 MemCache，<strong>每张 NPU 卡的 vLLM Worker 进程都会独立向 MetaService 申请并注册一份 <code>dram.size</code></strong>。蓝区 8 卡机器实测注册了 8 个独立 DRAM Segment！因此客户单机若想对齐直拉 <code>Standalone 100GB</code>，<code>mmc-local-inprocess.conf</code> 必须填 <strong><code>dram.size = 12GB</code>（<code>12GB × 8 = 96GB/机</code>）</strong>，绝不可照抄 <code>100GB</code>（否则单机暴涨至 <code>800GB</code> 引发 <code>71.3s</code> P99 卡顿）！
-              </div>
-            </div>
-
-            <div class="md-pitfall-card">
-              <span class="badge-inline badge-err">真机实证坑 02 · ZMQ 端口防双重偏移</span>
-              <h5><code>vllm serve</code> 自动对 <code>kv-events</code> 端口加 <code>+ dp_rank</code>，严禁手动偏移！</h5>
-              <div>
-                <code>vllm serve</code> 解析 <code>kv-events-config.endpoint</code> 时会自动将基准端口号加上 <code>data_parallel_rank</code>。所有 Prefill DP Rank 必须统一配置同一个基准端口 <strong><code>"tcp://*:5557"</code></strong>（DP0 绑 <code>5557</code>，DP1 自动绑 <code>5558</code>，DP2 绑 <code>5559</code>，DP3 绑 <code>5560</code>）。若人为给 DP1 填成 <code>5558</code>，实际会双重偏移绑到 <code>5559</code>，导致 <code>kv-conductor</code> 连接 <code>5558</code> 失败漏订 DP1！
-              </div>
-            </div>
-
-            <div class="md-pitfall-card is-full">
-              <span class="badge-inline badge-warn">真机实证坑 03 · 跨镜像动态库路径差异</span>
-              <h5>配置 <code>LD_PRELOAD</code> 前务必在容器内实测 <code>libjemalloc.so</code> 真实路径</h5>
-              <div>
-                不同构建批次的昇腾 Motor 容器镜像中 <code>jemalloc</code> 路径并不统一：部分 Ubuntu 系统库位于 <code>/usr/lib/aarch64-linux-gnu/libjemalloc.so.2</code>，而部分 Motor 镜像仅在 CANN 目录下提供 <code>/usr/local/Ascend/cann-*/aarch64-linux/lib64/libjemalloc.so</code>（且 <code>startup/common.sh</code> 已含自动探测逻辑）。因此下方五套正式交付方案默认不在 <code>env.json</code> 硬编码死路径，部署前请先执行 <code>ls</code> 确认容器内真实路径后再按需填入。
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 9.3 五套正式配置交付方案 -->
-        <div class="context-card">
-          <div class="context-kicker">实测闭环 3 / 3 · 六套脱敏正式配置与二分排查方案交付（折叠态可一键复制全文）</div>
-          <h4>9.3 面向客户 4 机 32 卡 <code>800I A2</code> 的六套配置交付与排查方案（与仓库 <a href="https://github.com/studioaower/userQuestion/tree/main/configs" target="_blank" rel="noopener" style="color: var(--primary);"><code>configs/</code> 目录 ↗</a> 100% 字节对齐）</h4>
-          <p>
-            所有配置文件均已替换为安全占位符（<code>&lt;META_SERVICE_IP&gt;</code>、<code>&lt;PREFILL_NODE_1_IP&gt;</code> 等），剔除全部未发布参数并通过 <code>python3 -m json.tool</code> 严格校验。<strong>点击每个卡片右上角按钮无需展开抽屉即可一键复制完整文件：</strong>
-          </p>
-
-          <div class="compare-table-wrap">
             <table class="clean-table">
               <thead>
                 <tr>
-                  <th>正式方案名称</th>
-                  <th>对应仓库目录（点击直达 GitHub）</th>
-                  <th>核心参数组合</th>
-                  <th>配套 <code>env.json</code> &amp; <code>mmc</code></th>
+                  <th style="width: 18%">核对维度</th>
+                  <th style="width: 31%">客户生产环境配置</th>
+                  <th style="width: 35%">本次 1:1 复刻实验环境</th>
+                  <th style="width: 16%">对齐结论</th>
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td><strong>0. MindIE-Motor 纯 PD 分离对照版（关闭 MemCache，二分定位）</strong></td>
-                  <td><a href="https://github.com/studioaower/userQuestion/tree/main/configs/pack2_v0_no_memcache_pd" target="_blank" rel="noopener" style="color: var(--primary); font-weight: 700;"><code>configs/<wbr />pack2_<wbr />v0_<wbr />no_<wbr />memcache_<wbr />pd/<wbr /></code> ↗</a></td>
-                  <td><code>load_<wbr />balance</code>，移除 <code>kv_<wbr />cache_<wbr />store</code>，单 <code>MooncakeHybridConnector</code>，<code>dshm=512Gi</code></td>
-                  <td>无需 <code>mmc</code> + <strong>基线版 <code>env.json</code></strong>（含 <code>LD_<wbr />PRELOAD</code>）</td>
-                </tr>
-                <tr>
-                  <td><strong>1. MindIE-Motor 纯池化零劣化对齐版</strong></td>
-                  <td><a href="https://github.com/studioaower/userQuestion/tree/main/configs/pack2_v1_baseline_align" target="_blank" rel="noopener" style="color: var(--primary); font-weight: 700;"><code>configs/<wbr />pack2_<wbr />v1_<wbr />baseline_<wbr />align/<wbr /></code> ↗</a></td>
-                  <td><code>load_<wbr />balance</code> (<code>num_<wbr />workers=<wbr />4</code>)，关闭 <code>kv-events / conductor</code>，保持 <code>DP2×TP8, gpu_<wbr />mem=<wbr />0.90</code></td>
-                  <td>共用 <code>mmc-local-inprocess.<wbr />conf</code> (<code>12GB</code>) + <strong>基线版 <code>env.json</code></strong></td>
-                </tr>
-                <tr>
-                  <td><strong>2. MindIE-Motor 纯池化进阶调优最优版</strong></td>
-                  <td><a href="https://github.com/studioaower/userQuestion/tree/main/configs/pack2_v2_tuned" target="_blank" rel="noopener" style="color: var(--primary); font-weight: 700;"><code>configs/<wbr />pack2_<wbr />v2_<wbr />tuned/<wbr /></code> ↗</a></td>
-                  <td><code>load_<wbr />balance</code> (<code>num_<wbr />workers=<wbr />4</code>)，<code>DP2×TP8, gpu_<wbr />mem=<wbr />0.95, batched=<wbr />8192, seqs=64</code></td>
-                  <td>共用 <code>mmc-local-inprocess.<wbr />conf</code> + <strong>调优版 <code>env.json</code></strong> (<code>TASK_<wbr />QUEUE_<wbr />ENABLE=<wbr />1</code>)</td>
-                </tr>
-                <tr>
-                  <td><strong>3. MindIE-Motor 纯 HBM KV 亲和稳健起步版</strong></td>
-                  <td><a href="https://github.com/studioaower/userQuestion/tree/main/configs/pack3_v1_affinity_starter" target="_blank" rel="noopener" style="color: var(--primary); font-weight: 700;"><code>configs/<wbr />pack3_<wbr />v1_<wbr />affinity_<wbr />starter/<wbr /></code> ↗</a></td>
-                  <td><code>kv_<wbr />cache_<wbr />affinity</code> (<code>load_<wbr />weight=<wbr />1.0, hit_<wbr />rate_<wbr />threshold=<wbr />0.05</code>)，<code>DP2×TP8, 0.90, dshm=512Gi</code></td>
-                  <td>共用 <code>mmc-local-inprocess.<wbr />conf</code> + <strong>基线版 <code>env.json</code></strong></td>
+                <tr class="highlight-tr">
+                  <td><strong>硬件规模与拓扑</strong></td>
+                  <td>4 机 32 卡昇腾 800I A2 (910B3 64&nbsp;GiB)<br /><code>P: 2机16卡 DP2×TP8</code> / <code>D: 2机16卡 DP8×TP2 (EP)</code></td>
+                  <td>4 机 32 卡昇腾 800I A2 (910B3 64&nbsp;GiB，每机 ~2&nbsp;TiB 内存)<br /><code>P: 2机16卡 DP2×TP8</code> / <code>D: 2机16卡 DP8×TP2 (EP)</code></td>
+                  <td><strong>✅ 100% 对齐</strong></td>
                 </tr>
                 <tr class="highlight-tr">
-                  <td><strong>4. MindIE-Motor 纯 HBM KV 亲和综合最优版（主力推荐）</strong></td>
-                  <td><a href="https://github.com/studioaower/userQuestion/tree/main/configs/pack3_v2_affinity_tuned" target="_blank" rel="noopener" style="color: var(--primary); font-weight: 700;"><code>configs/<wbr />pack3_<wbr />v2_<wbr />affinity_<wbr />tuned/<wbr /></code> ↗</a></td>
-                  <td><code>kv_<wbr />cache_<wbr />affinity</code> (<strong><code>load_<wbr />weight=<wbr />0.3</code></strong>, <code>hit_<wbr />rate_<wbr />threshold=<wbr />0.05</code>)，<code>DP2×TP8, gpu_<wbr />mem=<wbr />0.95, batched=<wbr />8192, seqs=64</code></td>
-                  <td>共用 <code>mmc-local-inprocess.<wbr />conf</code> + <strong>调优版 <code>env.json</code></strong></td>
+                  <td><strong>参数面高速互联</strong></td>
+                  <td>32 卡 200&nbsp;Gbps HCCN RoCE v2 互联</td>
+                  <td>32 卡 200&nbsp;Gbps HCCN RoCE v2（MTU 8192，32/32 UP，跨 Leaf 实测 0.045–0.108&nbsp;ms，0% 丢包）</td>
+                  <td><strong>✅ 100% 对齐</strong></td>
                 </tr>
                 <tr class="highlight-tr">
-                  <td><strong>5. MindIE-Motor 纯 HBM KV 亲和拓扑扩容旗舰版</strong></td>
-                  <td><a href="https://github.com/studioaower/userQuestion/tree/main/configs/pack3_v3_dp4tp4_max_opt" target="_blank" rel="noopener" style="color: var(--primary); font-weight: 700;"><code>configs/<wbr />pack3_<wbr />v3_<wbr />dp4tp4_<wbr />max_<wbr />opt/<wbr /></code> ↗</a></td>
-                  <td><strong><code>DP4×TP4</code></strong>（P/D 双端 Mooncake 同步改 <code>dp=4,tp=4</code>），<code>gpu_<wbr />mem=<wbr />0.96, batched=<wbr />4096, seqs=32</code>，<code>lw=0.3</code></td>
-                  <td>共用 <code>mmc-local-inprocess.<wbr />conf</code> + <strong>调优版 <code>env.json</code></strong></td>
+                  <td><strong>模型权重</strong></td>
+                  <td><code>Eco-Tech/DeepSeek-V4.1-Flash-1017-w8a8</code></td>
+                  <td>ModelScope 官方同仓 <code>Eco-Tech/DeepSeek-V4.1-Flash-1017-w8a8</code>（152 文件 / 727.81&nbsp;GiB，逐文件 SHA-256 校验，拒绝替代）</td>
+                  <td><strong>✅ 100% 对齐</strong></td>
+                </tr>
+                <tr>
+                  <td><strong>直拉容器与脚本</strong></td>
+                  <td><code>vllm-ascend:v0.30.0</code> + <code>run_dp_template.sh</code> + <code>launch_online_dp.py</code> + <code>load_balance_proxy_server_example.py</code></td>
+                  <td>同款 <code>vllm-ascend:v0.30.0</code> 底座 + 完整 25 项 P / 26 项 D 参数（仅剔除 <code>--profiler-config</code> 避免采集开销）+ 原版 Proxy</td>
+                  <td><strong>✅ 100% 对齐</strong></td>
+                </tr>
+                <tr>
+                  <td><strong>Motor 版本与 RBG</strong></td>
+                  <td><code>mindie-motor:3.2.0-vllm_ascend0.30.0</code> + 12 月初 <code>master</code> 源码 + RBG (<code>volcano</code>) + <code>MOTOR_ENABLE_IPC_HOST=1</code></td>
+                  <td>同款 <code>3.2.0-vllm_ascend0.30.0</code> 底座 + <code>MindIE-Motor master</code> 12-10 基线 <code>d9183c8f</code>（不含 12-17/18 新增 PR）+ RBG v0.8.0 + Volcano</td>
+                  <td><strong>✅ 100% 对齐</strong></td>
+                </tr>
+                <tr class="highlight-tr">
+                  <td><strong><code>libjemalloc2</code> (<code>LD_PRELOAD</code>)</strong></td>
+                  <td>直拉脚本配置 <code>LD_PRELOAD=/usr/lib/aarch64-linux-gnu/libjemalloc.so.2</code></td>
+                  <td>直拉与 Motor 两个容器镜像均安装同版本 <code>libjemalloc2 5.2.1</code>（同 SHA-256），确保双边 <code>LD_PRELOAD</code> 真实生效</td>
+                  <td><strong>✅ 100% 对齐</strong></td>
+                </tr>
+                <tr>
+                  <td><strong>MemCache 池化</strong></td>
+                  <td>直拉：Standalone <code>4×100GB</code> (<code>device_rdma</code>, <code>error</code>)<br />Motor：InProcess <code>4×8×12GB=384GB</code> (<code>device_rdma</code>)</td>
+                  <td>直拉：Standalone <code>4×100GB</code> (<code>device_rdma</code>, <code>error</code>)<br />Motor：InProcess <code>4×8×12GB=384GB</code> (<code>device_rdma</code>, <code>error</code>)</td>
+                  <td><strong>✅ 100% 对齐</strong><span class="cell-sub">A2 源码强制 InProcess</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Exp 2 vs Exp 3 单变量控制</strong></td>
+                  <td>要求仅对比 KV 亲和真实收益，不能混改显存或批处理参数</td>
+                  <td><code>env.json</code> 与 <code>mmc-local-inprocess.conf</code> 字节级一致；<code>user_config.json</code> 经脚本核验<strong>仅 4 项 KV 亲和字段变化</strong></td>
+                  <td><strong>✅ 严格单变量</strong></td>
+                </tr>
+                <tr>
+                  <td><strong>压测数据集与工具</strong></td>
+                  <td>内部 1 小时线上 Trace（<code>12,696</code> 条，约 50 并发，无法对外公开）</td>
+                  <td>公开标准 <strong><code>AISBench (master) --mode agentx</code></strong> + <code>agentx-harness==1.0.13</code> + <code>semianalysisai/cc-traces-weka-062126-256k</code>（<code>--batch-size 32 --agentx-duration 900</code>）</td>
+                  <td><strong>⚠️ 公开可复现替换</strong><span class="cell-sub">便于双方同源复测</span></td>
+                </tr>
+                <tr>
+                  <td><strong>驱动 / 业务网口 / 压测机</strong></td>
+                  <td>NPU 驱动 <code>25.5.2</code>；网口 <code>eno0</code></td>
+                  <td>NPU 驱动 <code>26.1.1</code>；100G 数据网口；独立 256 核无卡压测机运行 <code>AISBench</code>（且控面 Pod 落独立管理节点，零 CPU 争抢）</td>
+                  <td><strong>⚠️ 透明差异声明</strong><span class="cell-sub">三组同机严格公平</span></td>
                 </tr>
               </tbody>
             </table>
           </div>
 
-          <!-- 通用配套文件 1：mmc-local-inprocess.conf -->
-          <div class="sub-box" style="margin-top: 1rem;">
-            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.65rem;">
+          <h5 style="margin-top: 1.25rem;">② 三组冷启动对照实验矩阵与实测结果表（等待实测数据回填）</h5>
+          <p>
+            每组实验开始前均在全部 4 台业务节点执行 <code>drop_caches + compact_memory</code> 内存整理并核验 <code>free -h ≥ 800GB</code>、<code>0/32</code> 卡占用；每组均使用完全相同的 <code>AISBench --mode agentx --batch-size 32 --agentx-dataset-variant 256k --agentx-run-mode benchmark --agentx-duration 900</code> 正式压测档位，并在压测前后单独抓取 P0/P1 的 Prometheus <code>/metrics</code> 计算真实 Prefill 侧 HBM 与 MemCache 命中率增量：
+          </p>
+          <div class="compare-table-wrap ab-table-wrap">
+            <table class="clean-table mono-table">
+              <thead>
+                <tr>
+                  <th style="width: 22%">核心验收指标</th>
+                  <th style="width: 26%">Exp 1 · 原生 Docker 直拉 + MemCache<span class="cell-sub">1:1 客户直拉脚本（零劣化基线）</span></th>
+                  <th style="width: 26%">Exp 2 · MindIE-Motor + MemCache<span class="cell-sub"><code>configs/motor_memcache/</code></span></th>
+                  <th style="width: 26%">Exp 3 · MindIE-Motor + MemCache + 纯 HBM KV 亲和<span class="cell-sub"><code>configs/motor_memcache_kv_affinity/</code></span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>架构与调度策略</strong></td>
+                  <td><code>vllm-ascend:v0.30.0</code> + <code>Standalone MemCache</code> + <code>load_balance_proxy</code></td>
+                  <td>RBG v0.8.0 + <code>InProcess 12GB×8</code> + Coordinator <code>load_balance</code> (<code>num_workers=4</code>)</td>
+                  <td>与 Exp 2 严格一致，<strong>仅开启</strong> <code>kv_cache_affinity</code> (<code>load_weight=0.3</code>) + <code>kv-conductor</code></td>
+                </tr>
+                <tr class="highlight-tr">
+                  <td><strong>TTFT (Avg / P50 / P90 / P99)</strong></td>
+                  <td>⏳ 待 4 机 32 卡实测回填</td>
+                  <td>⏳ 待 4 机 32 卡实测回填<span class="cell-sub">目标：对齐 Exp 1 零劣化</span></td>
+                  <td>⏳ 待 4 机 32 卡实测回填<span class="cell-sub">验证纯 HBM 亲和单变量收益</span></td>
+                </tr>
+                <tr>
+                  <td><strong>TPOT / ITL (Avg / P50 / P99)</strong></td>
+                  <td>⏳ 待实测回填</td>
+                  <td>⏳ 待实测回填</td>
+                  <td>⏳ 待实测回填</td>
+                </tr>
+                <tr>
+                  <td><strong>E2EL Avg &amp; 总吞吐 (tok/s)</strong></td>
+                  <td>⏳ 待实测回填</td>
+                  <td>⏳ 待实测回填</td>
+                  <td>⏳ 待实测回填</td>
+                </tr>
+                <tr class="highlight-tr">
+                  <td><strong>Prefill 本地 HBM 命中率</strong><span class="cell-sub">P0+P1 <code>/metrics</code> 增量</span></td>
+                  <td>⏳ 待实测回填</td>
+                  <td>⏳ 待实测回填</td>
+                  <td>⏳ 待实测回填</td>
+                </tr>
+                <tr>
+                  <td><strong>Prefill 外部 MemCache 命中率</strong><span class="cell-sub">P0+P1 <code>/metrics</code> 增量</span></td>
+                  <td>⏳ 待实测回填</td>
+                  <td>⏳ 待实测回填</td>
+                  <td>⏳ 待实测回填</td>
+                </tr>
+                <tr>
+                  <td><strong>完整产物与日志归档</strong></td>
+                  <td><a href="https://github.com/studioaower/userQuestion/tree/main/results" target="_blank" rel="noopener" style="color: var(--primary);"><code>results/exp1_direct_memcache/</code> ↗</a></td>
+                  <td><a href="https://github.com/studioaower/userQuestion/tree/main/results" target="_blank" rel="noopener" style="color: var(--primary);"><code>results/exp2_motor_memcache/</code> ↗</a></td>
+                  <td><a href="https://github.com/studioaower/userQuestion/tree/main/results" target="_blank" rel="noopener" style="color: var(--primary);"><code>results/exp3_motor_memcache_kv_affinity/</code> ↗</a></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 9.3 仅两套严格单变量正式配置交付 -->
+        <div class="context-card">
+          <div class="context-kicker">实测闭环 3 / 3 · 仅保留 2 套严格单变量正式配置（与仓库 configs/ 100% 字节对齐）</div>
+          <h4>9.3 面向 4 机 32 卡 <code>800I A2</code> 的两套正式配置交付（默认折叠态，一键复制完整文件）</h4>
+          <p>
+            为确保双方验证结论清晰、无多参数干扰，仓库 <a href="https://github.com/studioaower/userQuestion/tree/main/configs" target="_blank" rel="noopener" style="color: var(--primary);"><code>configs/</code> ↗</a> 已清理全部历史 <code>pack*</code> 方案，<strong>仅保留以下 2 套严格单变量正式配置</strong>（均已通过 <code>json.tool</code> 与 RBG v0.8.0 <code>deploy.py --dry-run</code> 校验）：
+          </p>
+
+          <h5>① 严格单变量差异审计表（配置套 1 → 配置套 2，全量 Diff 仅 4 项）</h5>
+          <div class="compare-table-wrap ab-table-wrap">
+            <table class="clean-table">
+              <thead>
+                <tr>
+                  <th style="width: 30%">文件 / JSON 路径</th>
+                  <th style="width: 30%">配置套 1 · <code>configs/motor_memcache/</code></th>
+                  <th style="width: 40%">配置套 2 · <code>configs/motor_memcache_kv_affinity/</code></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>env.json</code></td>
+                  <td colspan="2"><strong>100% 字节级完全一致</strong>（含 <code>MOTOR_ENABLE_IPC_HOST=1</code> 与 P/D 双端 <code>LD_PRELOAD=/usr/lib/aarch64-linux-gnu/libjemalloc.so.2</code>）</td>
+                </tr>
+                <tr>
+                  <td><code>mmc-local-inprocess.conf</code></td>
+                  <td colspan="2"><strong>100% 字节级完全一致</strong>（<code>protocol=device_rdma</code>、<code>dram.size=12GB</code>、<code>log_level=error</code>、<code>backend_id=&lt;POD_IP&gt;</code>、<code>dram.best_effort.enabled=true</code>）</td>
+                </tr>
+                <tr>
+                  <td>Prefill / Decode 引擎全部推理参数</td>
+                  <td colspan="2"><strong>100% 完全一致</strong>（<code>DP2×TP8 / DP8×TP2</code>、<code>gpu_memory_utilization=0.9</code>、<code>max-num-batched-tokens=16384/400</code>、<code>max-num-seqs=256/64</code>、<code>num_workers=4</code>、<code>decode_scheduler_type=load_balance</code>）</td>
+                </tr>
+                <tr class="highlight-tr">
+                  <td><strong>差异 1：</strong><code>motor_coordinator_config.<wbr />scheduler_config.<wbr />prefill_scheduler_type</code></td>
+                  <td><code>"load_balance"</code></td>
+                  <td><strong><code>"kv_cache_affinity"</code></strong></td>
+                </tr>
+                <tr class="highlight-tr">
+                  <td><strong>差异 2：</strong><code>motor_coordinator_config.<wbr />scheduler_config.<wbr />kv_affinity</code></td>
+                  <td>（无此项）</td>
+                  <td><strong><code>{"mode": "unified", "load_weight": 0.3, "hit_rate_threshold": 0.05}</code></strong></td>
+                </tr>
+                <tr class="highlight-tr">
+                  <td><strong>差异 3：</strong><code>motor_engine_prefill_config.<wbr />engine_config.<wbr />kv-events-config</code></td>
+                  <td>（无此项）</td>
+                  <td><strong><code>{"publisher": "zmq", "enable_kv_cache_events": true, "endpoint": "tcp://*:5557", "replay_endpoint": "tcp://*:6557", "topic": "kv-events"}</code></strong></td>
+                </tr>
+                <tr class="highlight-tr">
+                  <td><strong>差异 4：</strong><code>kv_conductor_config</code></td>
+                  <td>（无此项）</td>
+                  <td><strong><code>{"block_size": 128, "http_server_port": 13333}</code></strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h5 style="margin-top: 1.15rem;">② 公共文件（两套配置字节级完全一致）</h5>
+
+          <!-- Shared env.json -->
+          <div class="sub-box" style="margin-top: 0.7rem;">
+            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.6rem;">
               <div>
-                <strong>池化方案通用配套文件 ①：<code>mmc-local-inprocess.conf</code>（K8s 模板对齐 + 防 8 倍 DRAM 膨胀版，共 14 行）</strong><br />
-                <span class="inline-note">保留 K8s 官方模板 <code>mindie-motor-kvs-master</code>、<code>backend_id = &lt;POD_IP&gt;</code> 与 <code>dram.best_effort.enabled = true</code>，仅校准 <code>dram.size = 12GB</code>（<code>12GB×8 = 96GB/机</code>）与 <code>log_level = error</code></span>
+                <strong>公共 <code>env.json</code>（共 32 行 · 含 <code>MOTOR_ENABLE_IPC_HOST=1</code> 与 P/D <code>LD_PRELOAD</code>）</strong> · <a href="https://github.com/studioaower/userQuestion/blob/main/configs/motor_memcache/env.json" target="_blank" rel="noopener" style="color: var(--primary);">GitHub 原文件 ↗</a>
               </div>
-              <button class="copy-btn copy-btn-primary" type="button" data-copy-target="cfgPackCommonMmc">一键复制 mmc-local-inprocess.conf</button>
+              <button class="copy-btn copy-btn-primary" type="button" data-copy-target="cfgSharedEnvJson">一键复制 env.json</button>
             </div>
-            <details class="deep-drawer" style="margin-top: 0.75rem;">
-              <summary>📄 点击展开查看池化方案通用 mmc-local-inprocess.conf（共 14 行，同步 K8s 模板字段）</summary>
-              <div class="drawer-body">
-                <div class="code-box" style="margin-top: 0.35rem;">
-                  <pre id="cfgPackCommonMmc"><code># MindIE-Motor 800I A2 InProcess MemCache 配置（与直拉 standalone 4x100GB 容量严格对齐）
-# 注意：800I A2 上 Motor 强制以 inprocess 模式运行，每张卡的 vLLM Worker 进程各自申请一份 dram.size。
-# 实测 8 卡节点会向 MetaService 注册 8 个独立 DRAM Segment：12GB x 8 = 96GB/节点（约等于直拉 100GB/节点）。
-# 仅修改 log_level=error 与 dram.size=12GB，其余保留 K8s Motor 官方模板默认（common.sh 自动替换域名与 POD_IP）。
+            <details class="deep-drawer" style="margin-top: 0.6rem;">
+              <summary>展开查看完整 <code>env.json</code>（32 行 · 默认折叠）</summary>
+              <div class="code-box" style="margin-top: 0.55rem;">
+                <pre id="cfgSharedEnvJson"><code>{
+  &quot;version&quot;: &quot;2.0.0&quot;,
+  &quot;motor_common_env&quot;: {
+    &quot;CANN_INSTALL_PATH&quot;: &quot;/usr/local/Ascend&quot;,
+    &quot;MOTOR_LOG_ROOT_PATH&quot;: &quot;/root/ascend/log&quot;,
+    &quot;MOTOR_ENABLE_IPC_HOST&quot;: 1
+  },
+  &quot;motor_controller_env&quot;: {},
+  &quot;motor_coordinator_env&quot;: {},
+  &quot;motor_engine_prefill_env&quot;: {
+    &quot;HCCL_CONNECT_TIMEOUT&quot;: 1200,
+    &quot;PYTORCH_NPU_ALLOC_CONF&quot;: &quot;expandable_segments:True&quot;,
+    &quot;VLLM_USE_V2_MODEL_RUNNER&quot;: 0,
+    &quot;HCCL_INTRA_ROCE_ENABLE&quot;: 1,
+    &quot;VLLM_ENGINE_READY_TIMEOUT_S&quot;: 360000,
+    &quot;PYTHONHASHSEED&quot;: 0,
+    &quot;HCCL_BUFFSIZE&quot;: 1024,
+    &quot;HCCL_OP_EXPANSION_MODE&quot;: &quot;AIV&quot;,
+    &quot;LD_PRELOAD&quot;: &quot;/usr/lib/aarch64-linux-gnu/libjemalloc.so.2&quot;
+  },
+  &quot;motor_engine_decode_env&quot;: {
+    &quot;HCCL_CONNECT_TIMEOUT&quot;: 1200,
+    &quot;PYTORCH_NPU_ALLOC_CONF&quot;: &quot;expandable_segments:True&quot;,
+    &quot;VLLM_USE_V2_MODEL_RUNNER&quot;: 0,
+    &quot;HCCL_INTRA_ROCE_ENABLE&quot;: 1,
+    &quot;VLLM_ENGINE_READY_TIMEOUT_S&quot;: 360000,
+    &quot;PYTHONHASHSEED&quot;: 0,
+    &quot;HCCL_BUFFSIZE&quot;: 1800,
+    &quot;LD_PRELOAD&quot;: &quot;/usr/lib/aarch64-linux-gnu/libjemalloc.so.2&quot;
+  },
+  &quot;motor_kv_cache_store_env&quot;: {}
+}
+</code></pre>
+              </div>
+            </details>
+          </div>
+
+          <!-- Shared mmc-local-inprocess.conf -->
+          <div class="sub-box" style="margin-top: 0.75rem;">
+            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.6rem;">
+              <div>
+                <strong>公共 <code>mmc-local-inprocess.conf</code>（共 40 行 · <code>device_rdma</code> + <code>12GB×8=96GB/机</code> + <code>log_level=error</code>）</strong> · <a href="https://github.com/studioaower/userQuestion/blob/main/configs/motor_memcache/mmc-local-inprocess.conf" target="_blank" rel="noopener" style="color: var(--primary);">GitHub 原文件 ↗</a>
+              </div>
+              <button class="copy-btn copy-btn-primary" type="button" data-copy-target="cfgSharedMmcConf">一键复制 mmc-local-inprocess.conf</button>
+            </div>
+            <details class="deep-drawer" style="margin-top: 0.6rem;">
+              <summary>展开查看完整 <code>mmc-local-inprocess.conf</code>（40 行 · 默认折叠）</summary>
+              <div class="code-box" style="margin-top: 0.55rem;">
+                <pre id="cfgSharedMmcConf"><code>## MetaService address. The K8s service FQDN placeholder is replaced by
+## common.sh at deploy time using $KVS_MASTER_SERVICE.
 ock.mmc.meta_service_url = tcp://mindie-motor-kvs-master:50088
+
+## ConfigStore address for MetaService. Same DNS replacement as above.
 ock.mmc.local_service.config_store_url = tcp://mindie-motor-kvs-master:50089
+
+## Backend identity for kv_event broadcasting, e.g. Pod IP. The placeholder
+## is replaced by common.sh at deploy time using $POD_IP.
 ock.mmc.local_service.backend_id = &lt;POD_IP&gt;
+
+## Log level: debug, info, warn, error
 ock.mmc.log_level = error
+
+## Maximum supported rank count.
 ock.mmc.local_service.world_size = 256
+
+## Data transfer protocol — 800I_A2 uses device_rdma over 200G HCCN RoCE v2.
 ock.mmc.local_service.protocol = device_rdma
+
+## Per-process DRAM pool size.
+## On 800I_A2 Motor runs inprocess mode (8 vLLM workers per 8-NPU node):
+## 12GB x 8 workers = 96GB per node (aligned with Direct Standalone 100GB/node).
 ock.mmc.local_service.dram.size = 12GB
+
+## Maximum DRAM pool size per process.
 ock.mmc.local_service.max.dram.size = 1024GB
+
+## Best-effort DRAM allocation.
 ock.mmc.local_service.dram.best_effort.enabled = true
-ock.mmc.local_service.storage.enabled = false</code></pre>
-                </div>
+
+## Whether to enable SSD cache (L3).
+ock.mmc.local_service.storage.enabled = false
+
+## UBSIO / SSD cache (L3) placeholders (unused when storage.enabled = false)
+ubsio.disk.path =
+ubsio.mem.size_in_gb = 10
+ubsio.wcache.evict_water_level = 0
+ubsio.wcache.disk_evict_water_level = 90
+ubsio.standalone.device_count = 1
+</code></pre>
               </div>
             </details>
           </div>
 
-          <!-- 通用配套文件 2：基线版 env.json & 调优版 env.json -->
-          <div class="sub-box" style="margin-top: 0.9rem;">
-            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.65rem;">
-              <div>
-                <strong>配套文件 ②-A（供「纯池化零劣化对齐版」与「纯 HBM KV 亲和稳健起步版」使用）：基线对齐版 <code>env.json</code>（共 32 行 · 已补 <code>LD_PRELOAD</code>、去占位 <code>no_proxy</code>）</strong><br />
-                <span class="inline-note">补齐直拉脚本中的 <code>LD_PRELOAD=/usr/lib/aarch64-linux-gnu/libjemalloc.so.2</code>（部署前先在容器内 <code>find /usr -name "libjemalloc*"</code> 核验路径），移除易覆盖 K8s Pod 网段的占位 <code>no_proxy</code></span>
-              </div>
-              <button class="copy-btn copy-btn-primary" type="button" data-copy-target="cfgPackBaseEnv">一键复制基线版 env.json</button>
-            </div>
-            <details class="deep-drawer" style="margin-top: 0.75rem;">
-              <summary>📄 点击展开查看基线版 env.json（共 32 行）</summary>
-              <div class="drawer-body">
-                <div class="code-box" style="margin-top: 0.35rem;">
-                  <pre id="cfgPackBaseEnv"><code>{
-  "version": "2.0.0",
-  "motor_common_env": {
-    "CANN_INSTALL_PATH": "/usr/local/Ascend",
-    "MOTOR_LOG_ROOT_PATH": "/root/ascend/log",
-    "MOTOR_ENABLE_IPC_HOST": 1
-  },
-  "motor_controller_env": {},
-  "motor_coordinator_env": {},
-  "motor_engine_prefill_env": {
-    "HCCL_CONNECT_TIMEOUT": 1200,
-    "PYTORCH_NPU_ALLOC_CONF": "expandable_segments:True",
-    "VLLM_USE_V2_MODEL_RUNNER": 0,
-    "HCCL_INTRA_ROCE_ENABLE": 1,
-    "VLLM_ENGINE_READY_TIMEOUT_S": 360000,
-    "PYTHONHASHSEED": 0,
-    "HCCL_BUFFSIZE": 1024,
-    "HCCL_OP_EXPANSION_MODE": "AIV",
-    "LD_PRELOAD": "/usr/lib/aarch64-linux-gnu/libjemalloc.so.2"
-  },
-  "motor_engine_decode_env": {
-    "HCCL_CONNECT_TIMEOUT": 1200,
-    "PYTORCH_NPU_ALLOC_CONF": "expandable_segments:True",
-    "VLLM_USE_V2_MODEL_RUNNER": 0,
-    "HCCL_INTRA_ROCE_ENABLE": 1,
-    "VLLM_ENGINE_READY_TIMEOUT_S": 360000,
-    "PYTHONHASHSEED": 0,
-    "HCCL_BUFFSIZE": 1800,
-    "LD_PRELOAD": "/usr/lib/aarch64-linux-gnu/libjemalloc.so.2"
-  },
-  "motor_kv_cache_store_env": {}
-}</code></pre>
-                </div>
-              </div>
-            </details>
-          </div>
+          <h5 style="margin-top: 1.15rem;">③ 两套正式 <code>user_config.json</code>（默认折叠态，一键复制）</h5>
 
-          <div class="sub-box" style="margin-top: 0.9rem;">
-            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.65rem;">
+          <!-- Config Set 1: motor_memcache -->
+          <div class="sub-box" style="margin-top: 0.7rem;">
+            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.6rem;">
               <div>
-                <strong>配套文件 ②-B（供「纯池化进阶调优最优版」「纯 HBM KV 亲和综合最优版」「拓扑扩容旗舰版」使用）：算子队列调优版 <code>env.json</code>（共 34 行 · 已补 <code>LD_PRELOAD</code> + <code>TASK_QUEUE_ENABLE=1</code>）</strong><br />
-                <span class="inline-note">在基线版之上为 Prefill 与 Decode 同步开启 <code>"TASK_QUEUE_ENABLE": 1</code> 异步算子下发流水线</span>
+                <strong>配置套 1：MindIE-Motor + MemCache 池化（不开 KV 亲和）— <code>user_config.json</code>（共 199 行）</strong> · <a href="https://github.com/studioaower/userQuestion/tree/main/configs/motor_memcache" target="_blank" rel="noopener" style="color: var(--primary);"><code>configs/motor_memcache/</code> ↗</a>
               </div>
-              <button class="copy-btn copy-btn-primary" type="button" data-copy-target="cfgPackTunedEnv">一键复制调优版 env.json</button>
+              <button class="copy-btn copy-btn-primary" type="button" data-copy-target="cfgExp2UserJson">一键复制套 1 user_config.json</button>
             </div>
-            <details class="deep-drawer" style="margin-top: 0.75rem;">
-              <summary>📄 点击展开查看调优版 env.json（共 34 行）</summary>
-              <div class="drawer-body">
-                <div class="code-box" style="margin-top: 0.35rem;">
-                  <pre id="cfgPackTunedEnv"><code>{
-  "version": "2.0.0",
-  "motor_common_env": {
-    "CANN_INSTALL_PATH": "/usr/local/Ascend",
-    "MOTOR_LOG_ROOT_PATH": "/root/ascend/log",
-    "MOTOR_ENABLE_IPC_HOST": 1
-  },
-  "motor_controller_env": {},
-  "motor_coordinator_env": {},
-  "motor_engine_prefill_env": {
-    "HCCL_CONNECT_TIMEOUT": 1200,
-    "PYTORCH_NPU_ALLOC_CONF": "expandable_segments:True",
-    "VLLM_USE_V2_MODEL_RUNNER": 0,
-    "HCCL_INTRA_ROCE_ENABLE": 1,
-    "VLLM_ENGINE_READY_TIMEOUT_S": 360000,
-    "PYTHONHASHSEED": 0,
-    "HCCL_BUFFSIZE": 1024,
-    "HCCL_OP_EXPANSION_MODE": "AIV",
-    "LD_PRELOAD": "/usr/lib/aarch64-linux-gnu/libjemalloc.so.2",
-    "TASK_QUEUE_ENABLE": 1
-  },
-  "motor_engine_decode_env": {
-    "HCCL_CONNECT_TIMEOUT": 1200,
-    "PYTORCH_NPU_ALLOC_CONF": "expandable_segments:True",
-    "VLLM_USE_V2_MODEL_RUNNER": 0,
-    "HCCL_INTRA_ROCE_ENABLE": 1,
-    "VLLM_ENGINE_READY_TIMEOUT_S": 360000,
-    "PYTHONHASHSEED": 0,
-    "HCCL_BUFFSIZE": 1800,
-    "LD_PRELOAD": "/usr/lib/aarch64-linux-gnu/libjemalloc.so.2",
-    "TASK_QUEUE_ENABLE": 1
-  },
-  "motor_kv_cache_store_env": {}
-}</code></pre>
-                </div>
-              </div>
-            </details>
-          </div>
-
-          <!-- 方案 0：纯 PD 无 MemCache 二分排查对照版 -->
-          <div class="sub-box" style="margin-top: 0.9rem;">
-            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.65rem;">
-              <div>
-                <strong>方案 0（二分排障专用）：MindIE-Motor 纯 PD 分离对照版（关闭 MemCache） — <code>user_config.json</code>（共 159 行）</strong> · <a href="https://github.com/studioaower/userQuestion/tree/main/configs/pack2_v0_no_memcache_pd" target="_blank" rel="noopener" style="color: var(--primary);"><code>configs/pack2_v0_no_memcache_pd/</code> ↗</a><br />
-                <span class="inline-note">移除 <code>kv_cache_store_config</code> 并将 P/D 改为单 <code>MooncakeHybridConnector</code>，用于一刀切开“P99 尾延迟在 MemCache 接入层还是在 Motor 网关/容器层”</span>
-              </div>
-              <button class="copy-btn copy-btn-primary" type="button" data-copy-target="cfgPack2V0NoMmcUser">一键复制纯 PD（无 MemCache）JSON</button>
-            </div>
-            <details class="deep-drawer" style="margin-top: 0.75rem;">
-              <summary>📄 点击展开查看「MindIE-Motor 纯 PD 分离对照版（关闭 MemCache）」完整 user_config.json（共 159 行）</summary>
-              <div class="drawer-body">
-                <div class="code-box" style="margin-top: 0.35rem;">
-                  <pre id="cfgPack2V0NoMmcUser"><code>{
-  "version": "v2.0",
-  "motor_deploy_config": {
-    "p_instances_num": 1,
-    "d_instances_num": 1,
-    "single_p_instance_pod_num": 2,
-    "single_d_instance_pod_num": 2,
-    "p_pod_npu_num": 8,
-    "d_pod_npu_num": 8,
-    "image_name": "swr.cn-south-1.myhuaweicloud.com/ascendhub/mindie-motor:3.2.0-vllm_ascend0.30.0-a2-ubuntu22.04-py3.12",
-    "job_id": "mindie-motor",
-    "hardware_type": "800I_A2",
-    "dshm_size": "512Gi",
-    "weight_mount_path": "/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8",
-    "deploy_mode": "rbg",
-    "scheduling_queue": "default",
-    "rbg_config": {
-      "name": "vllm",
-      "logical_service_name": "vllm",
-      "gang_scheduling": true,
-      "scheduler_name": "volcano",
-      "restart_policy_by_role": {
-        "prefill": "RecreateRoleInstanceOnPodRestart",
-        "decode": "RecreateRoleInstanceOnPodRestart"
+            <details class="deep-drawer" style="margin-top: 0.6rem;">
+              <summary>展开查看完整 <code>configs/motor_memcache/user_config.json</code>（199 行 · 默认折叠）</summary>
+              <div class="code-box" style="margin-top: 0.55rem;">
+                <pre id="cfgExp2UserJson"><code>{
+  &quot;version&quot;: &quot;v2.0&quot;,
+  &quot;motor_deploy_config&quot;: {
+    &quot;p_instances_num&quot;: 1,
+    &quot;d_instances_num&quot;: 1,
+    &quot;single_p_instance_pod_num&quot;: 2,
+    &quot;single_d_instance_pod_num&quot;: 2,
+    &quot;p_pod_npu_num&quot;: 8,
+    &quot;d_pod_npu_num&quot;: 8,
+    &quot;image_name&quot;: &quot;swr.cn-south-1.myhuaweicloud.com/ascendhub/mindie-motor:3.2.0-vllm_ascend0.30.0-a2-ubuntu22.04-py3.12&quot;,
+    &quot;job_id&quot;: &quot;mindie-motor&quot;,
+    &quot;hardware_type&quot;: &quot;800I_A2&quot;,
+    &quot;weight_mount_path&quot;: &quot;/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8&quot;,
+    &quot;deploy_mode&quot;: &quot;rbg&quot;,
+    &quot;scheduling_queue&quot;: &quot;default&quot;,
+    &quot;rbg_config&quot;: {
+      &quot;name&quot;: &quot;vllm&quot;,
+      &quot;logical_service_name&quot;: &quot;vllm&quot;,
+      &quot;gang_scheduling&quot;: true,
+      &quot;scheduler_name&quot;: &quot;volcano&quot;,
+      &quot;restart_policy_by_role&quot;: {
+        &quot;prefill&quot;: &quot;RecreateRoleInstanceOnPodRestart&quot;,
+        &quot;decode&quot;: &quot;RecreateRoleInstanceOnPodRestart&quot;
       }
     }
   },
-  "motor_controller_config": {},
-  "motor_coordinator_config": {
-    "inference_workers_config": {
-      "num_workers": 4
+  &quot;motor_controller_config&quot;: {},
+  &quot;motor_coordinator_config&quot;: {
+    &quot;inference_workers_config&quot;: {
+      &quot;num_workers&quot;: 4
     },
-    "scheduler_config": {
-      "prefill_scheduler_type": "load_balance",
-      "decode_scheduler_type": "load_balance"
+    &quot;scheduler_config&quot;: {
+      &quot;prefill_scheduler_type&quot;: &quot;load_balance&quot;,
+      &quot;decode_scheduler_type&quot;: &quot;load_balance&quot;
     }
   },
-  "motor_engine_prefill_config": {
-    "engine_type": "vllm",
-    "engine_config": {
-      "data_parallel_size": 2,
-      "tensor_parallel_size": 8,
-      "pipeline_parallel_size": 1,
-      "data_parallel_rpc_port": 9000,
-      "served_model_name": "dsv41",
-      "model": "/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8",
-      "seed": 1024,
-      "enable_expert_parallel": true,
-      "max-model-len": 262144,
-      "block-size": 128,
-      "trust-remote-code": true,
-      "gpu_memory_utilization": 0.9,
-      "quantization": "ascend",
-      "safetensors-load-strategy": "lazy",
-      "tokenizer-mode": "deepseek_v41",
-      "tool-call-parser": "deepseek_v41",
-      "enable-auto-tool-choice": true,
-      "reasoning-parser": "deepseek_v41",
-      "engram-config": {
-        "cpu_offload": true,
-        "dp_shared_memory": true
+  &quot;kv_cache_store_config&quot;: {
+    &quot;backend&quot;: &quot;memcache&quot;,
+    &quot;port&quot;: 50088,
+    &quot;local_service_mode&quot;: &quot;inprocess&quot;
+  },
+  &quot;motor_engine_prefill_config&quot;: {
+    &quot;engine_type&quot;: &quot;vllm&quot;,
+    &quot;engine_config&quot;: {
+      &quot;data_parallel_size&quot;: 2,
+      &quot;tensor_parallel_size&quot;: 8,
+      &quot;pipeline_parallel_size&quot;: 1,
+      &quot;data_parallel_rpc_port&quot;: 9000,
+      &quot;served_model_name&quot;: &quot;dsv41&quot;,
+      &quot;model&quot;: &quot;/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8&quot;,
+      &quot;seed&quot;: 1024,
+      &quot;enable_expert_parallel&quot;: true,
+      &quot;max-model-len&quot;: 262144,
+      &quot;block-size&quot;: 128,
+      &quot;trust-remote-code&quot;: true,
+      &quot;gpu_memory_utilization&quot;: 0.9,
+      &quot;quantization&quot;: &quot;ascend&quot;,
+      &quot;safetensors-load-strategy&quot;: &quot;lazy&quot;,
+      &quot;tokenizer-mode&quot;: &quot;deepseek_v41&quot;,
+      &quot;tool-call-parser&quot;: &quot;deepseek_v41&quot;,
+      &quot;enable-auto-tool-choice&quot;: true,
+      &quot;reasoning-parser&quot;: &quot;deepseek_v41&quot;,
+      &quot;engram-config&quot;: {
+        &quot;cpu_offload&quot;: true,
+        &quot;dp_shared_memory&quot;: true
       },
-      "kv_transfer_config": {
-        "kv_connector": "MooncakeHybridConnector",
-        "kv_role": "kv_producer",
-        "kv_port": "30000",
-        "engine_id": "0",
-        "kv_connector_extra_config": {
-          "prefill": {
-            "dp_size": 2,
-            "tp_size": 8
-          },
-          "decode": {
-            "dp_size": 8,
-            "tp_size": 2
-          }
+      &quot;kv_transfer_config&quot;: {
+        &quot;kv_connector&quot;: &quot;MultiConnector&quot;,
+        &quot;kv_role&quot;: &quot;kv_producer&quot;,
+        &quot;kv_port&quot;: &quot;30000&quot;,
+        &quot;engine_id&quot;: &quot;0&quot;,
+        &quot;kv_connector_extra_config&quot;: {
+          &quot;connectors&quot;: [
+            {
+              &quot;kv_connector&quot;: &quot;MooncakeHybridConnector&quot;,
+              &quot;kv_role&quot;: &quot;kv_producer&quot;,
+              &quot;kv_port&quot;: &quot;30000&quot;,
+              &quot;kv_connector_extra_config&quot;: {
+                &quot;prefill&quot;: {
+                  &quot;dp_size&quot;: 2,
+                  &quot;tp_size&quot;: 8
+                },
+                &quot;decode&quot;: {
+                  &quot;dp_size&quot;: 8,
+                  &quot;tp_size&quot;: 2
+                }
+              }
+            },
+            {
+              &quot;kv_connector&quot;: &quot;AscendStoreConnector&quot;,
+              &quot;kv_role&quot;: &quot;kv_producer&quot;,
+              &quot;kv_connector_extra_config&quot;: {
+                &quot;lookup_rpc_port&quot;: &quot;0&quot;,
+                &quot;backend&quot;: &quot;memcache&quot;,
+                &quot;use_layerwise&quot;: false
+              }
+            }
+          ]
         }
       },
-      "max-num-batched-tokens": 16384,
-      "max-num-seqs": 256,
-      "enforce-eager": true,
-      "enable-prefix-caching": true,
-      "speculative-config": {
-        "num_speculative_tokens": 5,
-        "method": "dspark"
+      &quot;max-num-batched-tokens&quot;: 16384,
+      &quot;max-num-seqs&quot;: 256,
+      &quot;enforce-eager&quot;: true,
+      &quot;enable-prefix-caching&quot;: true,
+      &quot;speculative-config&quot;: {
+        &quot;num_speculative_tokens&quot;: 5,
+        &quot;method&quot;: &quot;dspark&quot;
       },
-      "additional-config": {
-        "enable_cpu_binding": true,
-        "enable_dsa_cp": true,
-        "enable_flashcomm1": true,
-        "enable_shared_expert_dp": true
+      &quot;additional-config&quot;: {
+        &quot;enable_cpu_binding&quot;: true,
+        &quot;enable_dsa_cp&quot;: true,
+        &quot;enable_flashcomm1&quot;: true,
+        &quot;enable_shared_expert_dp&quot;: true
       }
     }
   },
-  "motor_engine_decode_config": {
-    "engine_type": "vllm",
-    "engine_config": {
-      "data_parallel_size": 8,
-      "tensor_parallel_size": 2,
-      "pipeline_parallel_size": 1,
-      "data_parallel_rpc_port": 9000,
-      "served_model_name": "dsv41",
-      "model": "/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8",
-      "seed": 1024,
-      "enable_expert_parallel": true,
-      "max-model-len": 262144,
-      "block-size": 128,
-      "trust-remote-code": true,
-      "gpu_memory_utilization": 0.9,
-      "quantization": "ascend",
-      "safetensors-load-strategy": "lazy",
-      "tokenizer-mode": "deepseek_v41",
-      "tool-call-parser": "deepseek_v41",
-      "enable-auto-tool-choice": true,
-      "reasoning-parser": "deepseek_v41",
-      "engram-config": {
-        "cpu_offload": true,
-        "dp_shared_memory": true
+  &quot;motor_engine_decode_config&quot;: {
+    &quot;engine_type&quot;: &quot;vllm&quot;,
+    &quot;engine_config&quot;: {
+      &quot;data_parallel_size&quot;: 8,
+      &quot;tensor_parallel_size&quot;: 2,
+      &quot;pipeline_parallel_size&quot;: 1,
+      &quot;data_parallel_rpc_port&quot;: 9000,
+      &quot;served_model_name&quot;: &quot;dsv41&quot;,
+      &quot;model&quot;: &quot;/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8&quot;,
+      &quot;seed&quot;: 1024,
+      &quot;enable_expert_parallel&quot;: true,
+      &quot;max-model-len&quot;: 262144,
+      &quot;block-size&quot;: 128,
+      &quot;trust-remote-code&quot;: true,
+      &quot;gpu_memory_utilization&quot;: 0.9,
+      &quot;quantization&quot;: &quot;ascend&quot;,
+      &quot;safetensors-load-strategy&quot;: &quot;lazy&quot;,
+      &quot;tokenizer-mode&quot;: &quot;deepseek_v41&quot;,
+      &quot;tool-call-parser&quot;: &quot;deepseek_v41&quot;,
+      &quot;enable-auto-tool-choice&quot;: true,
+      &quot;reasoning-parser&quot;: &quot;deepseek_v41&quot;,
+      &quot;engram-config&quot;: {
+        &quot;cpu_offload&quot;: true,
+        &quot;dp_shared_memory&quot;: true
       },
-      "kv_transfer_config": {
-        "kv_connector": "MooncakeHybridConnector",
-        "kv_role": "kv_consumer",
-        "kv_port": "30100",
-        "engine_id": "1",
-        "kv_connector_extra_config": {
-          "prefill": {
-            "dp_size": 2,
-            "tp_size": 8
-          },
-          "decode": {
-            "dp_size": 8,
-            "tp_size": 2
-          }
+      &quot;kv_transfer_config&quot;: {
+        &quot;kv_connector&quot;: &quot;MultiConnector&quot;,
+        &quot;kv_role&quot;: &quot;kv_consumer&quot;,
+        &quot;kv_port&quot;: &quot;30100&quot;,
+        &quot;engine_id&quot;: &quot;1&quot;,
+        &quot;kv_connector_extra_config&quot;: {
+          &quot;connectors&quot;: [
+            {
+              &quot;kv_connector&quot;: &quot;MooncakeHybridConnector&quot;,
+              &quot;kv_role&quot;: &quot;kv_consumer&quot;,
+              &quot;kv_port&quot;: &quot;30100&quot;,
+              &quot;kv_connector_extra_config&quot;: {
+                &quot;prefill&quot;: {
+                  &quot;dp_size&quot;: 2,
+                  &quot;tp_size&quot;: 8
+                },
+                &quot;decode&quot;: {
+                  &quot;dp_size&quot;: 8,
+                  &quot;tp_size&quot;: 2
+                }
+              }
+            },
+            {
+              &quot;kv_connector&quot;: &quot;AscendStoreConnector&quot;,
+              &quot;kv_role&quot;: &quot;kv_consumer&quot;,
+              &quot;kv_connector_extra_config&quot;: {
+                &quot;lookup_rpc_port&quot;: &quot;0&quot;,
+                &quot;backend&quot;: &quot;memcache&quot;,
+                &quot;use_layerwise&quot;: false
+              }
+            }
+          ]
         }
       },
-      "max-num-batched-tokens": 400,
-      "max-num-seqs": 64,
-      "async-scheduling": true,
-      "no-enable-prefix-caching": true,
-      "speculative-config": {
-        "num_speculative_tokens": 5,
-        "method": "dspark",
-        "enforce_eager": true
+      &quot;max-num-batched-tokens&quot;: 400,
+      &quot;max-num-seqs&quot;: 64,
+      &quot;async-scheduling&quot;: true,
+      &quot;no-enable-prefix-caching&quot;: true,
+      &quot;speculative-config&quot;: {
+        &quot;num_speculative_tokens&quot;: 5,
+        &quot;method&quot;: &quot;dspark&quot;,
+        &quot;enforce_eager&quot;: true
       },
-      "compilation-config": {
-        "cudagraph_mode": "FULL_DECODE_ONLY"
+      &quot;compilation-config&quot;: {
+        &quot;cudagraph_mode&quot;: &quot;FULL_DECODE_ONLY&quot;
       },
-      "additional-config": {
-        "ascend_compilation_config": {
-          "enable_npugraph_ex": true,
-          "enable_static_kernel": false
+      &quot;additional-config&quot;: {
+        &quot;ascend_compilation_config&quot;: {
+          &quot;enable_npugraph_ex&quot;: true,
+          &quot;enable_static_kernel&quot;: false
         },
-        "enable_cpu_binding": true,
-        "multistream_overlap_shared_expert": true,
-        "recompute_scheduler_enable": true
+        &quot;enable_cpu_binding&quot;: true,
+        &quot;multistream_overlap_shared_expert&quot;: true,
+        &quot;recompute_scheduler_enable&quot;: true
       }
     }
   }
-}</code></pre>
-                </div>
+}
+</code></pre>
               </div>
             </details>
           </div>
 
-          <!-- 5 套完整 user_config.json -->
-          <div class="sub-box" style="margin-top: 0.9rem;">
-            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.65rem;">
+          <!-- Config Set 2: motor_memcache_kv_affinity -->
+          <div class="sub-box" style="margin-top: 0.75rem; border-left: 4px solid var(--ok, #15803d);">
+            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.6rem;">
               <div>
-                <strong>方案 1：MindIE-Motor 纯池化零劣化对齐版 — <code>user_config.json</code>（共 200 行 · 含 <code>dshm_size: 512Gi</code>）</strong> · <a href="https://github.com/studioaower/userQuestion/tree/main/configs/pack2_v1_baseline_align" target="_blank" rel="noopener" style="color: var(--primary);"><code>configs/pack2_v1_baseline_align/</code> ↗</a><br />
-                <span class="inline-note">阶段一基线验收首选：<code>load_balance</code> + <code>num_workers: 4</code> + 移除孤儿 <code>kv-events / kv_conductor</code></span>
+                <strong>配置套 2：MindIE-Motor + MemCache 池化 + 纯 HBM KV 亲和 — <code>user_config.json</code>（共 215 行 · 严格单变量仅增 4 项）</strong> · <a href="https://github.com/studioaower/userQuestion/tree/main/configs/motor_memcache_kv_affinity" target="_blank" rel="noopener" style="color: var(--primary);"><code>configs/motor_memcache_kv_affinity/</code> ↗</a>
               </div>
-              <button class="copy-btn copy-btn-primary" type="button" data-copy-target="cfgPack2V1User">一键复制零劣化对齐版 JSON</button>
+              <button class="copy-btn copy-btn-primary" type="button" data-copy-target="cfgExp3UserJson">一键复制套 2 user_config.json</button>
             </div>
-            <details class="deep-drawer" style="margin-top: 0.75rem;">
-              <summary>📄 点击展开查看「MindIE-Motor 纯池化零劣化对齐版」完整 user_config.json（共 200 行）</summary>
-              <div class="drawer-body">
-                <div class="code-box" style="margin-top: 0.35rem;">
-                  <pre id="cfgPack2V1User"><code>{
-  "version": "v2.0",
-  "motor_deploy_config": {
-    "p_instances_num": 1,
-    "d_instances_num": 1,
-    "single_p_instance_pod_num": 2,
-    "single_d_instance_pod_num": 2,
-    "p_pod_npu_num": 8,
-    "d_pod_npu_num": 8,
-    "image_name": "swr.cn-south-1.myhuaweicloud.com/ascendhub/mindie-motor:3.2.0-vllm_ascend0.30.0-a2-ubuntu22.04-py3.12",
-    "job_id": "mindie-motor",
-    "hardware_type": "800I_A2",
-    "dshm_size": "512Gi",
-    "weight_mount_path": "/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8",
-    "deploy_mode": "rbg",
-    "scheduling_queue": "default",
-    "rbg_config": {
-      "name": "vllm",
-      "logical_service_name": "vllm",
-      "gang_scheduling": true,
-      "scheduler_name": "volcano",
-      "restart_policy_by_role": {
-        "prefill": "RecreateRoleInstanceOnPodRestart",
-        "decode": "RecreateRoleInstanceOnPodRestart"
+            <details class="deep-drawer" style="margin-top: 0.6rem;">
+              <summary>展开查看完整 <code>configs/motor_memcache_kv_affinity/user_config.json</code>（215 行 · 默认折叠）</summary>
+              <div class="code-box" style="margin-top: 0.55rem;">
+                <pre id="cfgExp3UserJson"><code>{
+  &quot;version&quot;: &quot;v2.0&quot;,
+  &quot;motor_deploy_config&quot;: {
+    &quot;p_instances_num&quot;: 1,
+    &quot;d_instances_num&quot;: 1,
+    &quot;single_p_instance_pod_num&quot;: 2,
+    &quot;single_d_instance_pod_num&quot;: 2,
+    &quot;p_pod_npu_num&quot;: 8,
+    &quot;d_pod_npu_num&quot;: 8,
+    &quot;image_name&quot;: &quot;swr.cn-south-1.myhuaweicloud.com/ascendhub/mindie-motor:3.2.0-vllm_ascend0.30.0-a2-ubuntu22.04-py3.12&quot;,
+    &quot;job_id&quot;: &quot;mindie-motor&quot;,
+    &quot;hardware_type&quot;: &quot;800I_A2&quot;,
+    &quot;weight_mount_path&quot;: &quot;/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8&quot;,
+    &quot;deploy_mode&quot;: &quot;rbg&quot;,
+    &quot;scheduling_queue&quot;: &quot;default&quot;,
+    &quot;rbg_config&quot;: {
+      &quot;name&quot;: &quot;vllm&quot;,
+      &quot;logical_service_name&quot;: &quot;vllm&quot;,
+      &quot;gang_scheduling&quot;: true,
+      &quot;scheduler_name&quot;: &quot;volcano&quot;,
+      &quot;restart_policy_by_role&quot;: {
+        &quot;prefill&quot;: &quot;RecreateRoleInstanceOnPodRestart&quot;,
+        &quot;decode&quot;: &quot;RecreateRoleInstanceOnPodRestart&quot;
       }
     }
   },
-  "motor_controller_config": {},
-  "motor_coordinator_config": {
-    "inference_workers_config": {
-      "num_workers": 4
+  &quot;motor_controller_config&quot;: {},
+  &quot;motor_coordinator_config&quot;: {
+    &quot;inference_workers_config&quot;: {
+      &quot;num_workers&quot;: 4
     },
-    "scheduler_config": {
-      "prefill_scheduler_type": "load_balance",
-      "decode_scheduler_type": "load_balance"
-    }
-  },
-  "kv_cache_store_config": {
-    "backend": "memcache",
-    "port": 50088,
-    "local_service_mode": "inprocess"
-  },
-  "motor_engine_prefill_config": {
-    "engine_type": "vllm",
-    "engine_config": {
-      "data_parallel_size": 2,
-      "tensor_parallel_size": 8,
-      "pipeline_parallel_size": 1,
-      "data_parallel_rpc_port": 9000,
-      "served_model_name": "dsv41",
-      "model": "/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8",
-      "seed": 1024,
-      "enable_expert_parallel": true,
-      "max-model-len": 262144,
-      "block-size": 128,
-      "trust-remote-code": true,
-      "gpu_memory_utilization": 0.9,
-      "quantization": "ascend",
-      "safetensors-load-strategy": "lazy",
-      "tokenizer-mode": "deepseek_v41",
-      "tool-call-parser": "deepseek_v41",
-      "enable-auto-tool-choice": true,
-      "reasoning-parser": "deepseek_v41",
-      "engram-config": {
-        "cpu_offload": true,
-        "dp_shared_memory": true
-      },
-      "kv_transfer_config": {
-        "kv_connector": "MultiConnector",
-        "kv_role": "kv_producer",
-        "kv_port": "30000",
-        "engine_id": "0",
-        "kv_connector_extra_config": {
-          "connectors": [
-            {
-              "kv_connector": "MooncakeHybridConnector",
-              "kv_role": "kv_producer",
-              "kv_port": "30000",
-              "kv_connector_extra_config": {
-                "prefill": {
-                  "dp_size": 2,
-                  "tp_size": 8
-                },
-                "decode": {
-                  "dp_size": 8,
-                  "tp_size": 2
-                }
-              }
-            },
-            {
-              "kv_connector": "AscendStoreConnector",
-              "kv_role": "kv_producer",
-              "kv_connector_extra_config": {
-                "lookup_rpc_port": "0",
-                "backend": "memcache",
-                "use_layerwise": false
-              }
-            }
-          ]
-        }
-      },
-      "max-num-batched-tokens": 16384,
-      "max-num-seqs": 256,
-      "enforce-eager": true,
-      "enable-prefix-caching": true,
-      "speculative-config": {
-        "num_speculative_tokens": 5,
-        "method": "dspark"
-      },
-      "additional-config": {
-        "enable_cpu_binding": true,
-        "enable_dsa_cp": true,
-        "enable_flashcomm1": true,
-        "enable_shared_expert_dp": true
+    &quot;scheduler_config&quot;: {
+      &quot;prefill_scheduler_type&quot;: &quot;kv_cache_affinity&quot;,
+      &quot;decode_scheduler_type&quot;: &quot;load_balance&quot;,
+      &quot;kv_affinity&quot;: {
+        &quot;mode&quot;: &quot;unified&quot;,
+        &quot;load_weight&quot;: 0.3,
+        &quot;hit_rate_threshold&quot;: 0.05
       }
     }
   },
-  "motor_engine_decode_config": {
-    "engine_type": "vllm",
-    "engine_config": {
-      "data_parallel_size": 8,
-      "tensor_parallel_size": 2,
-      "pipeline_parallel_size": 1,
-      "data_parallel_rpc_port": 9000,
-      "served_model_name": "dsv41",
-      "model": "/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8",
-      "seed": 1024,
-      "enable_expert_parallel": true,
-      "max-model-len": 262144,
-      "block-size": 128,
-      "trust-remote-code": true,
-      "gpu_memory_utilization": 0.9,
-      "quantization": "ascend",
-      "safetensors-load-strategy": "lazy",
-      "tokenizer-mode": "deepseek_v41",
-      "tool-call-parser": "deepseek_v41",
-      "enable-auto-tool-choice": true,
-      "reasoning-parser": "deepseek_v41",
-      "engram-config": {
-        "cpu_offload": true,
-        "dp_shared_memory": true
+  &quot;kv_cache_store_config&quot;: {
+    &quot;backend&quot;: &quot;memcache&quot;,
+    &quot;port&quot;: 50088,
+    &quot;local_service_mode&quot;: &quot;inprocess&quot;
+  },
+  &quot;motor_engine_prefill_config&quot;: {
+    &quot;engine_type&quot;: &quot;vllm&quot;,
+    &quot;engine_config&quot;: {
+      &quot;data_parallel_size&quot;: 2,
+      &quot;tensor_parallel_size&quot;: 8,
+      &quot;pipeline_parallel_size&quot;: 1,
+      &quot;data_parallel_rpc_port&quot;: 9000,
+      &quot;served_model_name&quot;: &quot;dsv41&quot;,
+      &quot;model&quot;: &quot;/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8&quot;,
+      &quot;seed&quot;: 1024,
+      &quot;enable_expert_parallel&quot;: true,
+      &quot;max-model-len&quot;: 262144,
+      &quot;block-size&quot;: 128,
+      &quot;trust-remote-code&quot;: true,
+      &quot;gpu_memory_utilization&quot;: 0.9,
+      &quot;quantization&quot;: &quot;ascend&quot;,
+      &quot;safetensors-load-strategy&quot;: &quot;lazy&quot;,
+      &quot;tokenizer-mode&quot;: &quot;deepseek_v41&quot;,
+      &quot;tool-call-parser&quot;: &quot;deepseek_v41&quot;,
+      &quot;enable-auto-tool-choice&quot;: true,
+      &quot;reasoning-parser&quot;: &quot;deepseek_v41&quot;,
+      &quot;engram-config&quot;: {
+        &quot;cpu_offload&quot;: true,
+        &quot;dp_shared_memory&quot;: true
       },
-      "kv_transfer_config": {
-        "kv_connector": "MultiConnector",
-        "kv_role": "kv_consumer",
-        "kv_port": "30100",
-        "engine_id": "1",
-        "kv_connector_extra_config": {
-          "connectors": [
+      &quot;kv_transfer_config&quot;: {
+        &quot;kv_connector&quot;: &quot;MultiConnector&quot;,
+        &quot;kv_role&quot;: &quot;kv_producer&quot;,
+        &quot;kv_port&quot;: &quot;30000&quot;,
+        &quot;engine_id&quot;: &quot;0&quot;,
+        &quot;kv_connector_extra_config&quot;: {
+          &quot;connectors&quot;: [
             {
-              "kv_connector": "MooncakeHybridConnector",
-              "kv_role": "kv_consumer",
-              "kv_port": "30100",
-              "kv_connector_extra_config": {
-                "prefill": {
-                  "dp_size": 2,
-                  "tp_size": 8
+              &quot;kv_connector&quot;: &quot;MooncakeHybridConnector&quot;,
+              &quot;kv_role&quot;: &quot;kv_producer&quot;,
+              &quot;kv_port&quot;: &quot;30000&quot;,
+              &quot;kv_connector_extra_config&quot;: {
+                &quot;prefill&quot;: {
+                  &quot;dp_size&quot;: 2,
+                  &quot;tp_size&quot;: 8
                 },
-                "decode": {
-                  "dp_size": 8,
-                  "tp_size": 2
+                &quot;decode&quot;: {
+                  &quot;dp_size&quot;: 8,
+                  &quot;tp_size&quot;: 2
                 }
               }
             },
             {
-              "kv_connector": "AscendStoreConnector",
-              "kv_role": "kv_consumer",
-              "kv_connector_extra_config": {
-                "lookup_rpc_port": "0",
-                "backend": "memcache",
-                "use_layerwise": false
+              &quot;kv_connector&quot;: &quot;AscendStoreConnector&quot;,
+              &quot;kv_role&quot;: &quot;kv_producer&quot;,
+              &quot;kv_connector_extra_config&quot;: {
+                &quot;lookup_rpc_port&quot;: &quot;0&quot;,
+                &quot;backend&quot;: &quot;memcache&quot;,
+                &quot;use_layerwise&quot;: false
               }
             }
           ]
         }
       },
-      "max-num-batched-tokens": 400,
-      "max-num-seqs": 64,
-      "async-scheduling": true,
-      "no-enable-prefix-caching": true,
-      "speculative-config": {
-        "num_speculative_tokens": 5,
-        "method": "dspark",
-        "enforce_eager": true
+      &quot;max-num-batched-tokens&quot;: 16384,
+      &quot;max-num-seqs&quot;: 256,
+      &quot;enforce-eager&quot;: true,
+      &quot;enable-prefix-caching&quot;: true,
+      &quot;speculative-config&quot;: {
+        &quot;num_speculative_tokens&quot;: 5,
+        &quot;method&quot;: &quot;dspark&quot;
       },
-      "compilation-config": {
-        "cudagraph_mode": "FULL_DECODE_ONLY"
+      &quot;additional-config&quot;: {
+        &quot;enable_cpu_binding&quot;: true,
+        &quot;enable_dsa_cp&quot;: true,
+        &quot;enable_flashcomm1&quot;: true,
+        &quot;enable_shared_expert_dp&quot;: true
       },
-      "additional-config": {
-        "ascend_compilation_config": {
-          "enable_npugraph_ex": true,
-          "enable_static_kernel": false
+      &quot;kv-events-config&quot;: {
+        &quot;publisher&quot;: &quot;zmq&quot;,
+        &quot;enable_kv_cache_events&quot;: true,
+        &quot;endpoint&quot;: &quot;tcp://*:5557&quot;,
+        &quot;replay_endpoint&quot;: &quot;tcp://*:6557&quot;,
+        &quot;topic&quot;: &quot;kv-events&quot;
+      }
+    }
+  },
+  &quot;motor_engine_decode_config&quot;: {
+    &quot;engine_type&quot;: &quot;vllm&quot;,
+    &quot;engine_config&quot;: {
+      &quot;data_parallel_size&quot;: 8,
+      &quot;tensor_parallel_size&quot;: 2,
+      &quot;pipeline_parallel_size&quot;: 1,
+      &quot;data_parallel_rpc_port&quot;: 9000,
+      &quot;served_model_name&quot;: &quot;dsv41&quot;,
+      &quot;model&quot;: &quot;/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8&quot;,
+      &quot;seed&quot;: 1024,
+      &quot;enable_expert_parallel&quot;: true,
+      &quot;max-model-len&quot;: 262144,
+      &quot;block-size&quot;: 128,
+      &quot;trust-remote-code&quot;: true,
+      &quot;gpu_memory_utilization&quot;: 0.9,
+      &quot;quantization&quot;: &quot;ascend&quot;,
+      &quot;safetensors-load-strategy&quot;: &quot;lazy&quot;,
+      &quot;tokenizer-mode&quot;: &quot;deepseek_v41&quot;,
+      &quot;tool-call-parser&quot;: &quot;deepseek_v41&quot;,
+      &quot;enable-auto-tool-choice&quot;: true,
+      &quot;reasoning-parser&quot;: &quot;deepseek_v41&quot;,
+      &quot;engram-config&quot;: {
+        &quot;cpu_offload&quot;: true,
+        &quot;dp_shared_memory&quot;: true
+      },
+      &quot;kv_transfer_config&quot;: {
+        &quot;kv_connector&quot;: &quot;MultiConnector&quot;,
+        &quot;kv_role&quot;: &quot;kv_consumer&quot;,
+        &quot;kv_port&quot;: &quot;30100&quot;,
+        &quot;engine_id&quot;: &quot;1&quot;,
+        &quot;kv_connector_extra_config&quot;: {
+          &quot;connectors&quot;: [
+            {
+              &quot;kv_connector&quot;: &quot;MooncakeHybridConnector&quot;,
+              &quot;kv_role&quot;: &quot;kv_consumer&quot;,
+              &quot;kv_port&quot;: &quot;30100&quot;,
+              &quot;kv_connector_extra_config&quot;: {
+                &quot;prefill&quot;: {
+                  &quot;dp_size&quot;: 2,
+                  &quot;tp_size&quot;: 8
+                },
+                &quot;decode&quot;: {
+                  &quot;dp_size&quot;: 8,
+                  &quot;tp_size&quot;: 2
+                }
+              }
+            },
+            {
+              &quot;kv_connector&quot;: &quot;AscendStoreConnector&quot;,
+              &quot;kv_role&quot;: &quot;kv_consumer&quot;,
+              &quot;kv_connector_extra_config&quot;: {
+                &quot;lookup_rpc_port&quot;: &quot;0&quot;,
+                &quot;backend&quot;: &quot;memcache&quot;,
+                &quot;use_layerwise&quot;: false
+              }
+            }
+          ]
+        }
+      },
+      &quot;max-num-batched-tokens&quot;: 400,
+      &quot;max-num-seqs&quot;: 64,
+      &quot;async-scheduling&quot;: true,
+      &quot;no-enable-prefix-caching&quot;: true,
+      &quot;speculative-config&quot;: {
+        &quot;num_speculative_tokens&quot;: 5,
+        &quot;method&quot;: &quot;dspark&quot;,
+        &quot;enforce_eager&quot;: true
+      },
+      &quot;compilation-config&quot;: {
+        &quot;cudagraph_mode&quot;: &quot;FULL_DECODE_ONLY&quot;
+      },
+      &quot;additional-config&quot;: {
+        &quot;ascend_compilation_config&quot;: {
+          &quot;enable_npugraph_ex&quot;: true,
+          &quot;enable_static_kernel&quot;: false
         },
-        "enable_cpu_binding": true,
-        "multistream_overlap_shared_expert": true,
-        "recompute_scheduler_enable": true
+        &quot;enable_cpu_binding&quot;: true,
+        &quot;multistream_overlap_shared_expert&quot;: true,
+        &quot;recompute_scheduler_enable&quot;: true
       }
     }
+  },
+  &quot;kv_conductor_config&quot;: {
+    &quot;block_size&quot;: 128,
+    &quot;http_server_port&quot;: 13333
   }
-}</code></pre>
-                </div>
-              </div>
-            </details>
-          </div>
-
-          <div class="sub-box" style="margin-top: 0.9rem;">
-            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.65rem;">
-              <div>
-                <strong>方案 2：MindIE-Motor 纯池化进阶调优最优版 — <code>user_config.json</code>（共 200 行 · 含 <code>dshm_size: 512Gi</code>）</strong> · <a href="https://github.com/studioaower/userQuestion/tree/main/configs/pack2_v2_tuned" target="_blank" rel="noopener" style="color: var(--primary);"><code>configs/pack2_v2_tuned/</code> ↗</a><br />
-                <span class="inline-note">不开亲和下的纯池化最高性能档：<code>gpu_memory_utilization: 0.95</code> + <code>max-num-batched-tokens: 8192</code> + <code>max-num-seqs: 64</code>（<code>1.91×</code> HBM 容量，<code>TPOT P99 -21.0%</code>）</span>
-              </div>
-              <button class="copy-btn copy-btn-primary" type="button" data-copy-target="cfgPack2V2User">一键复制纯池化调优版 JSON</button>
-            </div>
-            <details class="deep-drawer" style="margin-top: 0.75rem;">
-              <summary>📄 点击展开查看「MindIE-Motor 纯池化进阶调优最优版」完整 user_config.json（共 200 行）</summary>
-              <div class="drawer-body">
-                <div class="code-box" style="margin-top: 0.35rem;">
-                  <pre id="cfgPack2V2User"><code>{
-  "version": "v2.0",
-  "motor_deploy_config": {
-    "p_instances_num": 1,
-    "d_instances_num": 1,
-    "single_p_instance_pod_num": 2,
-    "single_d_instance_pod_num": 2,
-    "p_pod_npu_num": 8,
-    "d_pod_npu_num": 8,
-    "image_name": "swr.cn-south-1.myhuaweicloud.com/ascendhub/mindie-motor:3.2.0-vllm_ascend0.30.0-a2-ubuntu22.04-py3.12",
-    "job_id": "mindie-motor",
-    "hardware_type": "800I_A2",
-    "dshm_size": "512Gi",
-    "weight_mount_path": "/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8",
-    "deploy_mode": "rbg",
-    "scheduling_queue": "default",
-    "rbg_config": {
-      "name": "vllm",
-      "logical_service_name": "vllm",
-      "gang_scheduling": true,
-      "scheduler_name": "volcano",
-      "restart_policy_by_role": {
-        "prefill": "RecreateRoleInstanceOnPodRestart",
-        "decode": "RecreateRoleInstanceOnPodRestart"
-      }
-    }
-  },
-  "motor_controller_config": {},
-  "motor_coordinator_config": {
-    "inference_workers_config": {
-      "num_workers": 4
-    },
-    "scheduler_config": {
-      "prefill_scheduler_type": "load_balance",
-      "decode_scheduler_type": "load_balance"
-    }
-  },
-  "kv_cache_store_config": {
-    "backend": "memcache",
-    "port": 50088,
-    "local_service_mode": "inprocess"
-  },
-  "motor_engine_prefill_config": {
-    "engine_type": "vllm",
-    "engine_config": {
-      "data_parallel_size": 2,
-      "tensor_parallel_size": 8,
-      "pipeline_parallel_size": 1,
-      "data_parallel_rpc_port": 9000,
-      "served_model_name": "dsv41",
-      "model": "/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8",
-      "seed": 1024,
-      "enable_expert_parallel": true,
-      "max-model-len": 262144,
-      "block-size": 128,
-      "trust-remote-code": true,
-      "gpu_memory_utilization": 0.95,
-      "quantization": "ascend",
-      "safetensors-load-strategy": "lazy",
-      "tokenizer-mode": "deepseek_v41",
-      "tool-call-parser": "deepseek_v41",
-      "enable-auto-tool-choice": true,
-      "reasoning-parser": "deepseek_v41",
-      "engram-config": {
-        "cpu_offload": true,
-        "dp_shared_memory": true
-      },
-      "kv_transfer_config": {
-        "kv_connector": "MultiConnector",
-        "kv_role": "kv_producer",
-        "kv_port": "30000",
-        "engine_id": "0",
-        "kv_connector_extra_config": {
-          "connectors": [
-            {
-              "kv_connector": "MooncakeHybridConnector",
-              "kv_role": "kv_producer",
-              "kv_port": "30000",
-              "kv_connector_extra_config": {
-                "prefill": {
-                  "dp_size": 2,
-                  "tp_size": 8
-                },
-                "decode": {
-                  "dp_size": 8,
-                  "tp_size": 2
-                }
-              }
-            },
-            {
-              "kv_connector": "AscendStoreConnector",
-              "kv_role": "kv_producer",
-              "kv_connector_extra_config": {
-                "lookup_rpc_port": "0",
-                "backend": "memcache",
-                "use_layerwise": false
-              }
-            }
-          ]
-        }
-      },
-      "max-num-batched-tokens": 8192,
-      "max-num-seqs": 64,
-      "enforce-eager": true,
-      "enable-prefix-caching": true,
-      "speculative-config": {
-        "num_speculative_tokens": 5,
-        "method": "dspark"
-      },
-      "additional-config": {
-        "enable_cpu_binding": true,
-        "enable_dsa_cp": true,
-        "enable_flashcomm1": true,
-        "enable_shared_expert_dp": true
-      }
-    }
-  },
-  "motor_engine_decode_config": {
-    "engine_type": "vllm",
-    "engine_config": {
-      "data_parallel_size": 8,
-      "tensor_parallel_size": 2,
-      "pipeline_parallel_size": 1,
-      "data_parallel_rpc_port": 9000,
-      "served_model_name": "dsv41",
-      "model": "/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8",
-      "seed": 1024,
-      "enable_expert_parallel": true,
-      "max-model-len": 262144,
-      "block-size": 128,
-      "trust-remote-code": true,
-      "gpu_memory_utilization": 0.9,
-      "quantization": "ascend",
-      "safetensors-load-strategy": "lazy",
-      "tokenizer-mode": "deepseek_v41",
-      "tool-call-parser": "deepseek_v41",
-      "enable-auto-tool-choice": true,
-      "reasoning-parser": "deepseek_v41",
-      "engram-config": {
-        "cpu_offload": true,
-        "dp_shared_memory": true
-      },
-      "kv_transfer_config": {
-        "kv_connector": "MultiConnector",
-        "kv_role": "kv_consumer",
-        "kv_port": "30100",
-        "engine_id": "1",
-        "kv_connector_extra_config": {
-          "connectors": [
-            {
-              "kv_connector": "MooncakeHybridConnector",
-              "kv_role": "kv_consumer",
-              "kv_port": "30100",
-              "kv_connector_extra_config": {
-                "prefill": {
-                  "dp_size": 2,
-                  "tp_size": 8
-                },
-                "decode": {
-                  "dp_size": 8,
-                  "tp_size": 2
-                }
-              }
-            },
-            {
-              "kv_connector": "AscendStoreConnector",
-              "kv_role": "kv_consumer",
-              "kv_connector_extra_config": {
-                "lookup_rpc_port": "0",
-                "backend": "memcache",
-                "use_layerwise": false
-              }
-            }
-          ]
-        }
-      },
-      "max-num-batched-tokens": 400,
-      "max-num-seqs": 64,
-      "async-scheduling": true,
-      "no-enable-prefix-caching": true,
-      "speculative-config": {
-        "num_speculative_tokens": 5,
-        "method": "dspark",
-        "enforce_eager": true
-      },
-      "compilation-config": {
-        "cudagraph_mode": "FULL_DECODE_ONLY"
-      },
-      "additional-config": {
-        "ascend_compilation_config": {
-          "enable_npugraph_ex": true,
-          "enable_static_kernel": false
-        },
-        "enable_cpu_binding": true,
-        "multistream_overlap_shared_expert": true,
-        "recompute_scheduler_enable": true
-      }
-    }
-  }
-}</code></pre>
-                </div>
-              </div>
-            </details>
-          </div>
-
-          <div class="sub-box" style="margin-top: 0.9rem;">
-            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.65rem;">
-              <div>
-                <strong>方案 3：MindIE-Motor 纯 HBM KV 亲和稳健起步版 — <code>user_config.json</code>（共 216 行 · 老版本免写锁抖动版）</strong> · <a href="https://github.com/studioaower/userQuestion/tree/main/configs/pack3_v1_affinity_starter" target="_blank" rel="noopener" style="color: var(--primary);"><code>configs/pack3_v1_affinity_starter/</code> ↗</a><br />
-                <span class="inline-note">零引擎拓扑改动：保持 <code>DP2×TP8, 0.90</code> + <code>dshm_size: 512Gi</code>，开启 <code>kv_cache_affinity</code> (<code>load_weight: 1.0, hit_rate_threshold: 0.05</code>；已移除老版本易引发写锁抖动的 <code>re_register_interval_sec: 30</code>)</span>
-              </div>
-              <button class="copy-btn copy-btn-primary" type="button" data-copy-target="cfgPack3V1User">一键复制亲和稳健起步版 JSON</button>
-            </div>
-            <details class="deep-drawer" style="margin-top: 0.75rem;">
-              <summary>📄 点击展开查看「MindIE-Motor 纯 HBM KV 亲和稳健起步版」完整 user_config.json（共 216 行）</summary>
-              <div class="drawer-body">
-                <div class="code-box" style="margin-top: 0.35rem;">
-                  <pre id="cfgPack3V1User"><code>{
-  "version": "v2.0",
-  "motor_deploy_config": {
-    "p_instances_num": 1,
-    "d_instances_num": 1,
-    "single_p_instance_pod_num": 2,
-    "single_d_instance_pod_num": 2,
-    "p_pod_npu_num": 8,
-    "d_pod_npu_num": 8,
-    "image_name": "swr.cn-south-1.myhuaweicloud.com/ascendhub/mindie-motor:3.2.0-vllm_ascend0.30.0-a2-ubuntu22.04-py3.12",
-    "job_id": "mindie-motor",
-    "hardware_type": "800I_A2",
-    "dshm_size": "512Gi",
-    "weight_mount_path": "/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8",
-    "deploy_mode": "rbg",
-    "scheduling_queue": "default",
-    "rbg_config": {
-      "name": "vllm",
-      "logical_service_name": "vllm",
-      "gang_scheduling": true,
-      "scheduler_name": "volcano",
-      "restart_policy_by_role": {
-        "prefill": "RecreateRoleInstanceOnPodRestart",
-        "decode": "RecreateRoleInstanceOnPodRestart"
-      }
-    }
-  },
-  "motor_controller_config": {},
-  "motor_coordinator_config": {
-    "inference_workers_config": {
-      "num_workers": 4
-    },
-    "scheduler_config": {
-      "prefill_scheduler_type": "kv_cache_affinity",
-      "decode_scheduler_type": "load_balance",
-      "kv_affinity": {
-        "mode": "unified",
-        "load_weight": 1.0,
-        "hit_rate_threshold": 0.05
-      }
-    }
-  },
-  "kv_cache_store_config": {
-    "backend": "memcache",
-    "port": 50088,
-    "local_service_mode": "inprocess"
-  },
-  "motor_engine_prefill_config": {
-    "engine_type": "vllm",
-    "engine_config": {
-      "data_parallel_size": 2,
-      "tensor_parallel_size": 8,
-      "pipeline_parallel_size": 1,
-      "data_parallel_rpc_port": 9000,
-      "served_model_name": "dsv41",
-      "model": "/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8",
-      "seed": 1024,
-      "enable_expert_parallel": true,
-      "max-model-len": 262144,
-      "block-size": 128,
-      "trust-remote-code": true,
-      "gpu_memory_utilization": 0.9,
-      "quantization": "ascend",
-      "safetensors-load-strategy": "lazy",
-      "tokenizer-mode": "deepseek_v41",
-      "tool-call-parser": "deepseek_v41",
-      "enable-auto-tool-choice": true,
-      "reasoning-parser": "deepseek_v41",
-      "engram-config": {
-        "cpu_offload": true,
-        "dp_shared_memory": true
-      },
-      "kv_transfer_config": {
-        "kv_connector": "MultiConnector",
-        "kv_role": "kv_producer",
-        "kv_port": "30000",
-        "engine_id": "0",
-        "kv_connector_extra_config": {
-          "connectors": [
-            {
-              "kv_connector": "MooncakeHybridConnector",
-              "kv_role": "kv_producer",
-              "kv_port": "30000",
-              "kv_connector_extra_config": {
-                "prefill": {
-                  "dp_size": 2,
-                  "tp_size": 8
-                },
-                "decode": {
-                  "dp_size": 8,
-                  "tp_size": 2
-                }
-              }
-            },
-            {
-              "kv_connector": "AscendStoreConnector",
-              "kv_role": "kv_producer",
-              "kv_connector_extra_config": {
-                "lookup_rpc_port": "0",
-                "backend": "memcache",
-                "use_layerwise": false
-              }
-            }
-          ]
-        }
-      },
-      "max-num-batched-tokens": 16384,
-      "max-num-seqs": 256,
-      "enforce-eager": true,
-      "enable-prefix-caching": true,
-      "speculative-config": {
-        "num_speculative_tokens": 5,
-        "method": "dspark"
-      },
-      "additional-config": {
-        "enable_cpu_binding": true,
-        "enable_dsa_cp": true,
-        "enable_flashcomm1": true,
-        "enable_shared_expert_dp": true
-      },
-      "kv-events-config": {
-        "publisher": "zmq",
-        "enable_kv_cache_events": true,
-        "endpoint": "tcp://*:5557",
-        "replay_endpoint": "tcp://*:6557",
-        "topic": "kv-events"
-      }
-    }
-  },
-  "motor_engine_decode_config": {
-    "engine_type": "vllm",
-    "engine_config": {
-      "data_parallel_size": 8,
-      "tensor_parallel_size": 2,
-      "pipeline_parallel_size": 1,
-      "data_parallel_rpc_port": 9000,
-      "served_model_name": "dsv41",
-      "model": "/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8",
-      "seed": 1024,
-      "enable_expert_parallel": true,
-      "max-model-len": 262144,
-      "block-size": 128,
-      "trust-remote-code": true,
-      "gpu_memory_utilization": 0.9,
-      "quantization": "ascend",
-      "safetensors-load-strategy": "lazy",
-      "tokenizer-mode": "deepseek_v41",
-      "tool-call-parser": "deepseek_v41",
-      "enable-auto-tool-choice": true,
-      "reasoning-parser": "deepseek_v41",
-      "engram-config": {
-        "cpu_offload": true,
-        "dp_shared_memory": true
-      },
-      "kv_transfer_config": {
-        "kv_connector": "MultiConnector",
-        "kv_role": "kv_consumer",
-        "kv_port": "30100",
-        "engine_id": "1",
-        "kv_connector_extra_config": {
-          "connectors": [
-            {
-              "kv_connector": "MooncakeHybridConnector",
-              "kv_role": "kv_consumer",
-              "kv_port": "30100",
-              "kv_connector_extra_config": {
-                "prefill": {
-                  "dp_size": 2,
-                  "tp_size": 8
-                },
-                "decode": {
-                  "dp_size": 8,
-                  "tp_size": 2
-                }
-              }
-            },
-            {
-              "kv_connector": "AscendStoreConnector",
-              "kv_role": "kv_consumer",
-              "kv_connector_extra_config": {
-                "lookup_rpc_port": "0",
-                "backend": "memcache",
-                "use_layerwise": false
-              }
-            }
-          ]
-        }
-      },
-      "max-num-batched-tokens": 400,
-      "max-num-seqs": 64,
-      "async-scheduling": true,
-      "no-enable-prefix-caching": true,
-      "speculative-config": {
-        "num_speculative_tokens": 5,
-        "method": "dspark",
-        "enforce_eager": true
-      },
-      "compilation-config": {
-        "cudagraph_mode": "FULL_DECODE_ONLY"
-      },
-      "additional-config": {
-        "ascend_compilation_config": {
-          "enable_npugraph_ex": true,
-          "enable_static_kernel": false
-        },
-        "enable_cpu_binding": true,
-        "multistream_overlap_shared_expert": true,
-        "recompute_scheduler_enable": true
-      }
-    }
-  },
-  "kv_conductor_config": {
-    "block_size": 128,
-    "http_server_port": 13333
-  }
-}</code></pre>
-                </div>
-              </div>
-            </details>
-          </div>
-
-          <div class="sub-box" style="margin-top: 0.9rem; border-color: var(--primary-border);">
-            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.65rem;">
-              <div>
-                <strong>方案 4（主力推荐）：MindIE-Motor 纯 HBM KV 亲和综合最优版 — <code>user_config.json</code>（共 216 行 · 含 <code>dshm_size: 512Gi</code>、老版本安全）</strong> · <a href="https://github.com/studioaower/userQuestion/tree/main/configs/pack3_v2_affinity_tuned" target="_blank" rel="noopener" style="color: var(--primary);"><code>configs/pack3_v2_affinity_tuned/</code> ↗</a><br />
-                <span class="inline-note">单轮与多轮双优主力方案：<code>load_weight: 0.3</code> 甜点权重 + <code>gpu_memory_utilization: 0.95, batched: 8192, seqs: 64</code>（单轮 TTFT <code>-7.8%</code>，多轮 HBM 命中 <code>72.80%</code>、吞吐全场最高）</span>
-              </div>
-              <button class="copy-btn copy-btn-primary" type="button" data-copy-target="cfgPack3V2User">一键复制亲和综合最优版 JSON</button>
-            </div>
-            <details class="deep-drawer" style="margin-top: 0.75rem;">
-              <summary>📄 点击展开查看「MindIE-Motor 纯 HBM KV 亲和综合最优版」完整 user_config.json（共 216 行）</summary>
-              <div class="drawer-body">
-                <div class="code-box" style="margin-top: 0.35rem;">
-                  <pre id="cfgPack3V2User"><code>{
-  "version": "v2.0",
-  "motor_deploy_config": {
-    "p_instances_num": 1,
-    "d_instances_num": 1,
-    "single_p_instance_pod_num": 2,
-    "single_d_instance_pod_num": 2,
-    "p_pod_npu_num": 8,
-    "d_pod_npu_num": 8,
-    "image_name": "swr.cn-south-1.myhuaweicloud.com/ascendhub/mindie-motor:3.2.0-vllm_ascend0.30.0-a2-ubuntu22.04-py3.12",
-    "job_id": "mindie-motor",
-    "hardware_type": "800I_A2",
-    "dshm_size": "512Gi",
-    "weight_mount_path": "/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8",
-    "deploy_mode": "rbg",
-    "scheduling_queue": "default",
-    "rbg_config": {
-      "name": "vllm",
-      "logical_service_name": "vllm",
-      "gang_scheduling": true,
-      "scheduler_name": "volcano",
-      "restart_policy_by_role": {
-        "prefill": "RecreateRoleInstanceOnPodRestart",
-        "decode": "RecreateRoleInstanceOnPodRestart"
-      }
-    }
-  },
-  "motor_controller_config": {},
-  "motor_coordinator_config": {
-    "inference_workers_config": {
-      "num_workers": 4
-    },
-    "scheduler_config": {
-      "prefill_scheduler_type": "kv_cache_affinity",
-      "decode_scheduler_type": "load_balance",
-      "kv_affinity": {
-        "mode": "unified",
-        "load_weight": 0.3,
-        "hit_rate_threshold": 0.05
-      }
-    }
-  },
-  "kv_cache_store_config": {
-    "backend": "memcache",
-    "port": 50088,
-    "local_service_mode": "inprocess"
-  },
-  "motor_engine_prefill_config": {
-    "engine_type": "vllm",
-    "engine_config": {
-      "data_parallel_size": 2,
-      "tensor_parallel_size": 8,
-      "pipeline_parallel_size": 1,
-      "data_parallel_rpc_port": 9000,
-      "served_model_name": "dsv41",
-      "model": "/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8",
-      "seed": 1024,
-      "enable_expert_parallel": true,
-      "max-model-len": 262144,
-      "block-size": 128,
-      "trust-remote-code": true,
-      "gpu_memory_utilization": 0.95,
-      "quantization": "ascend",
-      "safetensors-load-strategy": "lazy",
-      "tokenizer-mode": "deepseek_v41",
-      "tool-call-parser": "deepseek_v41",
-      "enable-auto-tool-choice": true,
-      "reasoning-parser": "deepseek_v41",
-      "engram-config": {
-        "cpu_offload": true,
-        "dp_shared_memory": true
-      },
-      "kv_transfer_config": {
-        "kv_connector": "MultiConnector",
-        "kv_role": "kv_producer",
-        "kv_port": "30000",
-        "engine_id": "0",
-        "kv_connector_extra_config": {
-          "connectors": [
-            {
-              "kv_connector": "MooncakeHybridConnector",
-              "kv_role": "kv_producer",
-              "kv_port": "30000",
-              "kv_connector_extra_config": {
-                "prefill": {
-                  "dp_size": 2,
-                  "tp_size": 8
-                },
-                "decode": {
-                  "dp_size": 8,
-                  "tp_size": 2
-                }
-              }
-            },
-            {
-              "kv_connector": "AscendStoreConnector",
-              "kv_role": "kv_producer",
-              "kv_connector_extra_config": {
-                "lookup_rpc_port": "0",
-                "backend": "memcache",
-                "use_layerwise": false
-              }
-            }
-          ]
-        }
-      },
-      "max-num-batched-tokens": 8192,
-      "max-num-seqs": 64,
-      "enforce-eager": true,
-      "enable-prefix-caching": true,
-      "speculative-config": {
-        "num_speculative_tokens": 5,
-        "method": "dspark"
-      },
-      "additional-config": {
-        "enable_cpu_binding": true,
-        "enable_dsa_cp": true,
-        "enable_flashcomm1": true,
-        "enable_shared_expert_dp": true
-      },
-      "kv-events-config": {
-        "publisher": "zmq",
-        "enable_kv_cache_events": true,
-        "endpoint": "tcp://*:5557",
-        "replay_endpoint": "tcp://*:6557",
-        "topic": "kv-events"
-      }
-    }
-  },
-  "motor_engine_decode_config": {
-    "engine_type": "vllm",
-    "engine_config": {
-      "data_parallel_size": 8,
-      "tensor_parallel_size": 2,
-      "pipeline_parallel_size": 1,
-      "data_parallel_rpc_port": 9000,
-      "served_model_name": "dsv41",
-      "model": "/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8",
-      "seed": 1024,
-      "enable_expert_parallel": true,
-      "max-model-len": 262144,
-      "block-size": 128,
-      "trust-remote-code": true,
-      "gpu_memory_utilization": 0.9,
-      "quantization": "ascend",
-      "safetensors-load-strategy": "lazy",
-      "tokenizer-mode": "deepseek_v41",
-      "tool-call-parser": "deepseek_v41",
-      "enable-auto-tool-choice": true,
-      "reasoning-parser": "deepseek_v41",
-      "engram-config": {
-        "cpu_offload": true,
-        "dp_shared_memory": true
-      },
-      "kv_transfer_config": {
-        "kv_connector": "MultiConnector",
-        "kv_role": "kv_consumer",
-        "kv_port": "30100",
-        "engine_id": "1",
-        "kv_connector_extra_config": {
-          "connectors": [
-            {
-              "kv_connector": "MooncakeHybridConnector",
-              "kv_role": "kv_consumer",
-              "kv_port": "30100",
-              "kv_connector_extra_config": {
-                "prefill": {
-                  "dp_size": 2,
-                  "tp_size": 8
-                },
-                "decode": {
-                  "dp_size": 8,
-                  "tp_size": 2
-                }
-              }
-            },
-            {
-              "kv_connector": "AscendStoreConnector",
-              "kv_role": "kv_consumer",
-              "kv_connector_extra_config": {
-                "lookup_rpc_port": "0",
-                "backend": "memcache",
-                "use_layerwise": false
-              }
-            }
-          ]
-        }
-      },
-      "max-num-batched-tokens": 400,
-      "max-num-seqs": 64,
-      "async-scheduling": true,
-      "no-enable-prefix-caching": true,
-      "speculative-config": {
-        "num_speculative_tokens": 5,
-        "method": "dspark",
-        "enforce_eager": true
-      },
-      "compilation-config": {
-        "cudagraph_mode": "FULL_DECODE_ONLY"
-      },
-      "additional-config": {
-        "ascend_compilation_config": {
-          "enable_npugraph_ex": true,
-          "enable_static_kernel": false
-        },
-        "enable_cpu_binding": true,
-        "multistream_overlap_shared_expert": true,
-        "recompute_scheduler_enable": true
-      }
-    }
-  },
-  "kv_conductor_config": {
-    "block_size": 128,
-    "http_server_port": 13333
-  }
-}</code></pre>
-                </div>
-              </div>
-            </details>
-          </div>
-
-          <div class="sub-box" style="margin-top: 0.9rem; border-color: var(--ok-border);">
-            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.65rem;">
-              <div>
-                <strong>方案 5（重度多轮旗舰）：MindIE-Motor 纯 HBM KV 亲和拓扑扩容旗舰版 — <code>user_config.json</code>（共 216 行 · 含 <code>dshm_size: 512Gi</code>、老版本安全）</strong> · <a href="https://github.com/studioaower/userQuestion/tree/main/configs/pack3_v3_dp4tp4_max_opt" target="_blank" rel="noopener" style="color: var(--primary);"><code>configs/pack3_v3_dp4tp4_max_opt/</code> ↗</a><br />
-                <span class="inline-note">零硬件新增实现 <code>3.06×</code> 独立 HBM 池扩容：Prefill 重构为 <code>DP=4, TP=4</code>（P/D 双端 Mooncake 拓扑已同步对齐）+ <code>gpu_mem: 0.96, batched: 4096, seqs: 32</code> + <code>load_weight: 0.3</code></span>
-              </div>
-              <button class="copy-btn copy-btn-primary" type="button" data-copy-target="cfgPack3V3User">一键复制亲和拓扑扩容旗舰版 JSON</button>
-            </div>
-            <details class="deep-drawer" style="margin-top: 0.75rem;">
-              <summary>📄 点击展开查看「MindIE-Motor 纯 HBM KV 亲和拓扑扩容旗舰版」完整 user_config.json（共 216 行）</summary>
-              <div class="drawer-body">
-                <div class="code-box" style="margin-top: 0.35rem;">
-                  <pre id="cfgPack3V3User"><code>{
-  "version": "v2.0",
-  "motor_deploy_config": {
-    "p_instances_num": 1,
-    "d_instances_num": 1,
-    "single_p_instance_pod_num": 2,
-    "single_d_instance_pod_num": 2,
-    "p_pod_npu_num": 8,
-    "d_pod_npu_num": 8,
-    "image_name": "swr.cn-south-1.myhuaweicloud.com/ascendhub/mindie-motor:3.2.0-vllm_ascend0.30.0-a2-ubuntu22.04-py3.12",
-    "job_id": "mindie-motor",
-    "hardware_type": "800I_A2",
-    "dshm_size": "512Gi",
-    "weight_mount_path": "/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8",
-    "deploy_mode": "rbg",
-    "scheduling_queue": "default",
-    "rbg_config": {
-      "name": "vllm",
-      "logical_service_name": "vllm",
-      "gang_scheduling": true,
-      "scheduler_name": "volcano",
-      "restart_policy_by_role": {
-        "prefill": "RecreateRoleInstanceOnPodRestart",
-        "decode": "RecreateRoleInstanceOnPodRestart"
-      }
-    }
-  },
-  "motor_controller_config": {},
-  "motor_coordinator_config": {
-    "inference_workers_config": {
-      "num_workers": 4
-    },
-    "scheduler_config": {
-      "prefill_scheduler_type": "kv_cache_affinity",
-      "decode_scheduler_type": "load_balance",
-      "kv_affinity": {
-        "mode": "unified",
-        "load_weight": 0.3,
-        "hit_rate_threshold": 0.05
-      }
-    }
-  },
-  "kv_cache_store_config": {
-    "backend": "memcache",
-    "port": 50088,
-    "local_service_mode": "inprocess"
-  },
-  "motor_engine_prefill_config": {
-    "engine_type": "vllm",
-    "engine_config": {
-      "data_parallel_size": 4,
-      "tensor_parallel_size": 4,
-      "pipeline_parallel_size": 1,
-      "data_parallel_rpc_port": 9000,
-      "served_model_name": "dsv41",
-      "model": "/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8",
-      "seed": 1024,
-      "enable_expert_parallel": true,
-      "max-model-len": 262144,
-      "block-size": 128,
-      "trust-remote-code": true,
-      "gpu_memory_utilization": 0.96,
-      "quantization": "ascend",
-      "safetensors-load-strategy": "lazy",
-      "tokenizer-mode": "deepseek_v41",
-      "tool-call-parser": "deepseek_v41",
-      "enable-auto-tool-choice": true,
-      "reasoning-parser": "deepseek_v41",
-      "engram-config": {
-        "cpu_offload": true,
-        "dp_shared_memory": true
-      },
-      "kv_transfer_config": {
-        "kv_connector": "MultiConnector",
-        "kv_role": "kv_producer",
-        "kv_port": "30000",
-        "engine_id": "0",
-        "kv_connector_extra_config": {
-          "connectors": [
-            {
-              "kv_connector": "MooncakeHybridConnector",
-              "kv_role": "kv_producer",
-              "kv_port": "30000",
-              "kv_connector_extra_config": {
-                "prefill": {
-                  "dp_size": 4,
-                  "tp_size": 4
-                },
-                "decode": {
-                  "dp_size": 8,
-                  "tp_size": 2
-                }
-              }
-            },
-            {
-              "kv_connector": "AscendStoreConnector",
-              "kv_role": "kv_producer",
-              "kv_connector_extra_config": {
-                "lookup_rpc_port": "0",
-                "backend": "memcache",
-                "use_layerwise": false
-              }
-            }
-          ]
-        }
-      },
-      "max-num-batched-tokens": 4096,
-      "max-num-seqs": 32,
-      "enforce-eager": true,
-      "enable-prefix-caching": true,
-      "speculative-config": {
-        "num_speculative_tokens": 5,
-        "method": "dspark"
-      },
-      "additional-config": {
-        "enable_cpu_binding": true,
-        "enable_dsa_cp": true,
-        "enable_flashcomm1": true,
-        "enable_shared_expert_dp": true
-      },
-      "kv-events-config": {
-        "publisher": "zmq",
-        "enable_kv_cache_events": true,
-        "endpoint": "tcp://*:5557",
-        "replay_endpoint": "tcp://*:6557",
-        "topic": "kv-events"
-      }
-    }
-  },
-  "motor_engine_decode_config": {
-    "engine_type": "vllm",
-    "engine_config": {
-      "data_parallel_size": 8,
-      "tensor_parallel_size": 2,
-      "pipeline_parallel_size": 1,
-      "data_parallel_rpc_port": 9000,
-      "served_model_name": "dsv41",
-      "model": "/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8",
-      "seed": 1024,
-      "enable_expert_parallel": true,
-      "max-model-len": 262144,
-      "block-size": 128,
-      "trust-remote-code": true,
-      "gpu_memory_utilization": 0.9,
-      "quantization": "ascend",
-      "safetensors-load-strategy": "lazy",
-      "tokenizer-mode": "deepseek_v41",
-      "tool-call-parser": "deepseek_v41",
-      "enable-auto-tool-choice": true,
-      "reasoning-parser": "deepseek_v41",
-      "engram-config": {
-        "cpu_offload": true,
-        "dp_shared_memory": true
-      },
-      "kv_transfer_config": {
-        "kv_connector": "MultiConnector",
-        "kv_role": "kv_consumer",
-        "kv_port": "30100",
-        "engine_id": "1",
-        "kv_connector_extra_config": {
-          "connectors": [
-            {
-              "kv_connector": "MooncakeHybridConnector",
-              "kv_role": "kv_consumer",
-              "kv_port": "30100",
-              "kv_connector_extra_config": {
-                "prefill": {
-                  "dp_size": 4,
-                  "tp_size": 4
-                },
-                "decode": {
-                  "dp_size": 8,
-                  "tp_size": 2
-                }
-              }
-            },
-            {
-              "kv_connector": "AscendStoreConnector",
-              "kv_role": "kv_consumer",
-              "kv_connector_extra_config": {
-                "lookup_rpc_port": "0",
-                "backend": "memcache",
-                "use_layerwise": false
-              }
-            }
-          ]
-        }
-      },
-      "max-num-batched-tokens": 400,
-      "max-num-seqs": 64,
-      "async-scheduling": true,
-      "no-enable-prefix-caching": true,
-      "speculative-config": {
-        "num_speculative_tokens": 5,
-        "method": "dspark",
-        "enforce_eager": true
-      },
-      "compilation-config": {
-        "cudagraph_mode": "FULL_DECODE_ONLY"
-      },
-      "additional-config": {
-        "ascend_compilation_config": {
-          "enable_npugraph_ex": true,
-          "enable_static_kernel": false
-        },
-        "enable_cpu_binding": true,
-        "multistream_overlap_shared_expert": true,
-        "recompute_scheduler_enable": true
-      }
-    }
-  },
-  "kv_conductor_config": {
-    "block_size": 128,
-    "http_server_port": 13333
-  }
-}</code></pre>
-                </div>
+}
+</code></pre>
               </div>
             </details>
           </div>
@@ -5259,158 +4175,169 @@ ock.mmc.local_service.storage.enabled = false</code></pre>
       </section>
 
       <!-- ================================================================= -->
-      <!-- 第十章：AgentX 与 AISBench 软件下载、数据集获取与端到端压测实操教程 -->
+      <!-- 第十章：AISBench --mode agentx 与公开 256K 轨迹集完整复现教程 -->
       <!-- ================================================================= -->
       <section id="ch-10" class="doc-section">
         <div class="step-heading">
-          <span class="step-tag">第十章 · AgentX 与 AISBench 官方下载、离线获取与端到端压测教程</span>
-          <h3>从工具安装、Hugging Face 国内镜像离线拉取 256K 轨迹集，到 Prometheus 增量命中率采样与冷启动验收三步法</h3>
+          <span class="step-tag">第十章 · 官方 AISBench --mode agentx 256K 端到端压测复现教程</span>
+          <h3>软件下载、双虚拟环境安装、公开 256K 数据集离线拉取与 SHA-256 核验、实跑命令及 <code>/metrics</code> 增量采样 SOP</h3>
         </div>
         <p>
-          客户现场往往处于内网隔离或半隔离环境。本章将复现蓝区实验与开展生产多轮 KV 亲和验收所需的<strong>官方软件仓库、匹配客户 <code>max-model-len: 262144</code> 的 256K 真实 Agent 轨迹数据集、离线镜像下载命令、<code>AISBench</code> 多轮/Trace 命令以及 <code>/metrics</code> 精确增量命中率核算脚本</strong>整理成零跳步操作手册。
+          为了保证双方压测手法、数据集与指标口径 100% 一致且完全可对外复现，本次 4 机 32 卡实测统一采用昇腾官方 <strong><code>AISBench/benchmark (master) --mode agentx</code></strong> 驱动 <strong><code>agentx-harness==1.0.13</code></strong> 回放公开多轮长对话轨迹集 <strong><code>semianalysisai/cc-traces-weka-062126-256k</code></strong>（与 <code>max-model-len: 262144</code> 完美契合）。以下步骤均已在本轮验证集群实测跑通。
         </p>
 
-        <!-- 10.1 必备工具与数据集官方下载链接汇总表 -->
+        <!-- 10.1 软件与数据集官方下载链接 -->
         <div class="context-card">
-          <div class="context-kicker">压测指南 1 / 4 · 官方软件与数据集源清单</div>
-          <h4>10.1 必备压测工具与多轮会话数据集官方下载链接汇总表</h4>
-
-          <div class="compare-table-wrap">
+          <div class="context-kicker">复现指南 1 / 4 · 官方软件与数据集源清单</div>
+          <h4>10.1 必备软件、模型权重与公开数据集官方地址汇总</h4>
+          <div class="compare-table-wrap ab-table-wrap">
             <table class="clean-table">
               <thead>
                 <tr>
-                  <th style="width: 22%">工具 / 数据集名称</th>
-                  <th style="width: 38%">官方仓库 / Hugging Face 下载地址</th>
-                  <th style="width: 40%">核心定位与版本匹配说明</th>
+                  <th style="width: 24%">组件 / 数据集</th>
+                  <th style="width: 40%">官方下载链接与版本</th>
+                  <th style="width: 36%">校验信息与配套说明</th>
                 </tr>
               </thead>
               <tbody>
                 <tr class="highlight-tr">
-                  <td><strong><code>agentx-harness</code></strong><br /><span class="inline-note">(SemiAnalysis 官方压测器)</span></td>
-                  <td>
-                    GitHub：<a href="https://github.com/SemiAnalysisAI/agentx-harness" target="_blank" rel="noopener" style="color: var(--primary);"><code>https:<wbr />/<wbr />/<wbr />github.<wbr />com/<wbr />SemiAnalysisAI/<wbr />agentx-harness</code> ↗</a><br />
-                    PyPI：<code>pip install 'agentx-harness==<wbr />1.0.14'</code>
-                  </td>
-                  <td>业界标准多轮 Agentic Coding KV 亲和压测框架，原生按真实会话有状态连续重放多轮 Tool Call 并统计首轮冷启动 vs 后续热轮 <code>WarmTTFT</code>。</td>
+                  <td><strong><code>AISBench/benchmark</code></strong><span class="cell-sub">官方评测入口</span></td>
+                  <td><a href="https://github.com/AISBench/benchmark" target="_blank" rel="noopener" style="color: var(--primary);"><code>https://github.com/AISBench/benchmark</code> ↗</a><br />分支：<code>master</code>（原生支持 <code>--mode agentx</code>）</td>
+                  <td>负责自动校验轨迹集 SHA-256、拉起 <code>agentx-harness</code> 并统一归档 <code>agentx_summary.json/csv</code> 与 <code>manifest.json</code>。</td>
                 </tr>
                 <tr class="highlight-tr">
-                  <td><strong><code>cc-traces-weka-062126-256k</code></strong><br /><span class="inline-note">(客户环境首选数据集)</span></td>
-                  <td>
-                    256K 版（推荐）：<a href="https://huggingface.co/datasets/semianalysisai/cc-traces-weka-062126-256k" target="_blank" rel="noopener" style="color: var(--primary);"><code>huggingface.<wbr />co/<wbr />datasets/<wbr />semianalysisai/<wbr />cc-traces-weka-062126-256k</code> ↗</a><br />
-                    1M 全量版：<a href="https://huggingface.co/datasets/semianalysisai/cc-traces-weka-062126" target="_blank" rel="noopener" style="color: var(--primary);"><code>huggingface.<wbr />co/<wbr />datasets/<wbr />semianalysisai/<wbr />cc-traces-weka-062126</code> ↗</a>
-                  </td>
-                  <td>真实 Claude Code + Weka 多轮编码工具调用轨迹（轮间前缀重合度 <code>90%~97%</code>）。<strong>256K 裁剪版与客户现网 <code>"max-model-len": 262144</code> 完美匹配，零超长截断报错！</strong>（内网可通过 <code>https:<wbr />/<wbr />/<wbr />hf-mirror.<wbr />com</code> 离线拉取）。</td>
+                  <td><strong><code>agentx-harness</code></strong><span class="cell-sub">AgentX 压测引擎</span></td>
+                  <td><a href="https://github.com/SemiAnalysisAI/agentx-harness" target="_blank" rel="noopener" style="color: var(--primary);"><code>https://github.com/SemiAnalysisAI/agentx-harness</code> ↗</a><br />固定版本：<code>agentx-harness==1.0.13</code></td>
+                  <td><strong>要求 Python 3.11–3.13</strong>（宿主机为 Python 3.10 时通过 <code>uv</code> 独立创建 Python 3.12 虚拟环境，并用 <code>--agentx-python</code> 指定）。</td>
+                </tr>
+                <tr class="highlight-tr">
+                  <td><strong><code>cc-traces-weka-062126-256k</code></strong><span class="cell-sub">公开多轮 Agent 轨迹集</span></td>
+                  <td><a href="https://huggingface.co/datasets/semianalysisai/cc-traces-weka-062126-256k" target="_blank" rel="noopener" style="color: var(--primary);"><code>huggingface.co/datasets/semianalysisai/cc-traces-weka-062126-256k</code> ↗</a><br />国内镜像：<code>HF_ENDPOINT=https://hf-mirror.com</code></td>
+                  <td>共 <code>393</code> 条多轮真实 Coding Trace（<code>568,864,747</code> 字节），官方校验 SHA-256：<br /><code>e39cd2ff3eba21d4a3664be51da743ac3d2149a1933898cafc7bfeac8147eeef</code></td>
                 </tr>
                 <tr>
-                  <td><strong><code>AISBench/<wbr />benchmark</code></strong><br /><span class="inline-note">(昇腾官方评测套件)</span></td>
-                  <td>
-                    源码仓：<a href="https://github.com/AISBench/benchmark" target="_blank" rel="noopener" style="color: var(--primary);"><code>https:<wbr />/<wbr />/<wbr />github.<wbr />com/<wbr />AISBench/<wbr />benchmark</code> ↗</a><br />
-                    发行版：<a href="https://github.com/AISBench/benchmark/releases" target="_blank" rel="noopener" style="color: var(--primary);"><code>https:<wbr />/<wbr />/<wbr />github.<wbr />com/<wbr />AISBench/<wbr />benchmark/<wbr />releases</code> ↗</a>
-                  </td>
-                  <td>支持 OpenAI 流式接口压测、<code>mooncake_<wbr />trace_<wbr />gen</code> 时间戳轨迹回放以及 <code>sharegpt_<wbr />gen</code> + <code>vllm_<wbr />api_<wbr />stream_<wbr />chat_<wbr />multiturn</code> 多轮会话评测。</td>
-                </tr>
-                <tr>
-                  <td><strong><code>aisbench_<wbr />auto_<wbr />tools_<wbr />prefix</code></strong><br /><span class="inline-note">(可控复用率合成封装)</span></td>
-                  <td>
-                    GitHub：<a href="https://github.com/rayn-zzz/aisbench_auto_tools_prefix" target="_blank" rel="noopener" style="color: var(--primary);"><code>https:<wbr />/<wbr />/<wbr />github.<wbr />com/<wbr />rayn-zzz/<wbr />aisbench_<wbr />auto_<wbr />tools_<wbr />prefix</code> ↗</a>
-                  </td>
-                  <td>支持通过 <code>--repeat_<wbr />rate 0.9 --prefix_<wbr />num 16 --dp 2</code> 精确合成“总工作集大于单 DP HBM、小于多 DP 聚合 HBM”的定量验收流量。</td>
+                  <td><strong>模型权重</strong><span class="cell-sub">ModelScope 官方源</span></td>
+                  <td><a href="https://www.modelscope.cn/models/Eco-Tech/DeepSeek-V4.1-Flash-1017-w8a8/files" target="_blank" rel="noopener" style="color: var(--primary);"><code>modelscope.cn/models/Eco-Tech/DeepSeek-V4.1-Flash-1017-w8a8</code> ↗</a></td>
+                  <td>共 <code>152</code> 文件 / <code>727.81 GiB</code>（<code>quant_method: "ascend"</code>），下载完成后务必逐文件校验 SHA-256。</td>
                 </tr>
               </tbody>
             </table>
           </div>
         </div>
 
-        <!-- 10.2 AgentX 完整安装、国内镜像离线下载与压测命令 -->
+        <!-- 10.2 双虚拟环境安装与离线拉取数据集 -->
         <div class="context-card">
-          <div class="context-kicker">压测指南 2 / 4 · AgentX 端到端实操</div>
-          <h4>10.2 <code>AgentX</code> 完整安装、国内 <code>hf-mirror</code> 离线下载与并发阶梯（<code>16 / 32 / 64</code>）压测命令</h4>
+          <div class="context-kicker">复现指南 2 / 4 · 一键安装压测栈与离线拉取 256K 数据集</div>
+          <h4>10.2 安装 <code>AISBench (master)</code> + Python 3.12 <code>agentx-harness==1.0.13</code> 并离线下载校验数据集</h4>
 
           <div class="code-box">
             <div class="code-box-head">
-              <span>场景 A：联网压测机一键安装 <code>agentx-harness</code> 并运行 256K 轨迹并发阶梯压测</span>
-              <button class="copy-btn" type="button" data-copy-target="copyAgentxOnline">一键复制在线压测命令</button>
+              <span>Step 1：双虚拟环境安装（兼容 Ubuntu 22.04 默认 Python 3.10 宿主机，零依赖冲突）</span>
+              <button class="copy-btn" type="button" data-copy-target="copyStep1Install">一键复制安装命令</button>
             </div>
-            <pre id="copyAgentxOnline"><code># 1. 清空代理环境变量（防止发往 Coordinator 内网的高并发请求误走外部代理）并安装固定版本
-unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY
-pip install 'agentx-harness==1.0.14'
+            <pre id="copyStep1Install"><code>set -euo pipefail
+mkdir -p ~/exp_bench &amp;&amp; cd ~/exp_bench
 
-# 2. 对齐客户模型名 "dsv41" 与 256K 数据集，按并发阶梯 16 -> 32 -> 64 执行压测（先跑 16 并发基线）
-for CONC in 16 32 64; do
-  agentx profile     --url "http://&lt;COORDINATOR_IP&gt;:&lt;INFER_PORT&gt;"     --endpoint /v1/chat/completions     --model "dsv41"     --tokenizer "/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8"     --concurrency "${CONC}"     --public-dataset "semianalysis_cc_traces_weka_062126_256k"     --output-artifact-dir "./agentx_results_c${CONC}_$(date +%Y%m%d_%H%M%S)"
-done</code></pre>
+# 1. 安装 AISBench (master) 虚拟环境
+python3 -m venv ~/exp_bench/venv-aisbench
+~/exp_bench/venv-aisbench/bin/pip install -U pip
+git clone --depth 1 https://github.com/AISBench/benchmark.git ~/exp_bench/aisbench-src
+~/exp_bench/venv-aisbench/bin/pip install -e ~/exp_bench/aisbench-src --no-build-isolation
+~/exp_bench/venv-aisbench/bin/ais_bench --help | grep -i agentx
+
+# 2. 使用 uv 创建 Python 3.12 隔离环境安装 agentx-harness==1.0.13（要求 Python 3.11-3.13）
+curl -LsSf https://astral.sh/uv/install.sh | sh
+uv venv --python 3.12 ~/exp_bench/venv-agentx
+uv pip install --python ~/exp_bench/venv-agentx/bin/python "agentx-harness==1.0.13"
+~/exp_bench/venv-agentx/bin/agentx --version</code></pre>
           </div>
 
-          <div class="code-box" style="margin-top: 0.95rem;">
+          <div class="code-box" style="margin-top: 0.9rem;">
             <div class="code-box-head">
-              <span>场景 B：服务器无公网直连 Hugging Face 时，通过国内 <code>hf-mirror.com</code> 离线下载 256K 数据集</span>
-              <button class="copy-btn" type="button" data-copy-target="copyAgentxOffline">一键复制离线下载命令</button>
+              <span>Step 2：通过 <code>hf-mirror.com</code> 离线下载 <code>cc-traces-weka-062126-256k</code> 并核对 SHA-256</span>
+              <button class="copy-btn" type="button" data-copy-target="copyStep2Dataset">一键复制下载与校验命令</button>
             </div>
-            <pre id="copyAgentxOffline"><code># 在可访问国内镜像的跳板机或节点上通过 hf-mirror 高速拉取完整 256K 数据集目录，再拷贝至内网压测机
-pip install -U huggingface_hub
+            <pre id="copyStep2Dataset"><code>mkdir -p /data01/bench/data/cc-traces-weka-062126-256k
 export HF_ENDPOINT="https://hf-mirror.com"
 
-huggingface-cli download --repo-type dataset   semianalysisai/cc-traces-weka-062126-256k   --local-dir ./cc-traces-weka-256k
+# 下载固定官方 revision (8fecd2fc56694469f758f0afbbb6335ad3043740)
+curl -L --fail --retry 5   "$HF_ENDPOINT/datasets/semianalysisai/cc-traces-weka-062126-256k/resolve/8fecd2fc56694469f758f0afbbb6335ad3043740/traces.jsonl"   -o /data01/bench/data/cc-traces-weka-062126-256k/traces.jsonl
 
-ls -lh ./cc-traces-weka-256k</code></pre>
+# 核对官方 SHA-256（预期输出 OK）
+echo "e39cd2ff3eba21d4a3664be51da743ac3d2149a1933898cafc7bfeac8147eeef  /data01/bench/data/cc-traces-weka-062126-256k/traces.jsonl" | sha256sum -c -</code></pre>
           </div>
         </div>
 
-        <!-- 10.3 AISBench 完整安装与多轮/Trace 压测教程 -->
+        <!-- 10.3 本次三组实测完全一致的压测命令 -->
         <div class="context-card">
-          <div class="context-kicker">压测指南 3 / 4 · AISBench 多轮会话与 Trace 回放</div>
-          <h4>10.3 <code>AISBench</code> 安装配置、<code>mooncake_trace_gen</code> / <code>sharegpt_gen</code> 多轮压测与高复用合成命令</h4>
+          <div class="context-kicker">复现指南 3 / 4 · 三组统一压测命令（先 --dry-run 再正式 900s benchmark）</div>
+          <h4>10.3 正式 <code>--batch-size 32 --agentx-duration 900</code> 压测命令（三组仅替换目标 <code>--url</code> 与 <code>--work-dir</code>）</h4>
 
           <div class="code-box">
             <div class="code-box-head">
-              <span><code>AISBench</code> 源码安装、流式模型配置定位与三种多轮 / 前缀复用压测命令</span>
-              <button class="copy-btn" type="button" data-copy-target="copyAisMultiturn">一键复制 AISBench 教程命令</button>
+              <span>Step 3：先执行 <code>--dry-run</code> 校验本地数据集哈希与参数，再正式启动 900s 压测</span>
+              <button class="copy-btn copy-btn-primary" type="button" data-copy-target="copyStep3Run">一键复制正式压测命令</button>
             </div>
-            <pre id="copyAisMultiturn"><code># 1. 克隆并安装 AISBench（内网受限时可从 https://github.com/AISBench/benchmark/releases 下载离线源码包）
-git clone https://github.com/AISBench/benchmark.git
-cd benchmark/
-pip3 install -e ./ --use-pep517
-pip3 install -r requirements/api.txt -r requirements/extra.txt
+            <pre id="copyStep3Run"><code>unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY
 
-# 2. 编辑 ais_bench/benchmark/configs/models/vllm_api/vllm_api_stream_chat.py（及 multiturn 同目录配置）：
-#    设置 host_ip="&lt;COORDINATOR_IP&gt;", host_port=&lt;INFER_PORT&gt;, model="dsv41",
-#    path="/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8", stream=True
-unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY
+# 目标推理入口：
+#   Exp 1 (Docker 直拉 Proxy):  TARGET_URL="http://&lt;P0_IP&gt;:18020"
+#   Exp 2 / Exp 3 (Motor 入口): TARGET_URL="http://&lt;NODE_IP&gt;:31015"   # 或 Coordinator ClusterIP:1025
+export TARGET_URL="http://&lt;TARGET_IP&gt;:&lt;TARGET_PORT&gt;"
+export MODEL_DIR="/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8"
+export DATA_DIR="/data01/bench/data/cc-traces-weka-062126-256k"
+export OUT_DIR="./results/exp_run_$(date +%Y%m%d_%H%M%S)"
 
-# 3A. 运行 Mooncake 真实时间戳前缀轨迹回放压测（注：快速冒烟排障可带 --debug 查看实时回显，正式大并发跑分请去掉 --debug）
-ais_bench --models vllm_api_stream_chat --datasets mooncake_trace_gen --mode perf
+# 3A. 干跑检查（1 秒校验 SHA-256 与 execution_plan，不发真实请求）
+~/exp_bench/venv-aisbench/bin/ais_bench --mode agentx --dry-run   --url "$TARGET_URL"   --model-name dsv41   --path "$MODEL_DIR"   --batch-size 32   --agentx-dataset-variant 256k   --agentx-run-mode benchmark   --agentx-duration 900   --agentx-dataset-path "$DATA_DIR"   --agentx-python ~/exp_bench/venv-agentx/bin/python   --agentx-env HF_HUB_OFFLINE=1 --agentx-env NO_PROXY='*' --agentx-env AGENTX_PROCESS_TIMEOUT=7200   --work-dir "${OUT_DIR}_dryrun"
 
-# 3B. 运行 ShareGPT 多轮连续会话压测（使用 vllm_api_stream_chat_multiturn 模型配置）
-ais_bench --models vllm_api_stream_chat_multiturn --datasets sharegpt_gen --mode perf
-
-# 3C. 使用客户现有 aisbench_auto_tools_prefix 封装跑 90% 高复用率可控多前缀压测（16 卡 2DP / 16 并发会话前缀）
-python3 aisbench_test.py   --input_len 8192   --output_len 256   --data_num 160   --concurrency 16   --request_rate 0.0   --dataset_type prefix_cache   --repeat_rate 0.9   --prefix_test   --seed 123   --dp 2   --npu_num 16   --prefix_num 16</code></pre>
+# 3B. 正式 900s 压测（输出完整 agentx_summary.json/csv、profile_export_aiperf.json/csv 与 manifest.json）
+~/exp_bench/venv-aisbench/bin/ais_bench --mode agentx   --url "$TARGET_URL"   --model-name dsv41   --path "$MODEL_DIR"   --batch-size 32   --agentx-dataset-variant 256k   --agentx-run-mode benchmark   --agentx-duration 900   --agentx-dataset-path "$DATA_DIR"   --agentx-python ~/exp_bench/venv-agentx/bin/python   --agentx-env HF_HUB_OFFLINE=1 --agentx-env NO_PROXY='*' --agentx-env AGENTX_PROCESS_TIMEOUT=7200   --work-dir "$OUT_DIR" 2&gt;&amp;1 | tee "${OUT_DIR}.console.log"</code></pre>
           </div>
         </div>
 
-        <!-- 10.4 Prometheus /metrics 增量命中率采样脚本 + 冷启动隔离 & ZMQ 端口验收 3 步清单 -->
+        <!-- 10.4 冷启动清缓存 + /metrics 增量采样 + 现场留存清单 -->
         <div class="context-card">
-          <div class="context-kicker">压测指南 4 / 4 · 精确命中率采样与防串味三步验收法</div>
-          <h4>10.4 Prometheus <code>/metrics</code> 增量 HBM &amp; MemCache 命中率采样脚本 + 压测前必做 3 步检查清单</h4>
+          <div class="context-kicker">复现指南 4 / 4 · 冷启动零串味隔离、/metrics 增量采样与证据留存清单</div>
+          <h4>10.4 每组实验前必做冷启动清理、Prefill <code>/metrics</code> 增量采样脚本与现场留存清单</h4>
           <p>
-            vLLM 的 Prometheus 计数器是进程启动以来的单调累加值（且如 8.1 节所证，Coordinator 全局外部命中率会混入 Decode 跨机 KV 传输分母）。<strong>最权威的 Prefill 两级缓存命中率算法是：仅针对所有 Prefill DP 端点，在单轮压测开始前（<code>t0</code>）和结束后（<code>t1</code>）各抓一次快照做差值（<code>Δ = t1 - t0</code>）相除：</strong>
+            vLLM Prometheus 指标为单调累加器，且 Coordinator 全局外部命中率会混入 Decode 端查询计数。因此每组实验均在发压前（<code>t0</code>）和发压结束后（<code>t1</code>）单独抓取所有 Prefill DP 端点的 <code>/metrics</code> 计算真实增量：
           </p>
           <div class="formula-banner">
             <code>Prefill 本地 HBM 真实命中率 = Σ Δ(vllm:prefix_cache_hits_total) ÷ Σ Δ(vllm:prefix_cache_queries_total)</code>
             <code>Prefill 外部 MemCache 真实命中率 = Σ Δ(vllm:external_prefix_cache_hits_total) ÷ Σ Δ(vllm:external_prefix_cache_queries_total)</code>
-            <span>注：仅汇总 Prefill 角色各 DP 端点（如 <code>10000, 10001...</code>），彻底剥离 Decode 侧 Mooncake 搬运计数干扰！</span>
           </div>
 
           <div class="code-box">
             <div class="code-box-head">
-              <span>一键运行：Prefill 多 DP <code>/metrics</code> 压测前后（<code>t0 / t1</code>）增量 HBM 与 MemCache 命中率采样脚本</span>
+              <span>Step 4A：每组实验前冷启动整理与 <code>kv-conductor</code> / ZMQ 端口检查</span>
+              <button class="copy-btn" type="button" data-copy-target="copyStep4Preflight">一键复制发压前检查命令</button>
+            </div>
+            <pre id="copyStep4Preflight"><code># 1. 每组实验前在 4 台业务宿主机执行 DRAM 碎片整理并确认可用内存 &gt;= 800GB、0/32 卡占用
+echo 3 &gt; /proc/sys/vm/drop_caches
+echo 1 &gt; /proc/sys/vm/compact_memory
+free -h &amp;&amp; npu-smi info
+
+# 2. Exp 3（开启 KV 亲和）发压前必检：ZMQ 监听端口 + kv-conductor 已注册 Worker 数 == 2
+export NS="mindie-motor"
+for POD in $(kubectl -n "$NS" get pods -o name | grep -i prefill); do
+  echo "=== $POD ==="
+  kubectl -n "$NS" exec "$POD" -- ss -tlnp | grep 555 || true
+done
+COND_POD=$(kubectl -n "$NS" get pods -o name | grep -i conductor | head -n 1)
+kubectl -n "$NS" exec "$COND_POD" -- curl -sS http://127.0.0.1:13333/workers | python3 -m json.tool</code></pre>
+          </div>
+
+          <div class="code-box" style="margin-top: 0.9rem;">
+            <div class="code-box-head">
+              <span>Step 4B：Prefill 多 DP <code>/metrics</code> 压测前后（<code>t0 / t1</code>）增量命中率采样脚本</span>
               <button class="copy-btn" type="button" data-copy-target="copyMetricsDeltaPy">一键复制采样脚本</button>
             </div>
             <pre id="copyMetricsDeltaPy"><code>cat &lt;&lt;'EOF' &gt; sample_prefill_cache_hit.py
 #!/usr/bin/env python3
 """用法：
-  1) 压测前抓基线：python3 sample_prefill_cache_hit.py snap t0.json http://&lt;PREFILL_POD_0_IP&gt;:10000 http://&lt;PREFILL_POD_1_IP&gt;:10001
-  2) 压测后算差值：python3 sample_prefill_cache_hit.py diff t0.json http://&lt;PREFILL_POD_0_IP&gt;:10000 http://&lt;PREFILL_POD_1_IP&gt;:10001
+  1) 压测前抓基线：python3 sample_prefill_cache_hit.py snap t0.json http://&lt;P0_IP&gt;:&lt;P0_PORT&gt; http://&lt;P1_IP&gt;:&lt;P1_PORT&gt;
+  2) 压测后算差值：python3 sample_prefill_cache_hit.py diff t0.json http://&lt;P0_IP&gt;:&lt;P0_PORT&gt; http://&lt;P1_IP&gt;:&lt;P1_PORT&gt;
 """
 import json, re, sys, urllib.request
 
@@ -5423,9 +4350,11 @@ KEYS = [
 
 def scrape_all(endpoints):
     totals = {k: 0.0 for k in KEYS}
+    per_ep = {}
     for ep in endpoints:
         url = ep.rstrip("/") + "/metrics"
-        text = urllib.request.urlopen(url, timeout=5).read().decode("utf-8", errors="ignore")
+        text = urllib.request.urlopen(url, timeout=10).read().decode("utf-8", errors="ignore")
+        cur = {k: 0.0 for k in KEYS}
         for line in text.splitlines():
             if line.startswith("#"):
                 continue
@@ -5433,59 +4362,34 @@ def scrape_all(endpoints):
                 if line.startswith(k + "{") or line.startswith(k + " "):
                     m = re.search(r"([-+]?[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?)\s*$", line)
                     if m:
-                        totals[k] += float(m.group(1))
-    return totals
+                        val = float(m.group(1))
+                        cur[k] += val
+                        totals[k] += val
+        per_ep[ep] = cur
+    return {"totals": totals, "per_ep": per_ep}
 
 mode, snap_file, eps = sys.argv[1], sys.argv[2], sys.argv[3:]
 cur = scrape_all(eps)
 if mode == "snap":
     json.dump(cur, open(snap_file, "w"), indent=2)
-    print("已保存压测前 t0 基线快照:", cur)
+    print("已保存 t0 基线快照:", json.dumps(cur["totals"], indent=2))
 else:
     t0 = json.load(open(snap_file))
-    dh = cur["vllm:prefix_cache_hits_total"] - t0["vllm:prefix_cache_hits_total"]
-    dq = cur["vllm:prefix_cache_queries_total"] - t0["vllm:prefix_cache_queries_total"]
-    eh = cur["vllm:external_prefix_cache_hits_total"] - t0["vllm:external_prefix_cache_hits_total"]
-    eq = cur["vllm:external_prefix_cache_queries_total"] - t0["vllm:external_prefix_cache_queries_total"]
+    t0t, t1t = t0["totals"], cur["totals"]
+    dh = t1t["vllm:prefix_cache_hits_total"] - t0t["vllm:prefix_cache_hits_total"]
+    dq = t1t["vllm:prefix_cache_queries_total"] - t0t["vllm:prefix_cache_queries_total"]
+    eh = t1t["vllm:external_prefix_cache_hits_total"] - t0t["vllm:external_prefix_cache_hits_total"]
+    eq = t1t["vllm:external_prefix_cache_queries_total"] - t0t["vllm:external_prefix_cache_queries_total"]
     print(f"[本轮增量] Prefill 本地 HBM 命中率   = {dh / max(dq, 1) * 100:.2f}%  (Δhits={dh:,.0f} / Δqueries={dq:,.0f})")
     print(f"[本轮增量] Prefill MemCache 池命中率 = {eh / max(eq, 1) * 100:.2f}%  (Δhits={eh:,.0f} / Δqueries={eq:,.0f})")
 EOF
 chmod +x sample_prefill_cache_hit.py</code></pre>
           </div>
-
-          <div class="sub-box" style="margin-top: 1rem;">
-            <strong>✅ 开展 A/B 压测验收前必做的 3 步防翻车检查清单（一键复制核验）：</strong>
-            <ol class="num-sublist" style="margin-bottom: 0.65rem;">
-              <li><strong>冷启动零串味隔离铁律：</strong>每做完一组实验切换下一组配置前，必须<strong>重启一次 MemCache MetaService + 对所有 Prefill 端点调用 <code>POST /reset_prefix_cache</code></strong>（或在数据集中为每轮注入等宽盐值前缀如 <code>[E000101] → [E000102]</code>），严防上一轮留在 192GB/400GB 内存池里的热块污染下一轮对照组！</li>
-              <li><strong>ZMQ 事件端口监听核验：</strong>在 Prefill 容器内执行 <code>ss -tlnp | grep 555</code>，确认各 DP Rank 精确绑定在 <code>5557 + dp_rank</code>（如 <code>5557, 5558...</code>），无双重偏移跳号。</li>
-              <li><strong><code>KV Conductor</code> 全量 DP 注册核验：</strong>正式发压前在 <code>kv-conductor</code> 容器内查 <code>http://127.0.0.1:13333/workers</code>，确认返回的已注册 Worker 数量严格等于集群 Prefill 总 DP 数（例如 <code>DP=2</code> 时为 2 个，拓扑扩容旗舰版 <code>DP=4</code> 时为 4 个）！</li>
-            </ol>
-            <div class="code-box">
-              <div class="code-box-head">
-                <span>压测发车前 10 秒三步核验命令（ZMQ 端口 + Conductor 注册表 + 清空 HBM 前缀缓存）</span>
-                <button class="copy-btn" type="button" data-copy-target="copyPreflight3Steps">一键复制核验命令</button>
-              </div>
-              <pre id="copyPreflight3Steps"><code>export NS="mindie-motor"
-
-# 1. 在 Prefill Pod 内核对 ZMQ 事件端口是否为连续的 5557, 5558... (base_port + dp_rank)
-for POD in $(kubectl -n "$NS" get pods -o name | grep -E "prefill|vllm-p"); do
-  echo "=== $POD ==="
-  kubectl -n "$NS" exec "$POD" -- ss -tlnp | grep 555 || true
-done
-
-# 2. 在 kv-conductor Pod 内确认所有 Prefill DP 端点均已注册在案（workers 数组长度 == Prefill 总 DP 数）
-COND_POD=$(kubectl -n "$NS" get pods -o name | grep -i conductor | head -n 1)
-kubectl -n "$NS" exec "$COND_POD" -- curl -sS http://127.0.0.1:13333/workers | python3 -m json.tool
-
-# 3. 如需在不重启引擎的前提下清空 Prefill 本地 HBM 前缀缓存（配合重启 MemCache 清池实现纯净冷启动）：
-# curl -X POST "http://&lt;PREFILL_EP_IP&gt;:&lt;PORT&gt;/reset_prefix_cache"</code></pre>
-            </div>
-          </div>
         </div>
       </section>
 
       <footer class="doc-footer">
-        <span>MindIE-Motor × vLLM-Ascend 0.30.0 纯 HBM KV 亲和工程原理与实战排障指南</span>
+        <span>MindIE-Motor × vLLM-Ascend 0.30.0 纯 HBM KV 亲和工程原理、4 机 32 卡 1:1 复刻与单变量配置交付手册</span>
         <a href="#ch-1">回到顶部 ↑</a>
       </footer>
     </main>
