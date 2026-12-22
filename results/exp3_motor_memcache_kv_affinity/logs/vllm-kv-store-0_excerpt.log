@@ -1,0 +1,162 @@
+Current node role: ROLE=kv_store
+2026-12-22 05:57:59.562083 INFO [18-18][MMC mmc_meta_service_process.cpp:231 ResolveAllUrlDomains] start resolving all URL domains.
+Meta service log level 1, log path: /var/log/memcache_hybrid/logs/mmc-meta.log, audit log path: /var/log/memcache_hybrid/logs/mmc-meta-audit.log, log rotation file size: 20971520, log rotation file count: 50, log output target: 2
+
+2026-12-22 05:57:59.566196 18 Log default format: yyyy-mm-dd hh:mm:ss.uuuuuu threadid loglevel msg
+2026-12-22 05:57:59.566485 18 warning [HYBM hybm_entry.cpp:167 hybm_set_extern_logger] External log function has already been set, which will be override with new log function
+
+2026-12-22 05:57:59.566882 18 Log default format: yyyy-mm-dd hh:mm:ss.uuuuuu threadid loglevel msg
+2026-12-22 05:57:59.567097 18 trace [MMC mmc_periodic_task.h:85 Start] Starting periodic task scheduler, taskCount=1
+2026-12-22 05:57:59.567224 22 info [MMC mmc_periodic_task.h:139 Run] Periodic task scheduler worker entered
+2026-12-22 05:57:59.572804 18 trace [MMC mmc_meta_service.cpp:132 Start] Meta backup channel starting, ha=0, async_flush_interval=200
+2026-12-22 05:57:59.584818 120 trace [AccLink acc_tcp_link_delay_cleanup.h:116 RunInThread] AccDelay cleanup thread thread started
+2026-12-22 05:57:59.584973 121 trace [AccLink acc_tcp_worker.cpp:154 RunInThread] Worker [name AccWrk, index 0, cpu -1, thread-priority 0, poll-timeout-ms 500] progress thread started
+2026-12-22 05:57:59.585144 122 trace [AccLink acc_tcp_worker.cpp:154 RunInThread] Worker [name AccWrk, index 1, cpu -1, thread-priority 0, poll-timeout-ms 500] progress thread started
+2026-12-22 05:57:59.585378 123 trace [AccLink acc_tcp_listener.cpp:147 RunInThread] Acc listener accept thread for <POD_IP>:50089 start ...
+2026-12-22 05:57:59.585835 18 info [SMEM smem_tcp_config_store.cpp:294 Startup] start store server success, ip:<POD_IP>:50089
+2026-12-22 05:57:59.585860 18 trace [MMC mmc_meta_service.cpp:181 Start] Config store server started, broken handler registered
+2026-12-22 05:57:59.585870 18 trace [MMC mmc_meta_service.cpp:623 RegisterHaLeaderCallback] ConfigStore is not HaConfigStore, HA leader callback not registered
+2026-12-22 05:57:59.585882 18 info [MMC mmc_meta_service.cpp:656 StartMetaNetServer] MetaNetServer binding on <POD_IP>:50088
+2026-12-22 05:57:59.586200 18 trace [MMC mmc_net_ctx_store.h:70 Initialize] Initialized context store, flatten capacity 65536, versionAndSeqMask 4194303, seqNoMask 65535, seqNoAndVersionIndex 1
+2026-12-22 05:57:59.586389 130 trace [AccLink acc_tcp_link_delay_cleanup.h:116 RunInThread] AccDelay cleanup thread thread started
+2026-12-22 05:57:59.586602 131 trace [AccLink acc_tcp_worker.cpp:154 RunInThread] Worker [name AccWrk, index 0, cpu -1, thread-priority 0, poll-timeout-ms 500] progress thread started
+2026-12-22 05:57:59.586711 132 trace [AccLink acc_tcp_worker.cpp:154 RunInThread] Worker [name AccWrk, index 1, cpu -1, thread-priority 0, poll-timeout-ms 500] progress thread started
+2026-12-22 05:57:59.586882 133 trace [AccLink acc_tcp_worker.cpp:154 RunInThread] Worker [name AccWrk, index 2, cpu -1, thread-priority 0, poll-timeout-ms 500] progress thread started
+2026-12-22 05:57:59.587029 134 trace [AccLink acc_tcp_worker.cpp:154 RunInThread] Worker [name AccWrk, index 3, cpu -1, thread-priority 0, poll-timeout-ms 500] progress thread started
+2026-12-22 05:57:59.587248 135 trace [AccLink acc_tcp_listener.cpp:147 RunInThread] Acc listener accept thread for <POD_IP>:50088 start ...
+2026-12-22 05:57:59.588764 18 trace [MMC mmc_meta_net_server.cpp:112 Start] initialize meta net server success [meta_service_MetaServer]
+2026-12-22 05:57:59.588778 18 trace [MMC mmc_meta_service.cpp:213 Start] Started MetaService (meta_service) at tcp://<POD_IP>:50088, metaNetServerPending=0
+2026-12-22 05:57:59.588783 18 info [MMC mmc_meta_service.cpp:542 StartMetricsReportTask] Metrics report task disabled by config
+2026-12-22 05:57:59.588807 18 trace [MMC mmc_meta_service_process.cpp:676 StartHttpServer] Starting HTTP server on <POD_IP>:50090
+2026-12-22 05:57:59.588815 18 info [MMC mmc_meta_service_process.cpp:678 StartHttpServer] HA snapshot provider will return default state because leader election is not initialized
+2026-12-22 05:57:59.588980 152 trace [AccLink acc_tcp_link_delay_cleanup.h:116 RunInThread] AccDelay cleanup thread thread started
+2026-12-22 05:57:59.589138 153 trace [AccLink acc_tcp_worker.cpp:154 RunInThread] Worker [name HttpWrk, index 0, cpu -1, thread-priority 0, poll-timeout-ms 500] progress thread started
+2026-12-22 05:57:59.589296 154 trace [AccLink acc_tcp_worker.cpp:154 RunInThread] Worker [name HttpWrk, index 1, cpu -1, thread-priority 0, poll-timeout-ms 500] progress thread started
+2026-12-22 05:57:59.589459 155 info [AccLink acc_http_server_default.cpp:294 IdleCheckLoop] IdleCheckLoop thread started
+2026-12-22 05:57:59.589526 156 trace [AccLink acc_tcp_listener.cpp:147 RunInThread] Acc listener accept thread for <POD_IP>:50090 start ...
+2026-12-22 05:57:59.589666 18 trace [MMC mmc_http_server.cpp:631 Start] HTTP server started on <POD_IP>:50090
+2026-12-22 05:57:59.589679 18 warning [MMC mmc_meta_service_process.cpp:132 MainForPython] Meta Service launched successfully
+2026-12-22 05:58:09.246671 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:44970 successfully, ssl disable
+2026-12-22 05:58:09.248114 154 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:0,fd:18,<POD_IP>:44970]
+2026-12-22 05:58:09.993915 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:44986 successfully, ssl disable
+2026-12-22 05:58:09.995839 153 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1,fd:19,<POD_IP>:44986]
+2026-12-22 05:58:11.868641 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:32822 successfully, ssl disable
+2026-12-22 05:58:11.868922 154 info [MMC mmc_meta_metric_manager.cpp:35 operator()] MMC_ENABLE_PER_RANK_METRICS=(unset), enabled=0
+2026-12-22 05:58:11.871410 154 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:2,fd:20,<POD_IP>:32822]
+2026-12-22 05:58:14.222505 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:44998 successfully, ssl disable
+2026-12-22 05:58:14.224531 153 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:3,fd:21,<POD_IP>:44998]
+2026-12-22 05:58:14.878356 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:32838 successfully, ssl disable
+2026-12-22 05:58:14.879956 154 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:4,fd:22,<POD_IP>:32838]
+2026-12-22 05:58:17.887063 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:55260 successfully, ssl disable
+2026-12-22 05:58:17.888698 153 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:5,fd:18,<POD_IP>:55260]
+2026-12-22 05:58:19.231724 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:60974 successfully, ssl disable
+2026-12-22 05:58:19.233021 154 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:6,fd:19,<POD_IP>:60974]
+2026-12-22 05:58:19.267293 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:60988 successfully, ssl disable
+2026-12-22 05:58:19.269191 153 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:7,fd:20,<POD_IP>:60988]
+2026-12-22 05:58:20.895696 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:55262 successfully, ssl disable
+2026-12-22 05:58:20.897613 154 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:8,fd:23,<POD_IP>:55262]
+2026-12-22 05:58:23.904493 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:55274 successfully, ssl disable
+2026-12-22 05:58:23.906503 153 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:9,fd:21,<POD_IP>:55274]
+2026-12-22 05:58:24.216749 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:60994 successfully, ssl disable
+2026-12-22 05:58:24.218065 154 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:10,fd:18,<POD_IP>:60994]
+2026-12-22 05:58:26.913160 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:55278 successfully, ssl disable
+2026-12-22 05:58:26.914583 153 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:11,fd:19,<POD_IP>:55278]
+2026-12-22 05:58:29.232597 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:39988 successfully, ssl disable
+2026-12-22 05:58:29.233871 154 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:12,fd:20,<POD_IP>:39988]
+2026-12-22 05:58:29.245622 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:39998 successfully, ssl disable
+2026-12-22 05:58:29.246973 153 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:13,fd:22,<POD_IP>:39998]
+2026-12-22 05:58:29.921803 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:36068 successfully, ssl disable
+2026-12-22 05:58:29.923594 154 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:14,fd:23,<POD_IP>:36068]
+2026-12-22 05:58:32.930127 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:36072 successfully, ssl disable
+2026-12-22 05:58:32.932209 153 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:15,fd:18,<POD_IP>:36072]
+2026-12-22 05:58:34.218689 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:40008 successfully, ssl disable
+2026-12-22 05:58:34.220084 154 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:16,fd:19,<POD_IP>:40008]
+2026-12-22 05:58:35.939954 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:36082 successfully, ssl disable
+2026-12-22 05:58:35.941396 153 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:17,fd:21,<POD_IP>:36082]
+2026-12-22 05:58:38.948713 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:56930 successfully, ssl disable
+2026-12-22 05:58:38.950596 154 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:18,fd:20,<POD_IP>:56930]
+2026-12-22 05:58:39.233827 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:38638 successfully, ssl disable
+2026-12-22 05:58:39.235844 153 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:19,fd:18,<POD_IP>:38638]
+2026-12-22 05:58:39.242770 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:38642 successfully, ssl disable
+... [KEY EVENTS] ...
+... [TAIL] ...
+2026-12-22 06:41:23.930247 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:57394 successfully, ssl disable
+2026-12-22 06:41:23.939731 153 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1687,fd:96,<POD_IP>:57394]
+2026-12-22 06:41:24.218002 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:38046 successfully, ssl disable
+2026-12-22 06:41:24.219325 154 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1688,fd:23,<POD_IP>:38046]
+2026-12-22 06:41:27.101541 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:57404 successfully, ssl disable
+2026-12-22 06:41:27.110595 153 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1689,fd:56,<POD_IP>:57404]
+2026-12-22 06:41:29.230197 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:51592 successfully, ssl disable
+2026-12-22 06:41:29.231568 154 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1690,fd:57,<POD_IP>:51592]
+2026-12-22 06:41:29.245430 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:51598 successfully, ssl disable
+2026-12-22 06:41:29.247506 153 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1691,fd:89,<POD_IP>:51598]
+2026-12-22 06:41:30.274161 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:47950 successfully, ssl disable
+2026-12-22 06:41:30.283888 154 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1692,fd:96,<POD_IP>:47950]
+2026-12-22 06:41:33.451579 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:47958 successfully, ssl disable
+2026-12-22 06:41:33.460992 153 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1693,fd:23,<POD_IP>:47958]
+2026-12-22 06:41:34.217089 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:51602 successfully, ssl disable
+2026-12-22 06:41:34.218377 154 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1694,fd:56,<POD_IP>:51602]
+2026-12-22 06:41:36.627351 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:47960 successfully, ssl disable
+2026-12-22 06:41:36.637178 153 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1695,fd:57,<POD_IP>:47960]
+2026-12-22 06:41:39.223665 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:43492 successfully, ssl disable
+2026-12-22 06:41:39.224956 154 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1696,fd:89,<POD_IP>:43492]
+2026-12-22 06:41:39.247888 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:43508 successfully, ssl disable
+2026-12-22 06:41:39.249237 153 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1697,fd:96,<POD_IP>:43508]
+2026-12-22 06:41:39.853211 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:60768 successfully, ssl disable
+2026-12-22 06:41:39.863171 154 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1698,fd:97,<POD_IP>:60768]
+2026-12-22 06:41:43.024082 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:60772 successfully, ssl disable
+2026-12-22 06:41:43.034159 153 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1699,fd:23,<POD_IP>:60772]
+2026-12-22 06:41:44.216757 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:43518 successfully, ssl disable
+2026-12-22 06:41:44.217999 154 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1700,fd:56,<POD_IP>:43518]
+2026-12-22 06:41:46.198277 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:60780 successfully, ssl disable
+2026-12-22 06:41:46.207714 153 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1701,fd:57,<POD_IP>:60780]
+2026-12-22 06:41:49.243683 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:60996 successfully, ssl disable
+2026-12-22 06:41:49.245286 154 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1702,fd:89,<POD_IP>:60996]
+2026-12-22 06:41:49.259359 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:32774 successfully, ssl disable
+2026-12-22 06:41:49.260747 153 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1703,fd:96,<POD_IP>:32774]
+2026-12-22 06:41:49.368032 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:54530 successfully, ssl disable
+2026-12-22 06:41:49.377641 154 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1704,fd:97,<POD_IP>:54530]
+2026-12-22 06:41:52.536815 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:54534 successfully, ssl disable
+2026-12-22 06:41:52.546304 153 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1705,fd:23,<POD_IP>:54534]
+2026-12-22 06:41:54.218538 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:32782 successfully, ssl disable
+2026-12-22 06:41:54.219774 154 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1706,fd:56,<POD_IP>:32782]
+2026-12-22 06:41:55.703494 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:54544 successfully, ssl disable
+2026-12-22 06:41:55.712979 153 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1707,fd:57,<POD_IP>:54544]
+2026-12-22 06:41:58.871797 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:37454 successfully, ssl disable
+2026-12-22 06:41:58.880748 154 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1708,fd:89,<POD_IP>:37454]
+2026-12-22 06:41:59.227189 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:39756 successfully, ssl disable
+2026-12-22 06:41:59.227269 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:39766 successfully, ssl disable
+2026-12-22 06:41:59.229131 153 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1709,fd:23,<POD_IP>:39756]
+2026-12-22 06:41:59.229282 154 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1710,fd:96,<POD_IP>:39766]
+2026-12-22 06:42:02.036953 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:37458 successfully, ssl disable
+2026-12-22 06:42:02.046459 153 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1711,fd:56,<POD_IP>:37458]
+2026-12-22 06:42:04.218894 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:39776 successfully, ssl disable
+2026-12-22 06:42:04.220828 154 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1712,fd:57,<POD_IP>:39776]
+2026-12-22 06:42:05.205496 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:37474 successfully, ssl disable
+2026-12-22 06:42:05.214734 153 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1713,fd:89,<POD_IP>:37474]
+2026-12-22 06:42:08.374246 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:34878 successfully, ssl disable
+2026-12-22 06:42:08.394192 154 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1714,fd:23,<POD_IP>:34878]
+2026-12-22 06:42:09.227916 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:40248 successfully, ssl disable
+2026-12-22 06:42:09.228185 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:40262 successfully, ssl disable
+2026-12-22 06:42:09.229585 154 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1716,fd:96,<POD_IP>:40262]
+2026-12-22 06:42:09.229839 153 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1715,fd:56,<POD_IP>:40248]
+2026-12-22 06:42:11.554087 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:34884 successfully, ssl disable
+2026-12-22 06:42:11.563056 153 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1717,fd:57,<POD_IP>:34884]
+2026-12-22 06:42:14.218873 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:40264 successfully, ssl disable
+2026-12-22 06:42:14.220193 154 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1718,fd:89,<POD_IP>:40264]
+2026-12-22 06:42:14.724664 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:34900 successfully, ssl disable
+2026-12-22 06:42:14.734379 153 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1719,fd:97,<POD_IP>:34900]
+2026-12-22 06:42:17.895492 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:48900 successfully, ssl disable
+2026-12-22 06:42:17.905593 154 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1720,fd:23,<POD_IP>:48900]
+2026-12-22 06:42:19.240406 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:49214 successfully, ssl disable
+2026-12-22 06:42:19.241737 153 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1721,fd:56,<POD_IP>:49214]
+2026-12-22 06:42:19.247775 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:49222 successfully, ssl disable
+2026-12-22 06:42:19.249243 154 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1722,fd:57,<POD_IP>:49222]
+2026-12-22 06:42:21.068060 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:48906 successfully, ssl disable
+2026-12-22 06:42:21.077619 153 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1723,fd:96,<POD_IP>:48906]
+2026-12-22 06:42:24.219622 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:49224 successfully, ssl disable
+2026-12-22 06:42:24.220928 154 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1724,fd:23,<POD_IP>:49224]
+2026-12-22 06:42:24.241268 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:48920 successfully, ssl disable
+2026-12-22 06:42:24.249939 153 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1725,fd:89,<POD_IP>:48920]
+2026-12-22 06:42:27.412040 156 info [AccLink acc_http_listener.cpp:56 ProcessNewConnection] Connected from <POD_IP>:48922 successfully, ssl disable
+2026-12-22 06:42:27.421717 154 info [AccLink acc_http_link_default.cpp:131 AppendRecvData] Connection closed by peer on link [id:1726,fd:56,<POD_IP>:48922]

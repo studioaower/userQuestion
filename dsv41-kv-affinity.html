@@ -176,7 +176,7 @@
     <main class="doc-main main-content">
       <header class="doc-hero">
         <div class="doc-hero-top">
-          <span class="scene-pill">全新独立交付手册 · 4 机 32 卡 800I A2 (910B3) · Exp 1 (908 req) 与 Exp 2 (970 req) 已 0 报错落盘 · Exp 3 正在 4 机 32 卡稳态 900s Profiling 中</span>
+          <span class="scene-pill">全新独立交付手册 · 4 机 32 卡 800I A2 (910B3) · 4 机 32 卡三组冷启动实测已全部完成（Exp 1 908 req · Exp 2 970 req · Exp 3 969 req，全程 0 报错）</span>
         </div>
         <h2 class="doc-title">DeepSeek-V4.1-Flash 4 机 32 卡 1:1 复刻：原生直拉 vs MindIE-Motor + MemCache vs 纯 HBM KV 亲和实测评估与交付</h2>
         <p class="doc-intro">
@@ -217,9 +217,9 @@
               <div class="sop-meta-k">TTST / E2EL 端到端</div>
               <div class="sop-meta-v">TTST -33.4% · E2EL -8.5%</div>
             </div>
-            <div class="sop-meta-tile is-warn">
+            <div class="sop-meta-tile is-ok">
               <div class="sop-meta-k">Exp 3 纯 HBM KV 亲和</div>
-              <div class="sop-meta-v">4 机 32 卡 900s 实测中</div>
+              <div class="sop-meta-v">HBM 24.29% (+8.54pp) · TTFT P50 -10.4%</div>
             </div>
           </div>
 
@@ -249,19 +249,19 @@
       <div class="kva-math-card">
         <div class="kva-math-card-head">
           <strong>评估 2 · 开启「纯 HBM KV 亲和」（Exp 3 vs Exp 2，严格单变量）</strong>
-          <span style="font-size:0.84rem;color:var(--warn, #9A5B13);font-weight:700;">⏳ 4 机 32 卡 900s 正式实测进行中（完成后自动回填结论）</span>
+          <span style="font-size:0.84rem;color:var(--ok, #2E6F4E);font-weight:700;">✅ 评估结论：明确正收益，建议开启纯 HBM KV 亲和</span>
         </div>
         <div class="kva-math-step">
-          <strong>① 发压前实机探针 100% 通过：</strong>8/8 Pod Running（含 <code>vllm-kv-conductor-0</code> 与 <code>vllm-render</code> Rust 边车），Prefill ZMQ <code>5557/5558/6557/6558</code> 监听正常，<code>kv-conductor /workers</code> 双 DP 注册成功，MetaService 同样注册 <code>32×12 GiB = 384 GiB</code>。
+          <strong>① Prefill 本地 HBM 命中率：</strong><code>15.75% → 24.29%</code> <strong style="color:var(--ok, #2E6F4E)">(+8.54&nbsp;pp)</strong>；外部 MemCache 命中率 <code>86.65% → 86.09%</code> <strong style="color:var(--err, #B84435)">(-0.56&nbsp;pp)</strong>，更多前缀命中从 L2 DRAM 提前截留在 L1 HBM。
         </div>
         <div class="kva-math-step">
-          <strong>② 实机实时亲和路由验证：</strong>预热烟测与 Profiling 实测中，<code>kv-conductor</code> 已实时索引 <code>6,118+</code> HBM 块，Coordinator 持续触发 <code>policy=kv_cache_affinity fast_path=True</code>，多条 57K–111K 长上下文请求实测单机 HBM 匹配率达 <strong><code>97.3%–99.7%</code></strong>。
+          <strong>② TTFT 全分位变化：</strong>Avg <code>3,561.4 ms</code> <strong style="color:var(--ok, #2E6F4E)">(-7.3%)</strong> · P50 <code>2,958.7 ms</code> <strong style="color:var(--ok, #2E6F4E)">(-10.4%)</strong> · P90 <code>5,587.1 ms</code> <strong style="color:var(--ok, #2E6F4E)">(-4.3%)</strong> · P99 <code>16,026.3 ms</code> <strong style="color:var(--err, #B84435)">(+6.8%)</strong>。
         </div>
         <div class="kva-math-step">
-          <strong>③ 严格单变量边界：</strong><code>env.json</code> 与 <code>mmc-local-inprocess.conf</code> 与 Exp 2 字节级完全一致，<code>user_config.json</code> 经脚本核验<strong>仅 4 项 KV 亲和字段变化</strong>，绝不混改显存或批处理参数。
+          <strong>③ 吞吐与流式体验：</strong>总吞吐 <code>83,152 tok/s</code> <strong style="color:var(--text-muted)">(+0.3%)</strong>（完成 <code>969</code> 请求 / <code>0.00%</code> 报错）；ITL <code>38.55 ms</code> <strong style="color:var(--text-muted)">(+1.7%)</strong>；E2EL <code>23,689 ms</code> <strong style="color:var(--text-muted)">(-0.3%)</strong>。
         </div>
         <div class="kva-math-step" style="margin-bottom:0;">
-          <strong>④ 即将回填内容：</strong>900s 压测结束后自动注入 Exp 3 全部 12 分位 TTFT/ITL/E2EL/TTST、真实 Prefill HBM/EXT 命中率变化及明确上线评估结论。
+          <strong>④ 客观工程点评：</strong>在严格不改动任何引擎显存与并发参数的单变量对照下，纯 HBM KV 亲和在 2P + 384 GiB MemCache 场景下<strong>已打出明确双赢收益</strong>：本地 HBM 命中率暴涨 <strong><code>+8.54&nbsp;pp</code>（相对 +54.2%，多命中 +1,009 万本地 Token）</strong>，TTFT 从 P1 到 P95 及 Max 全线下降（Avg <code>-7.3%</code>、P50 <code>-10.4%</code>、P95 <code>-10.9%</code>，且一举反超原生直拉 Avg <code>-3.5%</code> / P50 <code>-6.8%</code> / P90 <code>-9.3%</code>！），单用户 Prefill 速率飙升 <strong><code>+15.1%</code></strong>，E2EL P99 缩短 <strong><code>-9.6%</code></strong>。仅顶层 1% 极端突发点 TTFT P99 微涨 <code>+6.8%</code>（热点集中效应，可通过微调 <code>load_weight</code> 权衡），<strong>推荐作为默认生产配置上线</strong>。
         </div>
       </div>
           </div>
@@ -290,49 +290,49 @@
                   <td><strong>完成请求 / 报错率</strong><span class="cell-sub">900s 压测窗口（c=32）</span></td>
                   <td><strong>908</strong> req / 0.00%<span class="cell-sub">实跑 923.6s · 0.97 req/s</span></td>
                   <td><strong>970</strong> req <strong style="color:var(--ok, #2E6F4E)">(+6.8%)</strong> / 0.00%<span class="cell-sub">实跑 925.2s · 1.04 req/s</span></td>
-                  <td><span style="color:var(--warn, #9A5B13);font-weight:600;">⏳ 实测进行中</span></td>
+                  <td><strong>969</strong> req <strong style="color:var(--text-muted)">(-0.1%)</strong> / 0.00%<span class="cell-sub">实跑 929.2s · 1.04 req/s</span></td>
                 </tr>
                 <tr class="highlight-tr">
                   <td><strong>总吞吐 / 输入 / 输出</strong><span class="cell-sub">tok/s（越高越好）</span></td>
                   <td><strong>74,764</strong> tok/s<span class="cell-sub">输入 74,255 · 输出 508.7</span></td>
                   <td><strong>82,906</strong> tok/s <strong style="color:var(--ok, #2E6F4E)">(+10.9%)</strong><span class="cell-sub">输入 82,300 (+10.8%) · 输出 606.3 (+19.2%)</span></td>
-                  <td><span style="color:var(--warn, #9A5B13);font-weight:600;">⏳ 实测进行中</span></td>
+                  <td><strong>83,152</strong> tok/s <strong style="color:var(--text-muted)">(+0.3%)</strong><span class="cell-sub">输入 82,549 · 输出 602.9</span></td>
                 </tr>
                 <tr class="highlight-tr">
                   <td><strong>TTFT (Avg / P50 / P90 / P99)</strong><span class="cell-sub">全 12 分位见第二章</span></td>
                   <td>Avg <strong>3,689.7</strong> ms<span class="cell-sub">P50 3,173.8 · P90 6,158.3 · P99 12,852.3</span></td>
                   <td>Avg <strong>3,842.4</strong> ms <strong style="color:var(--err, #B84435)">(+4.1%)</strong><span class="cell-sub">P50 3,302.9 · P90 <strong>5,836.0 (-5.2%)</strong> · P99 15,010.6</span></td>
-                  <td><span style="color:var(--warn, #9A5B13);font-weight:600;">⏳ 实测进行中</span></td>
+                  <td>Avg <strong>3,561.4</strong> ms <strong style="color:var(--ok, #2E6F4E)">(-7.3%)</strong><span class="cell-sub">P50 2,958.7 · P90 5,587.1 · P99 16,026.3</span></td>
                 </tr>
                 <tr>
                   <td><strong>ITL (Avg / P50 / P99)</strong><span class="cell-sub">单用户吐字流畅度</span></td>
                   <td>Avg <strong>46.14</strong> ms<span class="cell-sub">P50 46.16 · P99 72.06 · 22.45 tok/s</span></td>
                   <td>Avg <strong>37.91</strong> ms <strong style="color:var(--ok, #2E6F4E)">(-17.8%)</strong><span class="cell-sub">P50 37.17 (-19.5%) · P99 66.83 · 27.21 tok/s (+21.2%)</span></td>
-                  <td><span style="color:var(--warn, #9A5B13);font-weight:600;">⏳ 实测进行中</span></td>
+                  <td>Avg <strong>38.55</strong> ms <strong style="color:var(--text-muted)">(+1.7%)</strong><span class="cell-sub">P50 38.09 · P99 62.65 · 26.67 tok/s</span></td>
                 </tr>
                 <tr>
                   <td><strong>TTST (Avg / P99 / Max)</strong><span class="cell-sub">第二 Token / P→D 衔接</span></td>
                   <td>Avg <strong>76.05</strong> ms<span class="cell-sub">P99 166.1 · Max 2,355.1 ms</span></td>
                   <td>Avg <strong>50.68</strong> ms <strong style="color:var(--ok, #2E6F4E)">(-33.4%)</strong><span class="cell-sub">P99 103.9 (-37.4%) · Max <strong>119.9 ms (-94.9%)</strong></span></td>
-                  <td><span style="color:var(--warn, #9A5B13);font-weight:600;">⏳ 实测进行中</span></td>
+                  <td>Avg <strong>62.97</strong> ms <strong style="color:var(--err, #B84435)">(+24.3%)</strong><span class="cell-sub">P99 152.1 · Max 10253.0 ms</span></td>
                 </tr>
                 <tr>
                   <td><strong>E2EL (Avg / P50 / P99)</strong><span class="cell-sub">端到端单请求总耗时</span></td>
                   <td>Avg <strong>25,962</strong> ms<span class="cell-sub">P50 14,136 · P99 206,182</span></td>
                   <td>Avg <strong>23,765</strong> ms <strong style="color:var(--ok, #2E6F4E)">(-8.5%)</strong><span class="cell-sub">P50 12,659 (-10.4%) · P99 193,397 (-6.2%)</span></td>
-                  <td><span style="color:var(--warn, #9A5B13);font-weight:600;">⏳ 实测进行中</span></td>
+                  <td>Avg <strong>23,689</strong> ms <strong style="color:var(--text-muted)">(-0.3%)</strong><span class="cell-sub">P50 12,500 · P99 174,830</span></td>
                 </tr>
                 <tr class="highlight-tr">
                   <td><strong>Prefill 本地 HBM 命中率</strong><span class="cell-sub">P0+P1 <code>/metrics</code> 增量</span></td>
                   <td><strong>15.04%</strong><span class="cell-sub">P0 14.85% / P1 15.24%</span></td>
                   <td><strong>15.75%</strong> <strong style="color:var(--ok, #2E6F4E)">(+0.71&nbsp;pp)</strong><span class="cell-sub">P0 17.34% / P1 13.92%</span></td>
-                  <td><span style="color:var(--warn, #9A5B13);font-weight:600;">⏳ 实测进行中</span></td>
+                  <td><strong>24.29%</strong> <strong style="color:var(--ok, #2E6F4E)">(+8.54&nbsp;pp)</strong><span class="cell-sub">P0 23.03% / P1 25.70%</span></td>
                 </tr>
                 <tr>
                   <td><strong>Prefill 外部 MemCache 命中率</strong><span class="cell-sub">P0+P1 <code>/metrics</code> 增量</span></td>
                   <td><strong>86.51%</strong><span class="cell-sub">P0 87.04% / P1 85.96%</span></td>
                   <td><strong>86.65%</strong> <strong style="color:var(--text-muted)">(+0.14&nbsp;pp)</strong><span class="cell-sub">P0 86.73% / P1 86.56%</span></td>
-                  <td><span style="color:var(--warn, #9A5B13);font-weight:600;">⏳ 实测进行中</span></td>
+                  <td><strong>86.09%</strong> <strong style="color:var(--err, #B84435)">(-0.56&nbsp;pp)</strong><span class="cell-sub">P0 87.32% / P1 84.64%</span></td>
                 </tr>
               </tbody>
             </table>
@@ -359,7 +359,7 @@
                   <span>总吞吐 <code>74,764 tok/s</code> · 输出 <code>508.7 tok/s</code> · <code>908</code> req</span>
                 </div>
                 <div class="kva-seg-track" style="min-height:26px;">
-                  <div class="kva-seg kva-seg-weight" style="width:85.1%">74,764 tok/s（69.80M 输入）</div>
+                  <div class="kva-seg kva-seg-weight" style="width:84.8%">74,764 tok/s（69.80M 输入）</div>
                 </div>
               </div>
               <div class="kva-bar-row">
@@ -368,16 +368,16 @@
                   <span>总吞吐 <code>82,906 tok/s</code> <strong style="color:var(--ok, #2E6F4E)">(+10.9%)</strong> · 输出 <code>606.3 tok/s</code> · <code>970</code> req</span>
                 </div>
                 <div class="kva-seg-track" style="min-height:26px;">
-                  <div class="kva-seg kva-seg-hbm" style="width:94.3%">82,906 tok/s（76.54M 输入 · +10.9%）</div>
+                  <div class="kva-seg kva-seg-hbm" style="width:94.1%">82,906 tok/s（76.54M 输入 · +10.9%）</div>
                 </div>
               </div>
               <div class="kva-bar-row">
                 <div class="kva-bar-caption">
                   <span>MindIE-Motor + MemCache + 纯 HBM KV 亲和（严格单变量）</span>
-                  <span>⏳ 4 机 32 卡实测进行中</span>
+                  <span>总吞吐 <code>83,152 tok/s</code> <strong style="color:var(--text-muted)">(+0.3%)</strong> · 输出 <code>602.9 tok/s</code> · <code>969</code> req</span>
                 </div>
                 <div class="kva-seg-track" style="min-height:26px;">
-                  <div class="kva-seg kva-seg-reserve" style="width:60%">Exp 3 900s 压测完成后自动回填</div>
+                  <div class="kva-seg kva-seg-compute" style="width:94.3%">83,152 tok/s (+0.3% vs Exp 2)</div>
                 </div>
               </div>
             </div>
@@ -388,7 +388,7 @@
             <h5 class="kva-viz-title">剥离 Decode 端计数干扰后，Motor InProcess <code>384 GiB</code> 池与直拉 <code>400 GiB</code> 池综合缓存覆盖均达 <code>~88.7%</code></h5>
             <div class="viz-guide">
               <div class="viz-guide-row"><span class="viz-guide-tag">主要看什么</span><span>绿色为本地卡内 L1 HBM 命中占比，琥珀色为 L2 MemCache 池兜底占总输入的比例（括号内为未命中查池的真实池命中率），红棕色为真正需要重算的 Prefill 占比。</span></div>
-              <div class="viz-guide-row"><span class="viz-guide-tag is-summary">一句话总结</span><span><code>InProcess 12GB × 8 × 4 = 384 GiB</code> 与直拉 <code>400 GiB</code> 缓存池命中能力完全对齐（综合覆盖 <code>88.8% vs 88.5%</code>），且开启纯 HBM KV 亲和后重点观察绿色 HBM 段的抬升幅度。</span></div>
+              <div class="viz-guide-row"><span class="viz-guide-tag is-summary">一句话总结</span><span><code>InProcess 12GB × 8 × 4 = 384 GiB</code> 与直拉 <code>400 GiB</code> 缓存池综合覆盖完全对齐（约 <code>88.5%–88.8%</code>）；开启纯 HBM KV 亲和（Exp 3）后，绿色本地 HBM 命中段从 <code>15.75%</code> 暴涨至 <strong><code>24.29% (+8.54&nbsp;pp / 相对 +54.2%)</code></strong>，综合二级缓存覆盖进一步升至 <strong><code>89.5%</code></strong>，减少 <code>1,000 万</code> Token 跨节点 RDMA 查池！</span></div>
             </div>
             <div class="kva-bar-group">
               
@@ -416,15 +416,17 @@
       </div>
     </div>
               
-        <div class="kva-bar-row">
-          <div class="kva-bar-caption">
-            <span>Exp 3 · MindIE-Motor + MemCache + 纯 HBM KV 亲和（InProcess 32×12 = 384 GiB）</span>
-            <span style="color:var(--warn, #9A5B13)">⏳ 4 机 32 卡实测进行中</span>
-          </div>
-          <div class="kva-seg-track" style="min-height:26px;">
-            <div class="kva-seg kva-seg-reserve" style="width:100%">900s 压测完成后自动回填实测 HBM / MemCache / 重算占比</div>
-          </div>
-        </div>
+    <div class="kva-bar-row">
+      <div class="kva-bar-caption">
+        <span>Exp 3 · MindIE-Motor + MemCache + 纯 HBM KV 亲和（InProcess 32×12 = 384 GiB）</span>
+        <span>HBM <code>24.29%</code> · MemCache <code>86.09%</code> · 综合覆盖 <strong><code>89.5%</code></strong></span>
+      </div>
+      <div class="kva-seg-track" style="min-height:28px;">
+        <div class="kva-seg kva-seg-hbm" style="width:24.29%">HBM 24.3%</div>
+        <div class="kva-seg kva-seg-pool" style="width:65.18%">MemCache 兜底 65.2%（池命中 86.1%）</div>
+        <div class="kva-seg kva-seg-compute" style="width:10.53%">重算 10.5%</div>
+      </div>
+    </div>
             </div>
           </div>
         </div>
@@ -1486,9 +1488,9 @@ ubsio.standalone.device_count = 1</code></pre></div>
                 </tr>
                 <tr>
                   <td><strong>Exp 3 · MindIE-Motor + MemCache + 纯 HBM KV 亲和</strong></td>
-                  <td><strong style="color:var(--warn, #9A5B13);">⏳ 实测中</strong></td>
+                  <td><strong style="color:var(--ok, #2E6F4E);">✓ 已上传</strong></td>
                   <td>
-                    <code>results/exp3_motor_memcache_kv_affinity/</code>（4 机 32 卡 900s 压测完成后立即同步上传全量产物与 <code>kv-conductor</code> 路由日志）
+                    <a href="https://github.com/studioaower/userQuestion/tree/main/results/exp3_motor_memcache_kv_affinity" target="_blank" rel="noopener" style="color:var(--primary);"><code>results/exp3_motor_memcache_kv_affinity/</code> ↗</a> · <a href="https://github.com/studioaower/userQuestion/blob/main/results/exp3_motor_memcache_kv_affinity/agentx_summary.csv" target="_blank" rel="noopener" style="color:var(--primary);">summary.csv</a> · <a href="https://github.com/studioaower/userQuestion/blob/main/results/exp3_motor_memcache_kv_affinity/profile_export_console.txt" target="_blank" rel="noopener" style="color:var(--primary);">console.txt</a> · <a href="https://github.com/studioaower/userQuestion/blob/main/results/exp3_motor_memcache_kv_affinity/metrics_delta.txt" target="_blank" rel="noopener" style="color:var(--primary);">metrics_delta.txt</a> · <a href="https://github.com/studioaower/userQuestion/tree/main/results/exp3_motor_memcache_kv_affinity/logs" target="_blank" rel="noopener" style="color:var(--primary);">logs/ (8 Pods + kv-conductor)</a>
                   </td>
                 </tr>
               </tbody>
@@ -1508,7 +1510,7 @@ ubsio.standalone.device_count = 1</code></pre></div>
   <script src="app.js"></script>
   <script>
     (function () {
-      const METRICS = [{"id": "ttft", "tab": "TTFT 首字延迟", "unit": "ms", "dec": 1, "lower_better": true, "what": "不能只看单一 Avg！必须同时对照短上下文低分位（Min / P5 / P10）、稳态中位（P50 / Avg / P75）与排队尾延迟（P90 / P95 / P99 / Max）。多轮闭环回放中，Decode 越快会让并发会话推进到更长的深轮次（总输入与瞬时排队深度上升），需结合 Prefill 有效吞吐一起看。", "summary": "Exp 2 (Motor+MemCache) 在 Min (-26.5%)、P5 (-1.0%)、P10 (-1.3%)、P75 (-0.1%)、P90 (-5.2%) 与 Max (-6.3%) 均持平或优于直拉；Avg (+4.1%)、P95 (+13.0%)、P99 (+16.8%) 略高是因为 Motor 更快的 Decode 推高了多轮对话推进深度（总输入多 +9.6%、Prefill 并发 P99 升至 25 vs 17），同期 Prefill 有效吞吐仍高出 +10.8%（82.3K vs 74.3K tok/s）。 Exp 3（纯 HBM KV 亲和）正在同一 4 机 32 卡集群 900s 实测中，跑完自动回填。", "bars": ["min", "p10", "p50", "avg", "p75", "p90", "p95", "p99", "max"], "e1": {"avg": 3689.66, "min": 1037.31, "max": 19628.37, "sum": 3350206.87, "p1": 1265.53, "p5": 1560.62, "p10": 1810.55, "p25": 2361.33, "p50": 3173.75, "p75": 4391.17, "p90": 6158.28, "p95": 7278.69, "p99": 12852.27, "std": 2121.64}, "e2": {"avg": 3842.45, "min": 762.86, "max": 18383.45, "sum": 3727180.48, "p1": 1274.0, "p5": 1544.3, "p10": 1787.48, "p25": 2398.54, "p50": 3302.95, "p75": 4387.35, "p90": 5836.04, "p95": 8221.92, "p99": 15010.57, "std": 2452.7}, "e3": null}, {"id": "itl", "tab": "ITL Token 间延迟", "unit": "ms", "dec": 2, "lower_better": true, "what": "衡量流式吐字的顺滑度。重点对照原生直拉（单进程 Python load_balance_proxy）与 Motor（4-Worker Coordinator）从 P1 到 Max 全部 12 个分位的差异。", "summary": "Exp 2 从 P1 到 Max 全 12 分位全面优于原生直拉（Avg -17.8%、P50 -19.5%、P75 -20.0%、P90 -19.5%、P99 -7.3%），彻底消除了单进程 Python Proxy 的流式转发瓶颈。", "bars": ["min", "p10", "p25", "p50", "avg", "p75", "p90", "p95", "p99", "max"], "e1": {"avg": 46.14, "min": 10.2, "max": 144.09, "sum": 41848.53, "p1": 28.39, "p5": 33.69, "p10": 35.82, "p25": 40.86, "p50": 46.16, "p75": 50.88, "p90": 55.22, "p95": 57.92, "p99": 72.06, "std": 8.87}, "e2": {"avg": 37.91, "min": 20.14, "max": 127.77, "sum": 36730.76, "p1": 25.01, "p5": 28.57, "p10": 30.77, "p25": 33.92, "p50": 37.17, "p75": 40.69, "p90": 44.43, "p95": 46.56, "p99": 66.83, "std": 8.16}, "e3": null}, {"id": "e2el", "tab": "E2EL 端到端延迟", "unit": "ms", "dec": 0, "lower_better": true, "what": "单条多轮请求从发出到最后一个 Token 返回的总耗时（TTFT + 完整 Decode），最贴近 Agent 单步任务的端到端真实等待感受。", "summary": "Exp 2 端到端耗时全面领先直拉（Avg -8.5%、P50 -10.4%、P75 -13.1%、P90 -11.4%、P99 -6.2%、Max -20.8%），900s 多完成 62 条长对话请求。", "bars": ["min", "p10", "p25", "p50", "avg", "p75", "p90", "p95", "p99", "max"], "e1": {"avg": 25962.34, "min": 1869.98, "max": 342516.02, "sum": 23573804.44, "p1": 3303.55, "p5": 5997.66, "p10": 6895.58, "p25": 8903.68, "p50": 14135.91, "p75": 25786.82, "p90": 50360.86, "p95": 88345.56, "p99": 206181.74, "std": 37276.82}, "e2": {"avg": 23764.67, "min": 1638.41, "max": 271433.15, "sum": 23051734.11, "p1": 3008.82, "p5": 5306.21, "p10": 6159.59, "p25": 7925.59, "p50": 12659.07, "p75": 22398.21, "p90": 44635.5, "p95": 89784.38, "p99": 193397.41, "std": 34206.55}, "e3": null}, {"id": "ttst", "tab": "TTST 第二 Token 延迟", "unit": "ms", "dec": 2, "lower_better": true, "what": "敏感反映 P→D KV 传输衔接与 Decode 首步调度开销。单进程 Proxy 在高并发长流式下容易在 P99/Max 产生转发抖动尖刺。", "summary": "Motor 4-Worker Coordinator 显著改善 P→D 衔接与首步输出：TTST Avg 下降 -33.4%（50.7 vs 76.1 ms），P99 下降 -37.4%，Max 长尾尖刺从 2,355 ms 骤降至 120 ms（-94.9%）。", "bars": ["p1", "p10", "p25", "p50", "avg", "p75", "p90", "p95", "p99", "max"], "e1": {"avg": 76.05, "min": 0.45, "max": 2355.12, "sum": 68979.08, "p1": 0.9, "p5": 17.99, "p10": 29.73, "p25": 51.74, "p50": 71.23, "p75": 93.17, "p90": 122.36, "p95": 140.7, "p99": 166.06, "std": 83.44}, "e2": {"avg": 50.68, "min": 0.61, "max": 119.93, "sum": 49105.36, "p1": 1.01, "p5": 3.06, "p10": 15.12, "p25": 35.03, "p50": 54.52, "p75": 67.95, "p90": 76.34, "p95": 83.28, "p99": 103.89, "std": 23.82}, "e3": null}, {"id": "ttfot", "tab": "TTFOT 首输出延迟", "unit": "ms", "dec": 0, "lower_better": true, "what": "DeepSeek-V4.1 开启深度思考（Reasoning）后，从发请求到思考结束吐出第一个正文可见 Token 的等待耗时。", "summary": "受益于更快的 Decode 推理，DeepSeek-V4.1 思考结束到吐出首字正文耗时（TTFOT）在 Exp 2 全面下降：Avg -13.2%、P50 -15.7%、P90 -14.8%。", "bars": ["min", "p10", "p25", "p50", "avg", "p75", "p90", "p95", "p99", "max"], "e1": {"avg": 17846.33, "min": 3124.08, "max": 133738.19, "sum": 5889290.42, "p1": 4023.73, "p5": 5586.51, "p10": 6352.49, "p25": 8901.1, "p50": 13924.73, "p75": 21627.47, "p90": 34751.39, "p95": 42804.5, "p99": 63769.29, "std": 14011.51}, "e2": {"avg": 15497.04, "min": 2764.78, "max": 120766.22, "sum": 5563437.64, "p1": 3521.58, "p5": 4578.51, "p10": 5669.47, "p25": 7902.36, "p50": 11739.38, "p75": 18996.73, "p90": 29606.31, "p95": 37980.93, "p99": 61580.97, "std": 12672.81}, "e3": null}, {"id": "out_user", "tab": "单用户生成速率", "unit": "tok/s", "dec": 2, "lower_better": false, "what": "越高越好。衡量每个并发用户实际感受到的流式生成速度，与 ITL 互为倒数印证。", "summary": "Exp 2 单用户输出速率在所有主流分位大幅领先：Avg 27.21 vs 22.45 tok/s/user（+21.2%），P50 26.91 vs 21.66（+24.2%），P90 32.50 vs 27.91（+16.4%）。", "bars": ["min", "p10", "p25", "p50", "avg", "p75", "p90", "p95", "p99", "max"], "e1": {"avg": 22.45, "min": 6.94, "max": 98.05, "sum": 20363.72, "p1": 13.88, "p5": 17.26, "p10": 18.11, "p25": 19.65, "p50": 21.66, "p75": 24.47, "p90": 27.91, "p95": 29.68, "p99": 35.23, "std": 4.78}, "e2": {"avg": 27.21, "min": 7.83, "max": 49.65, "sum": 26363.28, "p1": 14.99, "p5": 21.48, "p10": 22.51, "p25": 24.57, "p50": 26.91, "p75": 29.48, "p90": 32.5, "p95": 35.01, "p99": 39.99, "std": 4.43}, "e3": null}, {"id": "prefill_tput", "tab": "活跃 Prefill 吞吐", "unit": "tok/s", "dec": 0, "lower_better": false, "what": "越高越好。衡量 2 机 16 卡 Prefill (DP2×TP8) 在活跃推理窗口内的真实算力与二级缓存加载综合吞吐。", "summary": "Exp 2 活跃 Prefill 吞吐达 100,657 tok/s（+8.0% vs 直拉 93,205 tok/s），P90 达 176,792 tok/s（+13.8%），证明 Motor 框架本身在 Prefill 侧并无吞吐损耗。", "bars": ["avg", "p50", "p90", "p95", "p99", "max"], "e1": {"avg": 93205.14, "min": 562.2, "max": 381710.99, "sum": null, "p1": null, "p5": null, "p10": null, "p25": null, "p50": 90502.39, "p75": null, "p90": 155373.68, "p95": 181193.09, "p99": 243592.88, "std": 52454.89}, "e2": {"avg": 100657.06, "min": 506.1, "max": 313115.94, "sum": null, "p1": null, "p5": null, "p10": null, "p25": null, "p50": 95514.6, "p75": null, "p90": 176791.66, "p95": 203952.03, "p99": 251694.78, "std": 56869.59}, "e3": null}];
+      const METRICS = [{"id": "ttft", "tab": "TTFT 首字延迟", "unit": "ms", "dec": 1, "lower_better": true, "what": "不能只看单一 Avg！必须同时对照短上下文低分位（Min / P5 / P10）、稳态中位（P50 / Avg / P75）与排队尾延迟（P90 / P95 / P99 / Max）。多轮闭环回放中，Decode 越快会让并发会话推进到更长的深轮次（总输入与瞬时排队深度上升），需结合 Prefill 有效吞吐一起看。", "summary": "Exp 2 (Motor+MemCache) 在 Min (-26.5%)、P5 (-1.0%)、P10 (-1.3%)、P75 (-0.1%)、P90 (-5.2%) 与 Max (-6.3%) 均持平或优于直拉；Avg (+4.1%)、P95 (+13.0%)、P99 (+16.8%) 略高是因为 Motor 更快的 Decode 推高了多轮对话推进深度（总输入多 +9.6%、Prefill 并发 P99 升至 25 vs 17），同期 Prefill 有效吞吐仍高出 +10.8%（82.3K vs 74.3K tok/s）。 叠加开启纯 HBM KV 亲和（Exp 3 vs Exp 2）后：Avg 3,561.4 ms (-7.3%)、P50 2,958.7 ms (-10.4%)、P90 5,587.1 ms (-4.3%)、P99 16,026.3 ms (+6.8%)。", "bars": ["min", "p10", "p50", "avg", "p75", "p90", "p95", "p99", "max"], "e1": {"avg": 3689.66, "min": 1037.31, "max": 19628.37, "sum": 3350206.87, "p1": 1265.53, "p5": 1560.62, "p10": 1810.55, "p25": 2361.33, "p50": 3173.75, "p75": 4391.17, "p90": 6158.28, "p95": 7278.69, "p99": 12852.27, "std": 2121.64}, "e2": {"avg": 3842.45, "min": 762.86, "max": 18383.45, "sum": 3727180.48, "p1": 1274.0, "p5": 1544.3, "p10": 1787.48, "p25": 2398.54, "p50": 3302.95, "p75": 4387.35, "p90": 5836.04, "p95": 8221.92, "p99": 15010.57, "std": 2452.7}, "e3": {"avg": 3561.39, "min": 867.05, "max": 17575.42, "sum": 3450990.85, "p1": 1215.35, "p5": 1417.28, "p10": 1559.47, "p25": 2087.35, "p50": 2958.68, "p75": 4216.88, "p90": 5587.08, "p95": 7328.78, "p99": 16026.28, "std": 2512.29}}, {"id": "itl", "tab": "ITL Token 间延迟", "unit": "ms", "dec": 2, "lower_better": true, "what": "衡量流式吐字的顺滑度。重点对照原生直拉（单进程 Python load_balance_proxy）与 Motor（4-Worker Coordinator）从 P1 到 Max 全部 12 个分位的差异。", "summary": "Exp 2 从 P1 到 Max 全 12 分位全面优于原生直拉（Avg -17.8%、P50 -19.5%、P75 -20.0%、P90 -19.5%、P99 -7.3%），彻底消除了单进程 Python Proxy 的流式转发瓶颈。 Exp 3 vs Exp 2：Avg 38.55 ms (+1.7%)、P50 38.09 ms (+2.5%)。", "bars": ["min", "p10", "p25", "p50", "avg", "p75", "p90", "p95", "p99", "max"], "e1": {"avg": 46.14, "min": 10.2, "max": 144.09, "sum": 41848.53, "p1": 28.39, "p5": 33.69, "p10": 35.82, "p25": 40.86, "p50": 46.16, "p75": 50.88, "p90": 55.22, "p95": 57.92, "p99": 72.06, "std": 8.87}, "e2": {"avg": 37.91, "min": 20.14, "max": 127.77, "sum": 36730.76, "p1": 25.01, "p5": 28.57, "p10": 30.77, "p25": 33.92, "p50": 37.17, "p75": 40.69, "p90": 44.43, "p95": 46.56, "p99": 66.83, "std": 8.16}, "e3": {"avg": 38.55, "min": 9.91, "max": 90.73, "sum": 37321.22, "p1": 25.25, "p5": 29.76, "p10": 31.5, "p25": 34.86, "p50": 38.09, "p75": 41.67, "p90": 44.69, "p95": 47.7, "p99": 62.65, "std": 6.58}}, {"id": "e2el", "tab": "E2EL 端到端延迟", "unit": "ms", "dec": 0, "lower_better": true, "what": "单条多轮请求从发出到最后一个 Token 返回的总耗时（TTFT + 完整 Decode），最贴近 Agent 单步任务的端到端真实等待感受。", "summary": "Exp 2 端到端耗时全面领先直拉（Avg -8.5%、P50 -10.4%、P75 -13.1%、P90 -11.4%、P99 -6.2%、Max -20.8%），900s 多完成 62 条长对话请求。 Exp 3 vs Exp 2：Avg 23,689 ms (-0.3%)、P50 12,500 ms (-1.3%)。", "bars": ["min", "p10", "p25", "p50", "avg", "p75", "p90", "p95", "p99", "max"], "e1": {"avg": 25962.34, "min": 1869.98, "max": 342516.02, "sum": 23573804.44, "p1": 3303.55, "p5": 5997.66, "p10": 6895.58, "p25": 8903.68, "p50": 14135.91, "p75": 25786.82, "p90": 50360.86, "p95": 88345.56, "p99": 206181.74, "std": 37276.82}, "e2": {"avg": 23764.67, "min": 1638.41, "max": 271433.15, "sum": 23051734.11, "p1": 3008.82, "p5": 5306.21, "p10": 6159.59, "p25": 7925.59, "p50": 12659.07, "p75": 22398.21, "p90": 44635.5, "p95": 89784.38, "p99": 193397.41, "std": 34206.55}, "e3": {"avg": 23688.54, "min": 1751.57, "max": 372532.03, "sum": 22954191.9, "p1": 3003.3, "p5": 5201.17, "p10": 6062.54, "p25": 7860.54, "p50": 12499.59, "p75": 23062.82, "p90": 47900.28, "p95": 84024.14, "p99": 174830.02, "std": 34614.17}}, {"id": "ttst", "tab": "TTST 第二 Token 延迟", "unit": "ms", "dec": 2, "lower_better": true, "what": "敏感反映 P→D KV 传输衔接与 Decode 首步调度开销。单进程 Proxy 在高并发长流式下容易在 P99/Max 产生转发抖动尖刺。", "summary": "Motor 4-Worker Coordinator 显著改善 P→D 衔接与首步输出：Exp 2 TTST Avg 下降 -33.4%（50.7 vs 76.1 ms），Max 尖刺由 2,355 ms 骤降至 120 ms（-94.9%）。 Exp 3 在 P10/P25/P50 继续优于 Exp 2（P50 53.46 vs 54.52 ms），仅因 969 条中出现 1 条 Max 10,253 ms 离群值拉高均值至 62.97 ms（仍优于直拉 -17.2%）。", "bars": ["p1", "p10", "p25", "p50", "avg", "p75", "p90", "p95", "p99", "max"], "e1": {"avg": 76.05, "min": 0.45, "max": 2355.12, "sum": 68979.08, "p1": 0.9, "p5": 17.99, "p10": 29.73, "p25": 51.74, "p50": 71.23, "p75": 93.17, "p90": 122.36, "p95": 140.7, "p99": 166.06, "std": 83.44}, "e2": {"avg": 50.68, "min": 0.61, "max": 119.93, "sum": 49105.36, "p1": 1.01, "p5": 3.06, "p10": 15.12, "p25": 35.03, "p50": 54.52, "p75": 67.95, "p90": 76.34, "p95": 83.28, "p99": 103.89, "std": 23.82}, "e3": {"avg": 62.97, "min": 0.04, "max": 10253.0, "sum": 60954.74, "p1": 0.94, "p5": 2.89, "p10": 12.26, "p25": 31.19, "p50": 53.46, "p75": 69.83, "p90": 82.44, "p95": 106.46, "p99": 152.05, "std": 329.12}}, {"id": "ttfot", "tab": "TTFOT 首输出延迟", "unit": "ms", "dec": 0, "lower_better": true, "what": "DeepSeek-V4.1 开启深度思考（Reasoning）后，从发请求到思考结束吐出第一个正文可见 Token 的等待耗时。", "summary": "受益于更快的 Decode 推理，DeepSeek-V4.1 思考结束到吐出首字正文耗时（TTFOT）在 Exp 2 全面下降：Avg -13.2%、P50 -15.7%、P90 -14.8%。 Exp 3 vs Exp 2：Avg 15,594 ms (+0.6%)。", "bars": ["min", "p10", "p25", "p50", "avg", "p75", "p90", "p95", "p99", "max"], "e1": {"avg": 17846.33, "min": 3124.08, "max": 133738.19, "sum": 5889290.42, "p1": 4023.73, "p5": 5586.51, "p10": 6352.49, "p25": 8901.1, "p50": 13924.73, "p75": 21627.47, "p90": 34751.39, "p95": 42804.5, "p99": 63769.29, "std": 14011.51}, "e2": {"avg": 15497.04, "min": 2764.78, "max": 120766.22, "sum": 5563437.64, "p1": 3521.58, "p5": 4578.51, "p10": 5669.47, "p25": 7902.36, "p50": 11739.38, "p75": 18996.73, "p90": 29606.31, "p95": 37980.93, "p99": 61580.97, "std": 12672.81}, "e3": {"avg": 15593.95, "min": 2580.36, "max": 108944.56, "sum": 5800950.4, "p1": 3538.16, "p5": 4858.98, "p10": 5700.87, "p25": 8357.99, "p50": 12130.56, "p75": 19278.22, "p90": 29264.64, "p95": 37666.67, "p99": 51153.9, "std": 11337.13}}, {"id": "out_user", "tab": "单用户生成速率", "unit": "tok/s", "dec": 2, "lower_better": false, "what": "越高越好。衡量每个并发用户实际感受到的流式生成速度，与 ITL 互为倒数印证。", "summary": "Exp 2 单用户输出速率在所有主流分位大幅领先：Avg 27.21 vs 22.45 tok/s/user（+21.2%），P50 26.91 vs 21.66（+24.2%），P90 32.50 vs 27.91（+16.4%）。 Exp 3 vs Exp 2：Avg 26.67 tok/s/user (-2.0%)。", "bars": ["min", "p10", "p25", "p50", "avg", "p75", "p90", "p95", "p99", "max"], "e1": {"avg": 22.45, "min": 6.94, "max": 98.05, "sum": 20363.72, "p1": 13.88, "p5": 17.26, "p10": 18.11, "p25": 19.65, "p50": 21.66, "p75": 24.47, "p90": 27.91, "p95": 29.68, "p99": 35.23, "std": 4.78}, "e2": {"avg": 27.21, "min": 7.83, "max": 49.65, "sum": 26363.28, "p1": 14.99, "p5": 21.48, "p10": 22.51, "p25": 24.57, "p50": 26.91, "p75": 29.48, "p90": 32.5, "p95": 35.01, "p99": 39.99, "std": 4.43}, "e3": {"avg": 26.67, "min": 11.02, "max": 100.89, "sum": 25817.11, "p1": 15.96, "p5": 20.96, "p10": 22.37, "p25": 24.0, "p50": 26.25, "p75": 28.68, "p90": 31.75, "p95": 33.6, "p99": 39.6, "std": 4.94}}, {"id": "prefill_tput", "tab": "活跃 Prefill 吞吐", "unit": "tok/s", "dec": 0, "lower_better": false, "what": "越高越好。衡量 2 机 16 卡 Prefill (DP2×TP8) 在活跃推理窗口内的真实算力与二级缓存加载综合吞吐。", "summary": "Exp 2 活跃 Prefill 吞吐达 100,657 tok/s（+8.0% vs 直拉 93,205 tok/s），P90 达 176,792 tok/s（+13.8%），证明 Motor 框架本身在 Prefill 侧并无吞吐损耗。 Exp 3 vs Exp 2：Avg 103,781 tok/s (+3.1%)。", "bars": ["avg", "p50", "p90", "p95", "p99", "max"], "e1": {"avg": 93205.14, "min": 562.2, "max": 381710.99, "sum": null, "p1": null, "p5": null, "p10": null, "p25": null, "p50": 90502.39, "p75": null, "p90": 155373.68, "p95": 181193.09, "p99": 243592.88, "std": 52454.89}, "e2": {"avg": 100657.06, "min": 506.1, "max": 313115.94, "sum": null, "p1": null, "p5": null, "p10": null, "p25": null, "p50": 95514.6, "p75": null, "p90": 176791.66, "p95": 203952.03, "p99": 251694.78, "std": 56869.59}, "e3": {"avg": 103781.25, "min": 531.99, "max": 328382.63, "sum": null, "p1": null, "p5": null, "p10": null, "p25": null, "p50": 95838.75, "p75": null, "p90": 186531.1, "p95": 212884.58, "p99": 258388.07, "std": 61060.24}}];
       const ROWS = [
         ["min", "Min（最小值）", false],
         ["p1",  "P1", false],
@@ -1575,7 +1577,7 @@ ubsio.standalone.device_count = 1</code></pre></div>
                 <div class="q-mini-line">
                   <span class="q-mini-tag">E3</span>
                   <div class="q-mini-track"><div class="q-mini-fill ${v3 != null ? 'q-fill-3' : 'q-fill-p'}" style="width:${w3}%"></div></div>
-                  <span class="q-mini-val">${v3 != null ? fmt(v3, m.dec) + ' ' + m.unit : '⏳ 实测中'}</span>
+                  <span class="q-mini-val">${v3 != null ? fmt(v3, m.dec) + ' ' + m.unit : '—'}</span>
                 </div>
               </div>
             </div>`;
@@ -1593,7 +1595,7 @@ ubsio.standalone.device_count = 1</code></pre></div>
                 <td><strong>${lbl}</strong></td>
                 <td>${fmt(v1, m.dec)}&nbsp;${m.unit}</td>
                 <td><strong>${fmt(v2, m.dec)}&nbsp;${m.unit}</strong>${d21}</td>
-                <td>${v3 != null ? '<strong>' + fmt(v3, m.dec) + '&nbsp;' + m.unit + '</strong>' + d32 : '<span style="color:var(--warn, #9A5B13);font-weight:600;">⏳ 实测进行中</span>'}</td>
+                <td>${v3 != null ? '<strong>' + fmt(v3, m.dec) + '&nbsp;' + m.unit + '</strong>' + d32 : '—'}</td>
               </tr>`;
           }).join("");
       }

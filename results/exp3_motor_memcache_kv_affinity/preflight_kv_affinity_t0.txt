@@ -1,0 +1,43 @@
+=== K8S PODS UTC=2026-12-22T06:17:39Z ===
+NAME                          READY   STATUS    RESTARTS   AGE   IP                NODE      NOMINATED NODE   READINESS GATES
+pod/vllm-controller-0         1/1     Running   0          19m   <POD_IP>   node-06   <none>           2/2
+pod/vllm-coordinator-0        2/2     Running   0          19m   <POD_IP>   node-06   <none>           2/2
+pod/vllm-decode-0-engine-0    1/1     Running   0          19m   <POD_IP>     node-04   <none>           2/2
+pod/vllm-decode-0-engine-1    1/1     Running   0          19m   <POD_IP>    node-03   <none>           2/2
+pod/vllm-kv-conductor-0       1/1     Running   0          19m   <POD_IP>   node-06   <none>           2/2
+pod/vllm-kv-store-0           1/1     Running   0          19m   <POD_IP>   node-06   <none>           2/2
+pod/vllm-prefill-0-engine-0   1/1     Running   0          19m   <POD_IP>    node-01   <none>           2/2
+pod/vllm-prefill-0-engine-1   1/1     Running   0          19m   <POD_IP>     node-02   <none>           2/2
+
+NAME                                     READY   AGE
+rolebasedgroup.workloads.x-k8s.io/vllm   True    19m
+
+NAME                                                        TYPE        CLUSTER-IP       EXTERNAL-IP   PORT(S)                                  AGE   SELECTOR
+service/kv-conductor-vllm-0-kv-conductor                    ClusterIP   <SVC_CLUSTER_IP>     <none>        13333/TCP                                19m   app=mindie-motor-kv-conductor,rbg.workloads.x-k8s.io/group-name=vllm,rbg.workloads.x-k8s.io/role-name=kv-conductor
+service/mindie-motor-coordinator-infer-vllm-0-coordinator   NodePort    <SVC_CLUSTER_IP>     <none>        1025:31015/TCP                           19m   app=mindie-motor-coordinator,rbg.workloads.x-k8s.io/group-name=vllm,rbg.workloads.x-k8s.io/role-name=coordinator
+service/mindie-motor-coordinator-mgmt-vllm-0-coordinator    ClusterIP   <SVC_CLUSTER_IP>     <none>        1026/TCP                                 19m   app=mindie-motor-coordinator,rbg.workloads.x-k8s.io/group-name=vllm,rbg.workloads.x-k8s.io/role-name=coordinator
+service/mindie-motor-coordinator-obs-vllm-0-coordinator     NodePort    <SVC_CLUSTER_IP>   <none>        1027:31017/TCP                           19m   app=mindie-motor-coordinator,rbg.workloads.x-k8s.io/group-name=vllm,rbg.workloads.x-k8s.io/role-name=coordinator
+service/mindie-motor-kvs-master-vllm-0-kv-store             ClusterIP   <SVC_CLUSTER_IP>   <none>        50088/TCP,50089/TCP,50090/TCP,5557/TCP   19m   app=mindie-motor-kv-store,rbg.workloads.x-k8s.io/group-name=vllm,rbg.workloads.x-k8s.io/role-name=kv-store
+service/mindie-motor-observability-vllm-0-controller        NodePort    <SVC_CLUSTER_IP>   <none>        1027:31027/TCP                           19m   app=mindie-motor-controller,rbg.workloads.x-k8s.io/group-name=vllm,rbg.workloads.x-k8s.io/role-name=controller
+service/mindie-motor-service-vllm-0-controller              ClusterIP   <SVC_CLUSTER_IP>    <none>        1026/TCP                                 19m   app=mindie-motor-controller,rbg.workloads.x-k8s.io/group-name=vllm,rbg.workloads.x-k8s.io/role-name=controller
+service/s-vllm-controller                                   ClusterIP   None             <none>        <none>                                   19m   rbg.workloads.x-k8s.io/group-name=vllm,rbg.workloads.x-k8s.io/role-name=controller
+service/s-vllm-coordinator                                  ClusterIP   None             <none>        <none>                                   19m   rbg.workloads.x-k8s.io/group-name=vllm,rbg.workloads.x-k8s.io/role-name=coordinator
+service/s-vllm-decode                                       ClusterIP   None             <none>        <none>                                   19m   rbg.workloads.x-k8s.io/group-name=vllm,rbg.workloads.x-k8s.io/role-name=decode
+service/s-vllm-encode                                       ClusterIP   None             <none>        <none>                                   19m   rbg.workloads.x-k8s.io/group-name=vllm,rbg.workloads.x-k8s.io/role-name=encode
+service/s-vllm-kv-conductor                                 ClusterIP   None             <none>        <none>                                   19m   rbg.workloads.x-k8s.io/group-name=vllm,rbg.workloads.x-k8s.io/role-name=kv-conductor
+service/s-vllm-kv-store                                     ClusterIP   None             <none>        <none>                                   19m   rbg.workloads.x-k8s.io/group-name=vllm,rbg.workloads.x-k8s.io/role-name=kv-store
+service/s-vllm-mf-store                                     ClusterIP   None             <none>        <none>                                   19m   rbg.workloads.x-k8s.io/group-name=vllm,rbg.workloads.x-k8s.io/role-name=mf-store
+service/s-vllm-prefill                                      ClusterIP   None             <none>        <none>                                   19m   rbg.workloads.x-k8s.io/group-name=vllm,rbg.workloads.x-k8s.io/role-name=prefill
+service/s-vllm-union                                        ClusterIP   None             <none>        <none>                                   19m   rbg.workloads.x-k8s.io/group-name=vllm,rbg.workloads.x-k8s.io/role-name=union
+=== KV-CONDUCTOR /workers (t0 after smoke) ===
+{"indexer":[{"model_name":"dsv41","tenant_id":"default","total_blocks":5,"worker_count":1}],"workers":[{"block_size":128,"endpoints":{"0":{"dp_rank":0,"engine_type":"vLLM","medium_endpoints":{"npu":"tcp://<POD_IP>:5557"},"replay_endpoint":"tcp://<POD_IP>:6557"},"1":{"dp_rank":1,"engine_type":"vLLM","medium_endpoints":{"npu":"tcp://<POD_IP>:5558"},"replay_endpoint":"tcp://<POD_IP>:6558"}},"instance_id":"vllm-prefill-1","model_name":"dsv41","tenant_id":"default"}]}
+=== ZMQ PORTS vllm-prefill-0-engine-0 ===
+tcp        0      0 <POD_IP>:38555    0.0.0.0:*               LISTEN      683/VLLM::Worker_DP 
+tcp        0      0 <POD_IP>:10000    0.0.0.0:*               LISTEN      161/python3         
+tcp        0      0 0.0.0.0:5558            0.0.0.0:*               LISTEN      495/VLLM::EngineCor 
+tcp        0      0 0.0.0.0:6558            0.0.0.0:*               LISTEN      495/VLLM::EngineCor 
+=== ZMQ PORTS vllm-prefill-0-engine-1 ===
+tcp        0      0 0.0.0.0:5557            0.0.0.0:*               LISTEN      506/VLLM::EngineCor 
+tcp        0      0 0.0.0.0:6557            0.0.0.0:*               LISTEN      506/VLLM::EngineCor 
+tcp        0      0 <POD_IP>:44655     0.0.0.0:*               LISTEN      530/VLLM::Worker_DP 
+tcp        0      0 <POD_IP>:10000     0.0.0.0:*               LISTEN      159/python3         

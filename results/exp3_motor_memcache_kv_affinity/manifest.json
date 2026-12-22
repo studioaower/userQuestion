@@ -1,0 +1,162 @@
+{
+  "schema_version": "1.0",
+  "run_id": "agentx_raw_batchsize_32",
+  "created_at": "2026-12-22T06:40:09.726204+00:00",
+  "upstream": {
+    "framework": "agentx-harness",
+    "version": "1.0.13",
+    "aiperf_version": "1.0.13",
+    "python_version": "3.12.16",
+    "platform": "Linux-5.15.0-94-generic-aarch64-with-glibc2.35"
+  },
+  "run_params": {
+    "run_mode": "benchmark",
+    "benchmark_id": "agentx-raw/agentx-weka-trace",
+    "command": [
+      "~/exp_bench/venv-agentx/bin/python",
+      "-m",
+      "agentx_cli",
+      "profile",
+      "--concurrency",
+      "32",
+      "--output-artifact-dir",
+      "/data01/exp_dsv41_1017/results/exp3_motor_memcache_kv_affinity/aisbench_out/20261222_061759/performances/agentx_raw_batchsize_32/agentx_raw",
+      "--url",
+      "http://<POD_IP>:1025",
+      "--endpoint",
+      "/v1/chat/completions",
+      "--model",
+      "dsv41",
+      "--custom-dataset-type",
+      "weka_trace",
+      "--input-file",
+      "/data01/exp_dsv41_1017/bench/data/cc-traces-weka-062126-256k-json",
+      "--tokenizer",
+      "/data01/exp_dsv41_1017/DeepSeek-V4.1-Flash-1017-w8a8",
+      "--benchmark-duration",
+      "900.0",
+      "--unsafe-override"
+    ],
+    "command_note": "scenario 由 agentx 入口决定（未显式传入时默认 agentx）；duration/seed/warmup 未显式配置时沿用 scenario preset 默认口径",
+    "started_at": "2026-12-22T06:18:07.843246+00:00",
+    "ended_at": "2026-12-22T06:40:09.726015+00:00"
+  },
+  "agentx_command": {
+    "parameters": {
+      "-m": "agentx_cli",
+      "--concurrency": "32",
+      "--output-artifact-dir": "/data01/exp_dsv41_1017/results/exp3_motor_memcache_kv_affinity/aisbench_out/20261222_061759/performances/agentx_raw_batchsize_32/agentx_raw",
+      "--url": "http://<POD_IP>:1025",
+      "--endpoint": "/v1/chat/completions",
+      "--model": "dsv41",
+      "--custom-dataset-type": "weka_trace",
+      "--input-file": "/data01/exp_dsv41_1017/bench/data/cc-traces-weka-062126-256k-json",
+      "--tokenizer": "/data01/exp_dsv41_1017/DeepSeek-V4.1-Flash-1017-w8a8",
+      "--benchmark-duration": "900.0",
+      "--unsafe-override": true
+    },
+    "extra_args": [
+      "--url",
+      "http://<POD_IP>:1025",
+      "--endpoint",
+      "/v1/chat/completions",
+      "--model",
+      "dsv41",
+      "--concurrency",
+      "32",
+      "--custom-dataset-type",
+      "weka_trace",
+      "--input-file",
+      "/data01/exp_dsv41_1017/bench/data/cc-traces-weka-062126-256k-json",
+      "--tokenizer",
+      "/data01/exp_dsv41_1017/DeepSeek-V4.1-Flash-1017-w8a8",
+      "--benchmark-duration",
+      "900.0",
+      "--unsafe-override"
+    ],
+    "ignored_extra_args": [
+      "--concurrency",
+      "32"
+    ]
+  },
+  "dataset": {
+    "abbr": "agentx-weka-trace",
+    "variant": "raw",
+    "source": "raw",
+    "registry_alias": null,
+    "repo": null,
+    "revision": null,
+    "expected_sha256": null,
+    "actual_sha256": null,
+    "sha256_mismatch": false,
+    "trace_file": null,
+    "path": null,
+    "provenance_origin": null,
+    "file_size": null,
+    "num_dataset_entries": null
+  },
+  "model": {
+    "name": "dsv41",
+    "abbr": "agentx-raw",
+    "path": "/data01/exp_dsv41_1017/DeepSeek-V4.1-Flash-1017-w8a8"
+  },
+  "engine": {
+    "type": null,
+    "version": null,
+    "served_model": "dsv41",
+    "max_model_len": null,
+    "base_url": "http://<POD_IP>:1025",
+    "endpoint": "/v1/chat/completions",
+    "probe": {
+      "version": {
+        "url": "http://<POD_IP>:1025/version",
+        "status": "error",
+        "error": "HTTP Error 404: Not Found"
+      },
+      "models": {
+        "url": "http://<POD_IP>:1025/v1/models",
+        "status": "ok",
+        "error": null
+      }
+    },
+    "collected_at": "2026-12-22T06:40:09.725935+00:00"
+  },
+  "test_params": {
+    "batch_size": 32,
+    "benchmark_duration_s": 900.0,
+    "warmup_requests_per_lane": 10,
+    "random_seed": 42,
+    "scenario": "agentx",
+    "trace_limit": null
+  },
+  "result": {
+    "status": "completed",
+    "parse_status": "success",
+    "data_status": "complete",
+    "benchmark_valid": false,
+    "comparison_scope": "invalid",
+    "return_code": 0,
+    "was_cancelled": false,
+    "harness_submission_valid": false,
+    "invalid_reasons": [
+      "unsafe_override"
+    ],
+    "all_invalid_reasons": [
+      "unsafe_override",
+      "dataset_provenance_unverified"
+    ],
+    "aisbench_invalid_reasons": [
+      "unsafe_override",
+      "dataset_provenance_unverified"
+    ],
+    "errors": [
+      {
+        "code": "AGENTX_ENGINE_PROBE_FAILED",
+        "message": "GET http://<POD_IP>:1025/version failed: HTTP Error 404: Not Found"
+      }
+    ],
+    "summary_json": "agentx_summary.json",
+    "summary_csv": "agentx_summary.csv",
+    "raw_artifacts": "agentx_raw"
+  }
+}

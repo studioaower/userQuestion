@@ -1,0 +1,164 @@
+Current node role: ROLE=controller
+(MainProcess pid=19) INFO 12-22 05:57:59 [common.logger][logger.py:0] Internal logs of pod will be saved to /root/ascend/log/dsv41/0ceaa00c36164c28aa4d48d8d64d7273/motor-control/controller, will mounted to host /root/ascend/log
+(MainProcess pid=19) INFO 12-22 05:58:00 [config][config_utils.py:578] Loading configuration file: /usr/local/Ascend/pyMotor/conf/user_config.json
+(MainProcess pid=19) INFO 12-22 05:58:00 [config][config_utils.py:580] Successfully loaded configuration file: /usr/local/Ascend/pyMotor/conf/user_config.json
+(MainProcess pid=19) INFO 12-22 05:58:00 [config][config_utils.py:592] Configuration loading completed
+(MainProcess pid=19) INFO 12-22 05:58:00 [config][config_utils.py:578] Loading configuration file: /usr/local/Ascend/pyMotor/conf/user_config.json
+(MainProcess pid=19) INFO 12-22 05:58:00 [config][config_utils.py:580] Successfully loaded configuration file: /usr/local/Ascend/pyMotor/conf/user_config.json
+(MainProcess pid=19) INFO 12-22 05:58:00 [config][config_utils.py:592] Configuration loading completed
+(MainProcess pid=19) INFO 12-22 05:58:00 [config][coordinator.py:847] Using encryption algorithm: PBKDF2_SHA256
+(MainProcess pid=19) WARNING 12-22 05:58:00 [config][coordinator.py:1489] Automatically disabled scheduler_config.enable_pd_separation_fallback_to_hybrid: incompatible engine features (decode recompute_scheduler_enable=true). PD separation without a usable P/D pair will return 503.
+(MainProcess pid=19) INFO 12-22 05:58:00 [config][config_utils.py:578] Loading configuration file: /usr/local/Ascend/pyMotor/conf/user_config.json
+(MainProcess pid=19) INFO 12-22 05:58:00 [config][config_utils.py:580] Successfully loaded configuration file: /usr/local/Ascend/pyMotor/conf/user_config.json
+(MainProcess pid=19) INFO 12-22 05:58:00 [config][config_utils.py:592] Configuration loading completed
+(MainProcess pid=19) INFO 12-22 05:58:01 [config][config_utils.py:578] Loading configuration file: /usr/local/Ascend/pyMotor/conf/user_config.json
+(MainProcess pid=19) INFO 12-22 05:58:01 [config][config_utils.py:580] Successfully loaded configuration file: /usr/local/Ascend/pyMotor/conf/user_config.json
+(MainProcess pid=19) INFO 12-22 05:58:01 [config][config_utils.py:592] Configuration loading completed
+(MainProcess pid=19) INFO 12-22 05:58:01 [common.logger][logger.py:0] Internal logs of pod will be saved to /root/ascend/log/dsv41/0ceaa00c36164c28aa4d48d8d64d7273/motor-control/controller, will mounted to host /root/ascend/log
+(MainProcess pid=19) INFO 12-22 05:58:01 [utils][port_allocator.py:52] [Port Matrix] ================================================================
+(MainProcess pid=19) INFO 12-22 05:58:01 [utils][port_allocator.py:53] [Port Matrix] Component     Bind Host       Port    Proto   Strategy    Purpose
+(MainProcess pid=19) INFO 12-22 05:58:01 [utils][port_allocator.py:57] [Port Matrix] ----------------------------------------------------------------
+(MainProcess pid=19) INFO 12-22 05:58:01 [utils][port_allocator.py:59] [Port Matrix] Controller    0.0.0.0         1026    TCP     strict      mgmt API (external)
+(MainProcess pid=19) INFO 12-22 05:58:01 [utils][port_allocator.py:59] [Port Matrix] Controller    0.0.0.0         1027    TCP     auto        observability API
+(MainProcess pid=19) INFO 12-22 05:58:01 [utils][port_allocator.py:69] [Port Matrix] ================================================================
+(MainProcess pid=19) INFO 12-22 05:58:01 [app][startup_banner.py:58] 
+(MainProcess pid=19) INFO 12-22 05:58:01 [app][startup_banner.py:58]    ███╗   ███╗  ██████╗  ████████╗  ██████╗  ██████╗
+(MainProcess pid=19) INFO 12-22 05:58:01 [app][startup_banner.py:58]    ████╗ ████║ ██╔═══██╗ ╚══██╔══╝ ██╔═══██╗ ██╔══██╗
+(MainProcess pid=19) INFO 12-22 05:58:01 [app][startup_banner.py:58]    ██╔████╔██║ ██║   ██║    ██║    ██║   ██║ ██████╔╝
+(MainProcess pid=19) INFO 12-22 05:58:01 [app][startup_banner.py:58]    ██║╚██╔╝██║ ██║   ██║    ██║    ██║   ██║ ██╔══██╗
+(MainProcess pid=19) INFO 12-22 05:58:01 [app][startup_banner.py:58]    ██║ ╚═╝ ██║ ╚██████╔╝    ██║    ╚██████╔╝ ██║  ██║
+(MainProcess pid=19) INFO 12-22 05:58:01 [app][startup_banner.py:58]    ╚═╝     ╚═╝  ╚═════╝     ╚═╝     ╚═════╝  ╚═╝  ╚═╝
+(MainProcess pid=19) INFO 12-22 05:58:01 [app][startup_banner.py:58]    MindIE-Motor - v3.1.0 - Controller
+(MainProcess pid=19) INFO 12-22 05:58:01 [app][startup_banner.py:58] 
+(MainProcess pid=19) INFO 12-22 05:58:01 [core][instance_assembler.py:143] InstanceAssembler initialized.
+(MainProcess pid=19) INFO 12-22 05:58:01 [core][event_pusher.py:101] EventPusher initialized.
+(MainProcess pid=19) INFO 12-22 05:58:01 [fault_tolerance][k8s_client.py:32] Loaded in-cluster Kubernetes config
+(MainProcess pid=19) INFO 12-22 05:58:01 [fault_tolerance][fault_manager.py:169] FaultManager initialized.
+(MainProcess pid=19) INFO 12-22 05:58:01 [core][instance_manager.py:156] InstanceManager initialized.
+(MainProcess pid=19) INFO 12-22 05:58:01 [api_server][controller_api.py:146] ControllerAPI initialized.
+(MainProcess pid=19) INFO 12-22 05:58:01 [controller][controller.py:82] Attaching EventPusher to instance manager
+(MainProcess pid=19) INFO 12-22 05:58:01 [controller][controller.py:82] Attaching FaultManager to instance manager
+(MainProcess pid=19) INFO 12-22 05:58:01 [controller][controller.py:84] All observers attached to instance manager
+(MainProcess pid=19) INFO 12-22 05:58:01 [utils][config_watcher.py:158] Started watching configuration file: /usr/local/Ascend/pyMotor/conf/user_config.json
+(MainProcess pid=19) INFO 12-22 05:58:01 [utils][config_runtime.py:42] Configuration file watcher started
+(MainProcess pid=19) INFO 12-22 05:58:01 [app][application.py:121] Configuration file watcher started
+(MainProcess pid=19) INFO 12-22 05:58:01 [controller][controller.py:103] Master/standby feature is disabled, running in standalone mode
+(MainProcess pid=19) INFO 12-22 05:58:01 [core][instance_assembler.py:174] InstanceAssembler started.
+(MainProcess pid=19) INFO 12-22 05:58:01 [core][event_pusher.py:119] EventPusher started.
+(MainProcess pid=19) INFO 12-22 05:58:01 [fault_tolerance][fault_manager.py:935] Fault tolerance strategy center started
+(MainProcess pid=19) INFO 12-22 05:58:01 [fault_tolerance][fault_manager.py:196] FaultManager started.
+(MainProcess pid=19) INFO 12-22 05:58:01 [core][instance_manager.py:183] InstanceManager started.
+(MainProcess pid=19) INFO 12-22 05:58:01 [api_server][controller_api.py:548] Starting Controller API server on http://<POD_IP>:1026
+(MainProcess pid=19) INFO 12-22 05:58:01 [api_server][controller_api.py:941] Starting observability API server on http://<POD_IP>:1027
+(MainProcess pid=19) INFO 12-22 05:58:01 [api_server][controller_api.py:160] Observability API started successfully. Host: <POD_IP>, Port: 1027
+(MainProcess pid=19) INFO 12-22 05:58:01 [api_server][controller_api.py:166] ControllerAPI started.
+(MainProcess pid=19) INFO 12-22 05:58:01 [controller][controller.py:110] All modules started
+(MainProcess pid=19) INFO 12-22 05:58:01 [utils][config_runtime.py:28] ================================================================================
+(MainProcess pid=19) INFO 12-22 05:58:01 [utils][config_runtime.py:28]                       Controller Configuration Summary
+(MainProcess pid=19) INFO 12-22 05:58:01 [utils][config_runtime.py:28] ================================================================================
+(MainProcess pid=19) INFO 12-22 05:58:01 [utils][config_runtime.py:28]   Logging Configuration:
+(MainProcess pid=19) INFO 12-22 05:58:01 [utils][config_runtime.py:28]     ├─ Log Level:            INFO
+(MainProcess pid=19) INFO 12-22 05:58:01 [utils][config_runtime.py:28]     ├─ Log File:             /root/ascend/log
+(MainProcess pid=19) INFO 12-22 05:58:01 [utils][config_runtime.py:28]     └─ Log Max Line Length:  8192
+(MainProcess pid=19) INFO 12-22 05:58:01 [utils][config_runtime.py:28]   Network Configuration:
+(MainProcess pid=19) INFO 12-22 05:58:01 [utils][config_runtime.py:28]     ├─ Pod IP:              <POD_IP>
+(MainProcess pid=19) INFO 12-22 05:58:01 [utils][config_runtime.py:28]     ├─ Controller API:      <POD_IP>:1026
+(MainProcess pid=19) INFO 12-22 05:58:01 [utils][config_runtime.py:28]     ├─ Controller API DNS:  mindie-motor-service-vllm-0-controller.dsv41-1017-exp.svc.cluster.local:1026
+(MainProcess pid=19) INFO 12-22 05:58:01 [utils][config_runtime.py:28]     ├─ Etcd TLS:            Disabled
+(MainProcess pid=19) INFO 12-22 05:58:01 [utils][config_runtime.py:28]     ├─ GRPC TLS:            Disabled
+(MainProcess pid=19) INFO 12-22 05:58:01 [utils][config_runtime.py:28]     ├─ Management TLS:      Disabled
+(MainProcess pid=19) INFO 12-22 05:58:01 [utils][config_runtime.py:28]     └─ Observability TLS:   Disabled
+(MainProcess pid=19) INFO 12-22 05:58:01 [utils][config_runtime.py:28]   Daemon:
+(MainProcess pid=19) INFO 12-22 05:58:01 [utils][config_runtime.py:28]     └─ Loop Interval:        5.0 seconds
+(MainProcess pid=19) INFO 12-22 05:58:01 [utils][config_runtime.py:28]   Instance Management:
+(MainProcess pid=19) INFO 12-22 05:58:01 [utils][config_runtime.py:28]     ├─ Assemble Timeout:     600 seconds
+(MainProcess pid=19) INFO 12-22 05:58:01 [utils][config_runtime.py:28]     ├─ Heartbeat Timeout:    10 seconds
+(MainProcess pid=19) INFO 12-22 05:58:01 [utils][config_runtime.py:28]     └─ Expired Timeout:      1200 seconds
+(MainProcess pid=19) INFO 12-22 05:58:01 [utils][config_runtime.py:28]   High Availability:
+(MainProcess pid=19) INFO 12-22 05:58:01 [utils][config_runtime.py:28]     ├─ Advanced RAS:         Enabled
+(MainProcess pid=19) INFO 12-22 05:58:01 [utils][config_runtime.py:28]     │   ├─ Scale P2D:        Disabled
+(MainProcess pid=19) ERROR 12-22 05:58:01 [api_client][rate_limited_logger.py:96] Controller->Coordinator query_status failed. address=mindie-motor-coordinator-mgmt-vllm-0-coordinator.dsv41-1017-exp.svc.cluster.local:1026, error=send request http://mindie-motor-coordinator-mgmt-vllm-0-coordinator.dsv41-1017-exp.svc.cluster.local:1026/readiness error: HTTPConnectionPool(host='mindie-motor-coordinator-mgmt-vllm-0-coordinator.dsv41-1017-exp.svc.cluster.local', port=1026): Max retries exceeded with url: /readiness?status=normal (Caused by NewConnectionError("HTTPConnection(host='mindie-motor-coordinator-mgmt-vllm-0-coordinator.dsv41-1017-exp.svc.cluster.local', port=1026): Failed to establish a new connection: [Errno 111] Connection refused"))
+... [KEY EVENTS] ...
+(MainProcess pid=19) INFO 12-22 06:12:23 [resources][instance.py:884] Instance dsv41-1017-exp-vllm-0-p0(id:1) status updated to InsStatus.ACTIVE
+(MainProcess pid=19) INFO 12-22 06:14:56 [resources][instance.py:884] Instance dsv41-1017-exp-vllm-0-d0(id:2) status updated to InsStatus.ACTIVE
+... [TAIL] ...
+(MainProcess pid=19) INFO 12-22 05:58:29 [fault_tolerance][resource_monitor.py:387] Node node-03 status changed to: NodeStatus.READY
+(MainProcess pid=19) INFO 12-22 05:58:29 [fault_tolerance][resource_manager.py:632] Processing Node status update: node-03 -> NodeStatus.READY
+(MainProcess pid=19) INFO 12-22 05:58:29 [fault_tolerance][resource_manager.py:642] Updated node node-03 node status to NodeStatus.READY
+(MainProcess pid=19) INFO 12-22 05:58:29 [fault_tolerance][resource_monitor.py:536] Fault information changed, processing ConfigMap update
+(MainProcess pid=19) INFO 12-22 05:58:29 [fault_tolerance][resource_monitor.py:536] Fault information changed, processing ConfigMap update
+(MainProcess pid=19) INFO 12-22 05:58:29 [fault_tolerance][resource_manager.py:585] Updated node node-04 with 0 hardware fault infos (preserved node_reboot: False)
+(MainProcess pid=19) INFO 12-22 05:58:29 [fault_tolerance][resource_manager.py:585] Updated node node-03 with 0 hardware fault infos (preserved node_reboot: False)
+(MainProcess pid=19) INFO 12-22 05:58:29 [fault_tolerance][resource_monitor.py:387] Node node-04 status changed to: NodeStatus.READY
+(MainProcess pid=19) INFO 12-22 05:58:29 [fault_tolerance][resource_manager.py:632] Processing Node status update: node-04 -> NodeStatus.READY
+(MainProcess pid=19) INFO 12-22 05:58:29 [fault_tolerance][resource_manager.py:642] Updated node node-04 node status to NodeStatus.READY
+(MainProcess pid=19) ERROR 12-22 05:58:34 [api_client][node_manager_api_client.py:74] Error sending start command to node manager <POD_IP>:1026 for instance dsv41-1017-exp-vllm-0-p0: send request http://<POD_IP>:1026/node-manager/start error: HTTPConnectionPool(host='<POD_IP>', port=1026): Read timed out. (read timeout=5)
+(MainProcess pid=19) ERROR 12-22 05:58:34 [core][instance_assembler.py:1737] Failed to send start command for instance dsv41-1017-exp-vllm-0-p0 to node <POD_IP> (node_rank=0)
+(MainProcess pid=19) ERROR 12-22 05:58:39 [api_client][node_manager_api_client.py:74] Error sending start command to node manager <POD_IP>:1026 for instance dsv41-1017-exp-vllm-0-p0: send request http://<POD_IP>:1026/node-manager/start error: HTTPConnectionPool(host='<POD_IP>', port=1026): Read timed out. (read timeout=5)
+(MainProcess pid=19) ERROR 12-22 05:58:39 [core][instance_assembler.py:1737] Failed to send start command for instance dsv41-1017-exp-vllm-0-p0 to node <POD_IP> (node_rank=1)
+(MainProcess pid=19) WARNING 12-22 05:58:39 [core][instance_assembler.py:1615] Failed to send start command to instance dsv41-1017-exp-vllm-0-p0 with (1/3) times.
+(MainProcess pid=19) INFO 12-22 05:58:39 [core][instance_assembler.py:1792] Checking D2D for role=decode section=motor_engine_decode_config config=/usr/local/Ascend/pyMotor/conf/user_config.json
+(MainProcess pid=19) INFO 12-22 05:58:39 [config][resolver.py:236] get_d2d_config: model_loader_extra_config not found in engine_config
+(MainProcess pid=19) INFO 12-22 05:58:39 [core][instance_assembler.py:1797] D2D not enabled for role decode: model_loader_extra_config not found or invalid
+(MainProcess pid=19) ERROR 12-22 05:58:44 [api_client][node_manager_api_client.py:74] Error sending start command to node manager <POD_IP>:1026 for instance dsv41-1017-exp-vllm-0-d0: send request http://<POD_IP>:1026/node-manager/start error: HTTPConnectionPool(host='<POD_IP>', port=1026): Read timed out. (read timeout=5)
+(MainProcess pid=19) ERROR 12-22 05:58:44 [core][instance_assembler.py:1737] Failed to send start command for instance dsv41-1017-exp-vllm-0-d0 to node <POD_IP> (node_rank=0)
+(MainProcess pid=19) ERROR 12-22 05:58:49 [api_client][node_manager_api_client.py:74] Error sending start command to node manager <POD_IP>:1026 for instance dsv41-1017-exp-vllm-0-d0: send request http://<POD_IP>:1026/node-manager/start error: HTTPConnectionPool(host='<POD_IP>', port=1026): Read timed out. (read timeout=5)
+(MainProcess pid=19) ERROR 12-22 05:58:49 [core][instance_assembler.py:1737] Failed to send start command for instance dsv41-1017-exp-vllm-0-d0 to node <POD_IP> (node_rank=4)
+(MainProcess pid=19) WARNING 12-22 05:58:49 [core][instance_assembler.py:1615] Failed to send start command to instance dsv41-1017-exp-vllm-0-d0 with (1/3) times.
+(MainProcess pid=19) INFO 12-22 05:58:59 [core][instance_assembler.py:1868] Instance dsv41-1017-exp-vllm-0-p0 is already assembled!
+(MainProcess pid=19) INFO 12-22 05:58:59 [core][instance_assembler.py:1868] Instance dsv41-1017-exp-vllm-0-d0 is already assembled!
+(MainProcess pid=19) INFO 12-22 05:59:19 [core][instance_assembler.py:1784] D2D for role prefill: using cached value False
+(MainProcess pid=19) ERROR 12-22 05:59:19 [api_client][node_manager_api_client.py:74] Error sending start command to node manager <POD_IP>:1026 for instance dsv41-1017-exp-vllm-0-p0: http response error 500, {"detail":"Failed to start native engine"}
+(MainProcess pid=19) ERROR 12-22 05:59:19 [core][instance_assembler.py:1737] Failed to send start command for instance dsv41-1017-exp-vllm-0-p0 to node <POD_IP> (node_rank=0)
+(MainProcess pid=19) ERROR 12-22 05:59:19 [api_client][node_manager_api_client.py:74] Error sending start command to node manager <POD_IP>:1026 for instance dsv41-1017-exp-vllm-0-p0: http response error 500, {"detail":"Failed to start native engine"}
+(MainProcess pid=19) ERROR 12-22 05:59:19 [core][instance_assembler.py:1737] Failed to send start command for instance dsv41-1017-exp-vllm-0-p0 to node <POD_IP> (node_rank=1)
+(MainProcess pid=19) WARNING 12-22 05:59:19 [core][instance_assembler.py:1615] Failed to send start command to instance dsv41-1017-exp-vllm-0-p0 with (2/3) times.
+(MainProcess pid=19) INFO 12-22 05:59:19 [core][instance_assembler.py:1784] D2D for role decode: using cached value False
+(MainProcess pid=19) ERROR 12-22 05:59:19 [api_client][node_manager_api_client.py:74] Error sending start command to node manager <POD_IP>:1026 for instance dsv41-1017-exp-vllm-0-d0: http response error 500, {"detail":"Failed to start native engine"}
+(MainProcess pid=19) ERROR 12-22 05:59:19 [core][instance_assembler.py:1737] Failed to send start command for instance dsv41-1017-exp-vllm-0-d0 to node <POD_IP> (node_rank=0)
+(MainProcess pid=19) ERROR 12-22 05:59:19 [api_client][node_manager_api_client.py:74] Error sending start command to node manager <POD_IP>:1026 for instance dsv41-1017-exp-vllm-0-d0: http response error 500, {"detail":"Failed to start native engine"}
+(MainProcess pid=19) ERROR 12-22 05:59:19 [core][instance_assembler.py:1737] Failed to send start command for instance dsv41-1017-exp-vllm-0-d0 to node <POD_IP> (node_rank=4)
+(MainProcess pid=19) WARNING 12-22 05:59:19 [core][instance_assembler.py:1615] Failed to send start command to instance dsv41-1017-exp-vllm-0-d0 with (2/3) times.
+(MainProcess pid=19) INFO 12-22 05:59:29 [core][instance_assembler.py:1868] Instance dsv41-1017-exp-vllm-0-p0 is already assembled!
+(MainProcess pid=19) INFO 12-22 05:59:29 [core][instance_assembler.py:1868] Instance dsv41-1017-exp-vllm-0-d0 is already assembled!
+(MainProcess pid=19) INFO 12-22 05:59:49 [core][instance_assembler.py:1784] D2D for role prefill: using cached value False
+(MainProcess pid=19) ERROR 12-22 05:59:49 [api_client][node_manager_api_client.py:74] Error sending start command to node manager <POD_IP>:1026 for instance dsv41-1017-exp-vllm-0-p0: http response error 500, {"detail":"Failed to start native engine"}
+(MainProcess pid=19) ERROR 12-22 05:59:49 [core][instance_assembler.py:1737] Failed to send start command for instance dsv41-1017-exp-vllm-0-p0 to node <POD_IP> (node_rank=0)
+(MainProcess pid=19) ERROR 12-22 05:59:49 [api_client][node_manager_api_client.py:74] Error sending start command to node manager <POD_IP>:1026 for instance dsv41-1017-exp-vllm-0-p0: http response error 500, {"detail":"Failed to start native engine"}
+(MainProcess pid=19) ERROR 12-22 05:59:49 [core][instance_assembler.py:1737] Failed to send start command for instance dsv41-1017-exp-vllm-0-p0 to node <POD_IP> (node_rank=1)
+(MainProcess pid=19) ERROR 12-22 05:59:49 [core][instance_assembler.py:1625] Failed to send start command to instance dsv41-1017-exp-vllm-0-p0 with (3/3) times, abort it.
+(MainProcess pid=19) INFO 12-22 05:59:49 [core][instance_assembler.py:1784] D2D for role decode: using cached value False
+(MainProcess pid=19) ERROR 12-22 05:59:49 [api_client][node_manager_api_client.py:74] Error sending start command to node manager <POD_IP>:1026 for instance dsv41-1017-exp-vllm-0-d0: http response error 500, {"detail":"Failed to start native engine"}
+(MainProcess pid=19) ERROR 12-22 05:59:49 [core][instance_assembler.py:1737] Failed to send start command for instance dsv41-1017-exp-vllm-0-d0 to node <POD_IP> (node_rank=0)
+(MainProcess pid=19) ERROR 12-22 05:59:49 [api_client][node_manager_api_client.py:74] Error sending start command to node manager <POD_IP>:1026 for instance dsv41-1017-exp-vllm-0-d0: http response error 500, {"detail":"Failed to start native engine"}
+(MainProcess pid=19) ERROR 12-22 05:59:49 [core][instance_assembler.py:1737] Failed to send start command for instance dsv41-1017-exp-vllm-0-d0 to node <POD_IP> (node_rank=4)
+(MainProcess pid=19) ERROR 12-22 05:59:49 [core][instance_assembler.py:1625] Failed to send start command to instance dsv41-1017-exp-vllm-0-d0 with (3/3) times, abort it.
+(MainProcess pid=19) INFO 12-22 06:00:01 [core][event_pusher.py:389] Coordinator is alive but is not ready.
+(MainProcess pid=19) INFO 12-22 06:02:01 [core][event_pusher.py:389] Coordinator is alive but is not ready.
+(MainProcess pid=19) INFO 12-22 06:03:01 [core][event_pusher.py:457] Periodic SET sync triggered (interval=300s)
+(MainProcess pid=19) INFO 12-22 06:04:01 [core][event_pusher.py:389] Coordinator is alive but is not ready.
+(MainProcess pid=19) INFO 12-22 06:06:01 [core][event_pusher.py:389] Coordinator is alive but is not ready.
+(MainProcess pid=19) INFO 12-22 06:08:01 [core][event_pusher.py:389] Coordinator is alive but is not ready.
+(MainProcess pid=19) INFO 12-22 06:08:01 [core][event_pusher.py:457] Periodic SET sync triggered (interval=300s)
+(MainProcess pid=19) INFO 12-22 06:10:01 [core][event_pusher.py:389] Coordinator is alive but is not ready.
+(MainProcess pid=19) INFO 12-22 06:12:01 [core][event_pusher.py:389] Coordinator is alive but is not ready.
+(MainProcess pid=19) INFO 12-22 06:12:23 [resources][instance.py:884] Instance dsv41-1017-exp-vllm-0-p0(id:1) status updated to InsStatus.ACTIVE
+(MainProcess pid=19) INFO 12-22 06:12:23 [core][event_pusher.py:188] Instance ready: dsv41-1017-exp-vllm-0-p0
+(MainProcess pid=19) INFO 12-22 06:12:23 [fault_tolerance][fault_manager.py:293] FaultManager update instance dsv41-1017-exp-vllm-0-p0 with event: ObserverEvent.INSTANCE_READY.
+(MainProcess pid=19) INFO 12-22 06:12:23 [fault_tolerance][fault_manager.py:655] Instance 1 recovery armed at READY with 0 pre-existing hardware fault(s) ignored
+(MainProcess pid=19) INFO 12-22 06:12:23 [fault_tolerance][k8s_client.py:32] Loaded in-cluster Kubernetes config
+(MainProcess pid=19) INFO 12-22 06:12:23 [api_client][coordinator_api_client.py:285] Event pushed type: EventType.ADD, job names: [dsv41-1017-exp-vllm-0-p0], response: None address=<POD_IP>:1026
+(MainProcess pid=19) INFO 12-22 06:13:01 [core][event_pusher.py:457] Periodic SET sync triggered (interval=300s)
+(MainProcess pid=19) INFO 12-22 06:13:01 [api_client][coordinator_api_client.py:285] Event pushed type: EventType.SET, job names: [dsv41-1017-exp-vllm-0-p0], response: None address=<POD_IP>:1026
+(MainProcess pid=19) INFO 12-22 06:14:01 [core][event_pusher.py:389] Coordinator is alive but is not ready.
+(MainProcess pid=19) INFO 12-22 06:14:56 [resources][instance.py:884] Instance dsv41-1017-exp-vllm-0-d0(id:2) status updated to InsStatus.ACTIVE
+(MainProcess pid=19) INFO 12-22 06:14:56 [core][event_pusher.py:188] Instance ready: dsv41-1017-exp-vllm-0-d0
+(MainProcess pid=19) INFO 12-22 06:14:56 [fault_tolerance][fault_manager.py:293] FaultManager update instance dsv41-1017-exp-vllm-0-d0 with event: ObserverEvent.INSTANCE_READY.
+(MainProcess pid=19) INFO 12-22 06:14:56 [fault_tolerance][fault_manager.py:655] Instance 2 recovery armed at READY with 0 pre-existing hardware fault(s) ignored
+(MainProcess pid=19) INFO 12-22 06:14:56 [api_client][coordinator_api_client.py:285] Event pushed type: EventType.ADD, job names: [dsv41-1017-exp-vllm-0-d0], response: None address=<POD_IP>:1026
+(MainProcess pid=19) INFO 12-22 06:18:02 [core][event_pusher.py:457] Periodic SET sync triggered (interval=300s)
+(MainProcess pid=19) INFO 12-22 06:18:02 [api_client][coordinator_api_client.py:285] Event pushed type: EventType.SET, job names: [dsv41-1017-exp-vllm-0-p0, dsv41-1017-exp-vllm-0-d0], response: None address=<POD_IP>:1026
+(MainProcess pid=19) INFO 12-22 06:23:02 [api_client][coordinator_api_client.py:285] Event pushed type: EventType.SET, job names: [dsv41-1017-exp-vllm-0-p0, dsv41-1017-exp-vllm-0-d0], response: None address=<POD_IP>:1026
+(MainProcess pid=19) INFO 12-22 06:28:02 [api_client][coordinator_api_client.py:285] Event pushed type: EventType.SET, job names: [dsv41-1017-exp-vllm-0-p0, dsv41-1017-exp-vllm-0-d0], response: None address=<POD_IP>:1026
+(MainProcess pid=19) INFO 12-22 06:33:02 [api_client][coordinator_api_client.py:285] Event pushed type: EventType.SET, job names: [dsv41-1017-exp-vllm-0-p0, dsv41-1017-exp-vllm-0-d0], response: None address=<POD_IP>:1026
+(MainProcess pid=19) INFO 12-22 06:38:03 [api_client][coordinator_api_client.py:285] Event pushed type: EventType.SET, job names: [dsv41-1017-exp-vllm-0-p0, dsv41-1017-exp-vllm-0-d0], response: None address=<POD_IP>:1026

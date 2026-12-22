@@ -51,8 +51,8 @@
         <div class="featured-card-grid">
           <div>
             <div class="case-meta-row">
-              <span class="case-index-badge">最新交付 · 全新独立页面（零历史冗余）</span>
-              <span class="case-date">4 机 32 卡 800I A2 (910B3) · Exp 1/2 已落盘 · Exp 3 实测中</span>
+              <span class="case-index-badge">最新交付 · 全新独立页面（三组实测已完成）</span>
+              <span class="case-date">4 机 32 卡 800I A2 (910B3) · 全 12 分位实测数据已回填</span>
             </div>
             <h3>DeepSeek-V4.1-Flash 4 机 32 卡 1:1 复刻：原生直拉 vs MindIE-Motor + MemCache vs 纯 HBM KV 亲和实测与配置交付</h3>
             <div class="case-env-pills">
@@ -62,16 +62,16 @@
               <span class="env-pill">AISBench AgentX 256K (c=32, 900s)</span>
             </div>
             <p class="case-summary" style="margin-bottom: 0;">
-              全新极简纯净页面，仅保留本次 4 机 32 卡 1:1 复刻实测的全部核心内容：三组实测对比表与四张可视化柱图（每张均配"主要看什么 + 一句话总结"）、软硬件与模型引擎参数对齐表、两套严格单变量配置默认折叠一键复制，以及完整可复跑的 <code>AISBench --mode agentx_raw</code> 公开 256K 安装与启动命令。
+              与 <code>motor-deploy.html</code> 同款暖羊皮纸风格全新纯净页面，仅保留本次 4 机 32 卡 1:1 复刻实测的全部核心内容：上线收益双栏评估、TTFT 等 7 大指标全 12 分位交互展开、软硬件与模型引擎参数对齐、两套严格单变量配置默认折叠一键复制，以及完整可复跑的 <code>AISBench --mode agentx_raw</code> 256K 启动命令与 <code>results/</code> 脱敏日志索引。
             </p>
           </div>
           <div class="featured-card-right">
-            <div class="featured-card-right-title">已落盘实测亮点（Exp 2 vs Exp 1 零劣化反超）</div>
+            <div class="featured-card-right-title">三组 4 机 32 卡 1:1 实测最终亮点（全程 0 报错）</div>
             <ul class="case-highlights">
-              <li><strong>总吞吐反超 +10.9%：</strong>MindIE-Motor + MemCache 达到 <code>82,906 tok/s</code>（直拉 <code>74,764 tok/s</code>），900s 多完成 62 条长对话请求（970 vs 908，0 报错）。</li>
-              <li><strong>ITL 下降 -17.8% · E2EL 下降 -8.5%：</strong>4-Worker Coordinator 消除单进程 Proxy 转发瓶颈，单用户生成速率提升 <strong>+21.2%</strong>（27.21 vs 22.45 tok/s/user）。</li>
-              <li><strong>严格单变量两套配置：</strong><code>configs/motor_memcache/</code> 与 <code>configs/motor_memcache_kv_affinity/</code> 仅 4 项 KV 亲和 Diff，所有其余参数与文件 100% 字节一致。</li>
-              <li><strong>纯 HBM KV 亲和（Exp 3）：</strong>正在同一 4 机 32 卡集群跑 900s 同规格 AgentX 压测，完成后自动回填并开放全部 <code>results/</code> 原始产物与脱敏日志。</li>
+              <li><strong>Motor + MemCache 零劣化并大幅反超直拉：</strong>总吞吐 <strong>+10.9%</strong>（<code>82,906</code> vs <code>74,764 tok/s</code>）、ITL <strong>-17.8%</strong>、TTST Max <strong>-94.9%</strong>、E2EL <strong>-8.5%</strong>、900s 多完成 62 条请求。</li>
+              <li><strong>纯 HBM KV 亲和（严格仅 4 项 Diff）全面双赢：</strong>Prefill 本地 HBM 命中率由 <code>15.75%</code> 暴涨至 <strong><code>24.29% (+8.54 pp / 相对 +54.2%)</code></strong>，多命中 +1,009 万本地 Token。</li>
+              <li><strong>TTFT 全线下降并反超原生直拉：</strong>开启亲和后 TTFT Avg 降至 <strong><code>3,561.4 ms</code>（-7.3% vs Exp 2 / -3.5% vs 直拉）</strong>、P50 降至 <strong><code>2,958.7 ms</code>（-10.4% vs Exp 2 / -6.8% vs 直拉）</strong>、P95 下降 <strong>-10.9%</strong>。</li>
+              <li><strong>总吞吐与交互性全场最优：</strong>总吞吐达 <strong><code>83,152 tok/s (+11.2%)</code></strong>、单用户 Prefill 速率 <strong><code>+15.1%</code></strong>、E2EL P99 降至 <code>174.8 s (-15.2%)</code>，完整 <code>results/</code> 日志产物已上传归档。</li>
             </ul>
           </div>
         </div>

@@ -1,0 +1,40 @@
+Current node role: ROLE=kv_conductor
+Starting KV Conductor on 0.0.0.0:13333
+2026-12-22T13:57:59.49102723+08:00  INFO KV conductor starting on 0.0.0.0:13333
+2026-12-22T14:12:23.17801474+08:00  INFO register request instance_id=vllm-prefill-1 dp_rank=0 model=dsv41
+2026-12-22T14:12:23.17805687+08:00  INFO HBM IP indexed for pool auto-attach instance_id=vllm-prefill-1 dp_rank=0 ip=<POD_IP>
+2026-12-22T14:12:23.17810316+08:00  INFO ZMQ subscriber starting endpoint=tcp://<POD_IP>:5557 model_name=dsv41 tenant_id=default backend_id=vllm-prefill-1 dp_rank=0 block_size=128 event_source=Engine
+2026-12-22T14:12:23.17827723+08:00  INFO worker registered instance_id=vllm-prefill-1 dp_rank=0 model=dsv41 tenant=default engine_type=vLLM store_backend=Mooncake num_endpoints=1
+2026-12-22T14:12:23.17925416+08:00  INFO ZMQ subscriber connected endpoint=tcp://<POD_IP>:5557 backend_id=vllm-prefill-1 dp_rank=0
+2026-12-22T14:12:23.17925876+08:00  INFO replay: requested from seq=0 replay_endpoint=tcp://<POD_IP>:6557 backend_id=vllm-prefill-1
+2026-12-22T14:12:23.18640828+08:00  INFO register request instance_id=vllm-prefill-1 dp_rank=1 model=dsv41
+2026-12-22T14:12:23.18642151+08:00  INFO HBM IP indexed for pool auto-attach instance_id=vllm-prefill-1 dp_rank=1 ip=<POD_IP>
+2026-12-22T14:12:23.18642602+08:00  INFO ZMQ subscriber starting endpoint=tcp://<POD_IP>:5558 model_name=dsv41 tenant_id=default backend_id=vllm-prefill-1 dp_rank=1 block_size=128 event_source=Engine
+2026-12-22T14:12:23.18651083+08:00  INFO worker registered instance_id=vllm-prefill-1 dp_rank=1 model=dsv41 tenant=default engine_type=vLLM store_backend=Mooncake num_endpoints=1
+2026-12-22T14:12:23.18681803+08:00  INFO ZMQ subscriber connected endpoint=tcp://<POD_IP>:5558 backend_id=vllm-prefill-1 dp_rank=1
+2026-12-22T14:12:23.21512775+08:00  WARN replay: bad seq len 0 replay_endpoint=tcp://<POD_IP>:6557
+2026-12-22T14:31:59.89644984+08:00  WARN kv_event apply_error backend=vllm: parent block not found backend_id=vllm-prefill-1 dp_rank=0
+... [KEY EVENTS] ...
+2026-12-22T14:12:23.17801474+08:00  INFO register request instance_id=vllm-prefill-1 dp_rank=0 model=dsv41
+2026-12-22T14:12:23.17810316+08:00  INFO ZMQ subscriber starting endpoint=tcp://<POD_IP>:5557 model_name=dsv41 tenant_id=default backend_id=vllm-prefill-1 dp_rank=0 block_size=128 event_source=Engine
+2026-12-22T14:12:23.17925416+08:00  INFO ZMQ subscriber connected endpoint=tcp://<POD_IP>:5557 backend_id=vllm-prefill-1 dp_rank=0
+2026-12-22T14:12:23.18640828+08:00  INFO register request instance_id=vllm-prefill-1 dp_rank=1 model=dsv41
+2026-12-22T14:12:23.18642602+08:00  INFO ZMQ subscriber starting endpoint=tcp://<POD_IP>:5558 model_name=dsv41 tenant_id=default backend_id=vllm-prefill-1 dp_rank=1 block_size=128 event_source=Engine
+2026-12-22T14:12:23.18681803+08:00  INFO ZMQ subscriber connected endpoint=tcp://<POD_IP>:5558 backend_id=vllm-prefill-1 dp_rank=1
+... [TAIL] ...
+Current node role: ROLE=kv_conductor
+Starting KV Conductor on 0.0.0.0:13333
+2026-12-22T13:57:59.49102723+08:00  INFO KV conductor starting on 0.0.0.0:13333
+2026-12-22T14:12:23.17801474+08:00  INFO register request instance_id=vllm-prefill-1 dp_rank=0 model=dsv41
+2026-12-22T14:12:23.17805687+08:00  INFO HBM IP indexed for pool auto-attach instance_id=vllm-prefill-1 dp_rank=0 ip=<POD_IP>
+2026-12-22T14:12:23.17810316+08:00  INFO ZMQ subscriber starting endpoint=tcp://<POD_IP>:5557 model_name=dsv41 tenant_id=default backend_id=vllm-prefill-1 dp_rank=0 block_size=128 event_source=Engine
+2026-12-22T14:12:23.17827723+08:00  INFO worker registered instance_id=vllm-prefill-1 dp_rank=0 model=dsv41 tenant=default engine_type=vLLM store_backend=Mooncake num_endpoints=1
+2026-12-22T14:12:23.17925416+08:00  INFO ZMQ subscriber connected endpoint=tcp://<POD_IP>:5557 backend_id=vllm-prefill-1 dp_rank=0
+2026-12-22T14:12:23.17925876+08:00  INFO replay: requested from seq=0 replay_endpoint=tcp://<POD_IP>:6557 backend_id=vllm-prefill-1
+2026-12-22T14:12:23.18640828+08:00  INFO register request instance_id=vllm-prefill-1 dp_rank=1 model=dsv41
+2026-12-22T14:12:23.18642151+08:00  INFO HBM IP indexed for pool auto-attach instance_id=vllm-prefill-1 dp_rank=1 ip=<POD_IP>
+2026-12-22T14:12:23.18642602+08:00  INFO ZMQ subscriber starting endpoint=tcp://<POD_IP>:5558 model_name=dsv41 tenant_id=default backend_id=vllm-prefill-1 dp_rank=1 block_size=128 event_source=Engine
+2026-12-22T14:12:23.18651083+08:00  INFO worker registered instance_id=vllm-prefill-1 dp_rank=1 model=dsv41 tenant=default engine_type=vLLM store_backend=Mooncake num_endpoints=1
+2026-12-22T14:12:23.18681803+08:00  INFO ZMQ subscriber connected endpoint=tcp://<POD_IP>:5558 backend_id=vllm-prefill-1 dp_rank=1
+2026-12-22T14:12:23.21512775+08:00  WARN replay: bad seq len 0 replay_endpoint=tcp://<POD_IP>:6557
+2026-12-22T14:31:59.89644984+08:00  WARN kv_event apply_error backend=vllm: parent block not found backend_id=vllm-prefill-1 dp_rank=0
