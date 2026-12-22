@@ -179,7 +179,13 @@ elif [ -n "$DATA_JSONL" ] && [ -f "$DATA_JSONL" ]; then
   else
     warn "找到 $DATA_JSONL 但 SHA-256 ($ACTUAL_SHA) 与官方 256K 版本 ($EXPECTED_SHA) 不一致"
   fi
-  TARGET_SPLIT="${DATA_JSON_DIR:-$(dirname "$DATA_JSONL")/../cc-traces-weka-062126-256k-json}"
+  JSONL_PARENT="$(cd "$(dirname "$DATA_JSONL")" && pwd)"
+  if [ "$(basename "$JSONL_PARENT")" = "cc-traces-weka-062126-256k" ]; then
+    DEFAULT_SPLIT="$(dirname "$JSONL_PARENT")/cc-traces-weka-062126-256k-json"
+  else
+    DEFAULT_SPLIT="$JSONL_PARENT/cc-traces-weka-062126-256k-json"
+  fi
+  TARGET_SPLIT="${DATA_JSON_DIR:-$DEFAULT_SPLIT}"
   if [ "$AUTO_FIX" -eq 1 ]; then
     echo "  [AUTO-FIX] 正在把 $DATA_JSONL 无损拆分为 393 个 .json 至 $TARGET_SPLIT ..."
     rm -rf "$TARGET_SPLIT" && mkdir -p "$TARGET_SPLIT"
