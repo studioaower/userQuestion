@@ -3,1179 +3,653 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DeepSeek-V4.1-Flash 4机32卡 800I A2 · MindIE-Motor + MemCache + 纯HBM KV亲和 实测评估与交付</title>
-  <meta name="description" content="4机32卡昇腾800I A2 (910B3) DeepSeek-V4.1-Flash-1017-w8a8 1:1复刻实测：全分位TTFT/ITL/E2EL/TTST深度展开、上线收益评估、模型与压测工具对齐、启动命令与两套严格单变量配置一键复制。" />
+  <title>DeepSeek-V4.1-Flash 4 机 32 卡 800I A2：MindIE-Motor + MemCache + 纯 HBM KV 亲和实测评估与交付手册</title>
+  <meta name="description" content="4机32卡昇腾800I A2 (910B3) DeepSeek-V4.1-Flash-1017-w8a8 1:1复刻全新交付页：上线效果多维评估、TTFT等7大指标全12分位展开、模型参数与AgentX 256K工具配置、一键复制启动命令及两套严格单变量配置。" />
+  <link rel="stylesheet" href="styles.css" />
   <style>
-    :root {
-      --bg: #F8FAFC;
-      --surface: #FFFFFF;
-      --surface-2: #F1F5F9;
-      --surface-code: #0F172A;
-      --text: #0F172A;
-      --text-2: #334155;
-      --text-3: #64748B;
-      --border: #E2E8F0;
-      --border-strong: #CBD5E1;
-      --shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
-      --shadow-md: 0 8px 24px -8px rgba(15, 23, 42, 0.08);
-      --c-exp1: #64748B;
-      --c-exp1-soft: rgba(100, 116, 139, 0.12);
-      --c-exp2: #059669;
-      --c-exp2-soft: rgba(5, 150, 105, 0.12);
-      --c-exp3: #4F46E5;
-      --c-exp3-soft: rgba(79, 70, 229, 0.12);
-      --good-bg: #ECFDF5;
-      --good-fg: #047857;
-      --warn-bg: #FFF7ED;
-      --warn-fg: #C2410C;
-      --neutral-bg: #F1F5F9;
-      --neutral-fg: #475569;
-      --accent: #2563EB;
-      --accent-soft: #EFF6FF;
-      --radius: 14px;
-      --radius-sm: 9px;
-      --mono: "JetBrains Mono", "SF Mono", Consolas, Menlo, Monaco, monospace;
-      --sans: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-    }
-    [data-theme="dark"] {
-      --bg: #0B1120;
-      --surface: #111827;
-      --surface-2: #1E293B;
-      --surface-code: #020617;
-      --text: #F8FAFC;
-      --text-2: #CBD5E1;
-      --text-3: #94A3B8;
-      --border: #1F2937;
-      --border-strong: #334155;
-      --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
-      --shadow-md: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
-      --c-exp1: #94A3B8;
-      --c-exp2: #10B981;
-      --c-exp3: #818CF8;
-      --good-bg: rgba(16, 185, 129, 0.14);
-      --good-fg: #34D399;
-      --warn-bg: rgba(245, 158, 11, 0.14);
-      --warn-fg: #FBBF24;
-      --neutral-bg: rgba(148, 163, 184, 0.14);
-      --neutral-fg: #CBD5E1;
-      --accent: #60A5FA;
-      --accent-soft: rgba(59, 130, 246, 0.14);
-    }
-    * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; font-size: 15px; }
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--text);
-      font-family: var(--sans);
-      line-height: 1.65;
-      -webkit-font-smoothing: antialiased;
-    }
-    a { color: var(--accent); text-decoration: none; }
-    a:hover { text-decoration: underline; }
-    code {
-      font-family: var(--mono);
-      font-size: 0.86em;
-      background: var(--surface-2);
-      color: var(--text);
-      padding: 0.12rem 0.38rem;
-      border-radius: 5px;
-      border: 1px solid var(--border);
-      word-break: break-word;
-    }
-    pre code {
-      background: transparent;
-      border: none;
-      padding: 0;
-      color: #E2E8F0;
-      font-size: 0.82rem;
-      line-height: 1.6;
-      word-break: normal;
-    }
-
-    /* Glass Top Navbar */
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 50;
-      background: color-mix(in srgb, var(--surface) 86%, transparent);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--border);
-    }
-    .topbar-inner {
-      max-width: 1560px;
-      margin: 0 auto;
-      padding: 0.7rem clamp(1rem, 2.5vw, 2rem);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      flex-wrap: wrap;
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 0.6rem;
-      font-weight: 800;
-      font-size: 0.98rem;
-      color: var(--text);
-      letter-spacing: -0.01em;
-    }
-    .brand-mark {
-      width: 10px;
-      height: 10px;
-      border-radius: 999px;
-      background: linear-gradient(135deg, #059669, #4F46E5);
-      box-shadow: 0 0 0 3px var(--c-exp2-soft);
-    }
-    .nav-links {
-      display: flex;
-      align-items: center;
-      gap: 0.35rem;
-      flex-wrap: wrap;
-    }
-    .nav-pill {
-      padding: 0.34rem 0.72rem;
-      border-radius: 8px;
-      font-size: 0.83rem;
-      font-weight: 600;
-      color: var(--text-2);
-      transition: background 0.15s, color 0.15s;
-    }
-    .nav-pill:hover {
-      background: var(--surface-2);
-      color: var(--text);
-      text-decoration: none;
-    }
-    .theme-btn {
-      border: 1px solid var(--border-strong);
-      background: var(--surface);
-      color: var(--text-2);
-      padding: 0.34rem 0.75rem;
-      border-radius: 8px;
-      font-size: 0.82rem;
-      font-weight: 600;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.35rem;
-    }
-    .theme-btn:hover { background: var(--surface-2); color: var(--text); }
-
-    /* Fluid Container: crisp on 1280px laptop AND expansive on 2K/4K monitors */
-    .container {
-      max-width: 1560px;
-      margin: 0 auto;
-      padding: 1.5rem clamp(1rem, 2.5vw, 2rem) 4rem;
-    }
-
-    /* Hero Banner */
-    .hero {
-      background: linear-gradient(135deg, var(--surface) 0%, color-mix(in srgb, var(--accent-soft) 55%, var(--surface)) 100%);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: clamp(1.3rem, 2.6vw, 2.1rem);
-      box-shadow: var(--shadow-md);
-      margin-bottom: 1.75rem;
-    }
-    .hero-tags {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.45rem;
-      margin-bottom: 0.8rem;
-    }
-    .tag {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.22rem 0.62rem;
-      border-radius: 999px;
-      font-size: 0.76rem;
-      font-weight: 700;
-      background: var(--surface);
-      border: 1px solid var(--border-strong);
-      color: var(--text-2);
-      font-family: var(--mono);
-    }
-    .hero h1 {
-      margin: 0 0 0.65rem;
-      font-size: clamp(1.45rem, 2.3vw, 2.05rem);
-      line-height: 1.25;
-      letter-spacing: -0.02em;
-      color: var(--text);
-    }
-    .hero p {
-      margin: 0;
-      color: var(--text-2);
-      max-width: 96ch;
-      font-size: 0.96rem;
-    }
-    .status-strip {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.6rem;
-      margin-top: 1.05rem;
-      padding-top: 0.95rem;
-      border-top: 1px solid var(--border);
-    }
-    .status-dot {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.45rem;
-      padding: 0.28rem 0.72rem;
-      border-radius: 999px;
-      font-size: 0.8rem;
-      font-weight: 600;
-    }
-    .status-dot::before {
-      content: "";
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-    }
-    .dot-done { background: var(--good-bg); color: var(--good-fg); }
-    .dot-done::before { background: var(--good-fg); }
-    .dot-run { background: var(--warn-bg); color: var(--warn-fg); }
-    .dot-run::before { background: var(--warn-fg); }
-
-    /* Section Header */
-    .sec { margin-top: 2.2rem; scroll-margin-top: 4.5rem; }
-    .sec-head {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-      margin-bottom: 1rem;
-    }
-    .sec-kicker {
-      font-family: var(--mono);
-      font-size: 0.75rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--accent);
-      margin-bottom: 0.2rem;
-    }
-    .sec h2 {
-      margin: 0;
-      font-size: clamp(1.18rem, 1.6vw, 1.42rem);
-      letter-spacing: -0.015em;
-    }
-    .sec-sub {
-      margin: 0.25rem 0 0;
-      color: var(--text-3);
-      font-size: 0.88rem;
-    }
-
-    /* Cards & Grids */
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 1.25rem 1.35rem;
-      box-shadow: var(--shadow);
-      min-width: 0;
-    }
-    .grid-2 {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 1.15rem;
-    }
-    .grid-4 {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 1rem;
-    }
-    @media (max-width: 1120px) {
-      .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    }
-    @media (max-width: 960px) {
-      .grid-2 { grid-template-columns: 1fr; }
-    }
-    @media (max-width: 600px) {
-      .grid-4 { grid-template-columns: 1fr; }
-    }
-
-    /* Verdict Scorecard */
-    .verdict-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 1.25rem 1.35rem;
-      box-shadow: var(--shadow);
-      display: flex;
-      flex-direction: column;
-      gap: 0.9rem;
-    }
-    .verdict-card.vc-emerald { border-top: 3px solid var(--c-exp2); }
-    .verdict-card.vc-indigo { border-top: 3px solid var(--c-exp3); }
-    .verdict-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 0.75rem;
-      flex-wrap: wrap;
-    }
-    .verdict-eyebrow {
-      font-size: 0.75rem;
-      font-weight: 700;
-      color: var(--text-3);
-      margin-bottom: 0.15rem;
-    }
-    .verdict-head h3 { margin: 0; font-size: 1.06rem; }
-    .verdict-badge {
-      padding: 0.28rem 0.68rem;
-      border-radius: 8px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      white-space: nowrap;
-    }
-    .vb-good { background: var(--good-bg); color: var(--good-fg); }
-    .vb-blue { background: var(--accent-soft); color: var(--accent); }
-    .vb-warn, .vb-pending { background: var(--warn-bg); color: var(--warn-fg); }
-    .verdict-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.75rem;
-    }
-    @media (max-width: 640px) {
-      .verdict-grid { grid-template-columns: 1fr; }
-    }
-    .v-item {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      padding: 0.72rem 0.85rem;
-    }
-    .v-k { font-size: 0.76rem; font-weight: 700; color: var(--text-3); }
-    .v-v {
-      font-family: var(--mono);
-      font-size: 1.04rem;
-      font-weight: 800;
-      color: var(--text);
-      margin: 0.18rem 0 0.25rem;
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 0.35rem;
-    }
-    .v-d { font-size: 0.8rem; color: var(--text-2); line-height: 1.48; }
-    .verdict-note {
-      background: var(--surface-2);
-      border-radius: var(--radius-sm);
-      padding: 0.72rem 0.9rem;
-      font-size: 0.84rem;
-      color: var(--text-2);
-      line-height: 1.55;
-      margin-top: auto;
-    }
-
-    /* Delta Pills */
-    .delta-pill {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.1rem 0.45rem;
-      border-radius: 6px;
-      font-family: var(--mono);
-      font-size: 0.73rem;
-      font-weight: 700;
-      white-space: nowrap;
-    }
-    .pill-good { background: var(--good-bg); color: var(--good-fg); }
-    .pill-warn { background: var(--warn-bg); color: var(--warn-fg); }
-    .pill-neutral { background: var(--neutral-bg); color: var(--neutral-fg); }
-
-    /* Metric Explorer (Segmented Tabs + Grouped Chart + Full Quantile Table) */
-    .tabs {
+    /* 仅补充与原版暖羊皮纸风格 100% 融为一体的交互式分位切换标签样式 */
+    .q-tab-bar {
       display: flex;
       flex-wrap: wrap;
       gap: 0.42rem;
-      padding: 0.35rem;
-      background: var(--surface-2);
-      border-radius: 11px;
-      border: 1px solid var(--border);
-      margin-bottom: 1rem;
-    }
-    .tab-btn {
-      border: none;
-      background: transparent;
-      color: var(--text-2);
-      font-family: var(--sans);
-      font-size: 0.84rem;
-      font-weight: 700;
-      padding: 0.45rem 0.85rem;
-      border-radius: 8px;
-      cursor: pointer;
-      transition: all 0.15s;
-    }
-    .tab-btn:hover { color: var(--text); background: color-mix(in srgb, var(--surface) 60%, transparent); }
-    .tab-btn.active {
-      background: var(--surface);
-      color: var(--accent);
-      box-shadow: var(--shadow);
-    }
-    .guide-strip {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.8rem;
-      margin-bottom: 1rem;
-    }
-    @media (max-width: 900px) { .guide-strip { grid-template-columns: 1fr; } }
-    .guide-box {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-left: 3px solid var(--accent);
-      border-radius: 8px;
-      padding: 0.65rem 0.85rem;
-      font-size: 0.84rem;
-      color: var(--text-2);
-    }
-    .guide-box.summary-box {
-      border-left-color: var(--c-exp2);
-      background: color-mix(in srgb, var(--good-bg) 42%, var(--surface));
-    }
-    .guide-box strong { color: var(--text); }
-
-    .legend-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.7rem 1.25rem;
-      font-size: 0.82rem;
-      font-weight: 600;
-      color: var(--text-2);
-      margin-bottom: 0.85rem;
-    }
-    .leg-item { display: inline-flex; align-items: center; gap: 0.4rem; }
-    .leg-dot { width: 10px; height: 10px; border-radius: 3px; }
-
-    /* Multi-Percentile Grouped Vertical Bar Chart (Pure Responsive Flex/SVG-feel) */
-    .q-chart {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
-      gap: 0.65rem;
-      padding: 0.9rem 0.8rem 0.75rem;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      margin-bottom: 1.15rem;
-    }
-    .q-col {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 0.4rem;
-      padding: 0.45rem 0.35rem;
-      border-radius: 8px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-    }
-    .q-col.q-highlight {
-      border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-      background: color-mix(in srgb, var(--accent-soft) 32%, var(--surface));
-    }
-    .q-bars {
-      height: 130px;
-      width: 100%;
-      display: flex;
-      align-items: flex-end;
-      justify-content: center;
-      gap: 5px;
-      padding-top: 16px;
-    }
-    .q-bar-wrap {
-      flex: 1;
-      max-width: 24px;
-      height: 100%;
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-end;
-      align-items: center;
-    }
-    .q-bar {
-      width: 100%;
-      border-radius: 4px 4px 2px 2px;
-      min-height: 4px;
-      transition: height 0.25s ease;
-    }
-    .q-bar.b1 { background: var(--c-exp1); }
-    .q-bar.b2 { background: var(--c-exp2); }
-    .q-bar.b3 { background: var(--c-exp3); }
-    .q-bar.bp {
-      background: repeating-linear-gradient(-45deg, rgba(148,163,184,.22), rgba(148,163,184,.22) 4px, transparent 4px, transparent 8px);
-      border: 1px dashed var(--border-strong);
-    }
-    .q-label {
-      font-family: var(--mono);
-      font-size: 0.76rem;
-      font-weight: 800;
-      color: var(--text);
-    }
-    .q-vals {
-      font-family: var(--mono);
-      font-size: 0.69rem;
-      color: var(--text-2);
-      text-align: center;
-      line-height: 1.38;
-      width: 100%;
-    }
-    .q-vals span { display: block; white-space: nowrap; }
-
-    /* Clean Zero-Horizontal-Scroll Tables */
-    .tbl-wrap {
-      width: 100%;
-      border: 1px solid var(--border);
-      border-radius: 11px;
-      overflow: hidden;
-      background: var(--surface);
-    }
-    table.tbl {
-      width: 100%;
-      border-collapse: collapse;
-      table-layout: fixed;
-      font-size: 0.85rem;
-    }
-    table.tbl th, table.tbl td {
-      padding: 0.62rem 0.78rem;
-      text-align: left;
-      border-bottom: 1px solid var(--border);
-      vertical-align: top;
-      word-break: break-word;
-      overflow-wrap: anywhere;
-    }
-    table.tbl th {
-      background: var(--surface-2);
-      color: var(--text);
-      font-weight: 700;
-      font-size: 0.8rem;
-    }
-    table.tbl tr:last-child td { border-bottom: none; }
-    table.tbl tr.hl-row td { background: color-mix(in srgb, var(--accent-soft) 40%, var(--surface)); }
-    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; font-weight: 700; }
-    .sub-line { display: block; font-size: 0.75rem; font-weight: 400; color: var(--text-3); margin-top: 0.14rem; }
-    .muted-pending { color: var(--warn-fg); font-weight: 600; font-size: 0.82rem; }
-    @media (max-width: 720px) {
-      .tbl-wrap { overflow-x: auto; }
-      table.tbl { table-layout: auto; font-size: 0.8rem; }
-    }
-
-    /* Horizontal Compare Bars & Stacked Cache Bars */
-    .hbar-item { margin-bottom: 0.72rem; }
-    .hbar-item:last-child { margin-bottom: 0; }
-    .hbar-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 0.5rem;
-      font-size: 0.83rem;
-      margin-bottom: 0.25rem;
-    }
-    .hbar-track {
-      height: 22px;
-      width: 100%;
-      background: var(--surface-2);
-      border-radius: 7px;
-      overflow: hidden;
-      border: 1px solid var(--border);
-    }
-    .hbar-fill {
-      height: 100%;
-      border-radius: 6px;
-      display: flex;
-      align-items: center;
-      padding: 0 0.55rem;
-      font-family: var(--mono);
-      font-size: 0.74rem;
-      font-weight: 700;
-      color: #FFFFFF;
-      white-space: nowrap;
-      overflow: hidden;
-    }
-    .fill-1 { background: var(--c-exp1); }
-    .fill-2 { background: var(--c-exp2); }
-    .fill-3 { background: var(--c-exp3); }
-    .fill-p {
-      background: repeating-linear-gradient(-45deg, rgba(148,163,184,.25), rgba(148,163,184,.25) 7px, transparent 7px, transparent 14px);
-      color: var(--text-2);
-    }
-
-    .stack-row { margin-bottom: 0.8rem; }
-    .stack-row:last-child { margin-bottom: 0; }
-    .stack-head {
-      display: flex;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 0.3rem;
-      font-size: 0.82rem;
-      margin-bottom: 0.28rem;
-    }
-    .mono-dim { font-family: var(--mono); font-size: 0.76rem; color: var(--text-3); }
-    .mono-val { font-family: var(--mono); font-size: 0.79rem; color: var(--text-2); }
-    .stack-track {
-      display: flex;
-      height: 28px;
-      width: 100%;
-      border-radius: 7px;
-      overflow: hidden;
-      border: 1px solid var(--border);
-    }
-    .stack-seg {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 0.72rem;
-      font-weight: 700;
-      color: #FFFFFF;
-      white-space: nowrap;
-      overflow: hidden;
-      padding: 0 0.35rem;
-    }
-    .seg-hbm { background: #059669; }
-    .seg-ext { background: #D97706; }
-    .seg-recomp { background: #DC2626; }
-    .seg-pending { background: var(--surface-2); color: var(--text-3); }
-
-    /* Parameter Key-Value Spec Cards */
-    .spec-list {
-      display: grid;
-      grid-template-columns: 155px minmax(0, 1fr);
-      gap: 0.45rem 0.75rem;
-      font-size: 0.84rem;
-    }
-    @media (max-width: 600px) { .spec-list { grid-template-columns: 1fr; } }
-    .spec-k { font-weight: 700; color: var(--text-3); }
-    .spec-v { color: var(--text); word-break: break-word; }
-
-    /* Code Blocks & Copy Buttons */
-    .code-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      overflow: hidden;
-      margin-top: 0.85rem;
-      box-shadow: var(--shadow);
-    }
-    .code-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-      padding: 0.62rem 0.95rem;
-      background: var(--surface-2);
-      border-bottom: 1px solid var(--border);
-      font-size: 0.84rem;
-      font-weight: 700;
-      color: var(--text);
-    }
-    .code-card pre {
-      margin: 0;
-      padding: 0.95rem 1.05rem;
-      background: var(--surface-code);
-      overflow-x: auto;
-    }
-    .btn-copy {
-      border: 1px solid var(--border-strong);
-      background: var(--surface);
-      color: var(--text);
-      font-family: var(--sans);
-      font-size: 0.78rem;
-      font-weight: 700;
-      padding: 0.3rem 0.7rem;
-      border-radius: 7px;
-      cursor: pointer;
-      transition: all 0.15s;
-    }
-    .btn-copy:hover { border-color: var(--accent); color: var(--accent); }
-    .btn-copy-primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #FFFFFF;
-    }
-    .btn-copy-primary:hover { filter: brightness(1.08); color: #FFFFFF; }
-
-    /* Collapsible Config Drawers */
-    .cfg-drawer {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 0.85rem 1.05rem;
-      margin-top: 0.75rem;
-      box-shadow: var(--shadow);
-    }
-    .cfg-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 0.55rem;
-    }
-    .cfg-drawer details { margin-top: 0.5rem; }
-    .cfg-drawer summary {
-      cursor: pointer;
-      font-size: 0.83rem;
-      font-weight: 700;
-      color: var(--accent);
-      user-select: none;
-    }
-    .cfg-drawer pre {
-      margin: 0.6rem 0 0;
-      padding: 0.9rem 1rem;
-      background: var(--surface-code);
-      border-radius: 9px;
-      overflow-x: auto;
-      max-height: 520px;
-    }
-
-    .callout {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-left: 4px solid #D97706;
+      margin: 0.75rem 0 0.9rem;
+      padding: 0.42rem;
+      background: var(--bg-muted);
+      border: 1px solid var(--border-color);
       border-radius: 10px;
-      padding: 0.9rem 1.05rem;
-      margin-top: 1rem;
-      font-size: 0.86rem;
-      color: var(--text-2);
     }
-    .callout strong { color: var(--text); }
-
-    .footer {
-      margin-top: 3rem;
-      padding-top: 1.25rem;
-      border-top: 1px solid var(--border);
-      display: flex;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 0.6rem;
-      font-size: 0.82rem;
-      color: var(--text-3);
-    }
-    .toast {
-      position: fixed;
-      bottom: 24px;
-      right: 24px;
-      background: #0F172A;
-      color: #F8FAFC;
-      padding: 0.58rem 1rem;
-      border-radius: 9px;
+    .q-tab-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
       font-size: 0.84rem;
-      font-weight: 600;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
-      opacity: 0;
-      transform: translateY(10px);
-      pointer-events: none;
-      transition: opacity 0.2s, transform 0.2s;
-      z-index: 999;
+      font-weight: 700;
+      padding: 0.38rem 0.78rem;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
     }
-    .toast.show { opacity: 1; transform: translateY(0); }
+    .q-tab-btn:hover {
+      color: var(--text-heading);
+      background: var(--bg-subtle);
+    }
+    .q-tab-btn.active {
+      background: var(--bg-card-warm);
+      color: var(--primary);
+      border-color: var(--border-strong);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    }
+    .q-bar-pair {
+      display: grid;
+      grid-template-columns: 74px minmax(0, 1fr);
+      gap: 0.55rem;
+      align-items: center;
+      margin-bottom: 0.52rem;
+    }
+    .q-bar-pair:last-child { margin-bottom: 0; }
+    .q-bar-lbl {
+      font-family: Consolas, "JetBrains Mono", Menlo, monospace;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-heading);
+    }
+    .q-mini-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 0.24rem;
+      min-width: 0;
+    }
+    .q-mini-line {
+      display: grid;
+      grid-template-columns: 38px minmax(0, 1fr) 128px;
+      gap: 0.45rem;
+      align-items: center;
+      font-size: 0.76rem;
+    }
+    @media (max-width: 680px) {
+      .q-bar-pair { grid-template-columns: 1fr; gap: 0.25rem; }
+      .q-mini-line { grid-template-columns: 34px minmax(0, 1fr) 105px; }
+    }
+    .q-mini-tag {
+      font-family: Consolas, "JetBrains Mono", Menlo, monospace;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+    .q-mini-track {
+      height: 14px;
+      background: var(--bg-muted);
+      border: 1px solid var(--border-color);
+      border-radius: 5px;
+      overflow: hidden;
+    }
+    .q-mini-fill {
+      height: 100%;
+      border-radius: 4px;
+    }
+    .q-fill-1 { background: #6B665C; }
+    .q-fill-2 { background: #2E6F4E; }
+    .q-fill-3 { background: #C96442; }
+    .q-fill-p {
+      background: repeating-linear-gradient(-45deg, rgba(154,91,19,0.22), rgba(154,91,19,0.22) 6px, transparent 6px, transparent 12px);
+    }
+    .q-mini-val {
+      font-family: Consolas, "JetBrains Mono", Menlo, monospace;
+      font-weight: 700;
+      color: var(--text-heading);
+      text-align: right;
+      white-space: nowrap;
+    }
   </style>
 </head>
 <body>
-  <!-- Sticky Top Nav -->
-  <nav class="topbar" aria-label="主导航">
-    <div class="topbar-inner">
-      <div class="brand">
-        <span class="brand-mark"></span>
-        <span>DeepSeek-V4.1-Flash · 4机32卡实测交付页</span>
-      </div>
-      <div class="nav-links">
-        <a href="#sec-verdict" class="nav-pill">上线评估</a>
-        <a href="#sec-quantiles" class="nav-pill">全分位展开</a>
-        <a href="#sec-overview" class="nav-pill">三组总表</a>
-        <a href="#sec-align" class="nav-pill">模型与工具对齐</a>
-        <a href="#sec-commands" class="nav-pill">启动命令</a>
-        <a href="#sec-configs" class="nav-pill">两套配置</a>
-        <a href="#sec-artifacts" class="nav-pill">日志产物</a>
-        <a href="index.html" class="nav-pill">站点首页</a>
-        <button id="themeToggle" class="theme-btn" type="button">🌙 深色</button>
+  <!-- 跨案例全局顶部切换导航（与原站完全一致） -->
+  <nav class="site-topbar" aria-label="案例总导航">
+    <div class="site-topbar-inner">
+      <a href="index.html" class="site-brand">
+        <span class="site-brand-dot"></span>
+        <span>MindIE-Motor 实战排障与实测交付手册库</span>
+      </a>
+      <div class="site-nav-links">
+        <a href="dsv41-kv-affinity.html" class="site-nav-pill current">4 机 32 卡实测交付（全新）</a>
+        <a href="index.html" class="site-nav-pill">案例总览</a>
+        <a href="https://github.com/studioaower/userQuestion/tree/main/configs" target="_blank" rel="noopener" class="site-nav-pill">GitHub 两套配置 ↗</a>
+        <a href="https://github.com/studioaower/userQuestion/tree/main/results" target="_blank" rel="noopener" class="site-nav-pill">实测产物与日志 ↗</a>
       </div>
     </div>
   </nav>
 
-  <main class="container">
-    <!-- Hero -->
-    <header class="hero">
-      <div class="hero-tags">
-        <span class="tag">4 机 32 卡 Atlas 800I A2 (910B3 64GB)</span>
-        <span class="tag">Eco-Tech/DeepSeek-V4.1-Flash-1017-w8a8</span>
-        <span class="tag">vllm-ascend:v0.30.0 + libjemalloc2</span>
-        <span class="tag">MindIE-Motor RBG v0.8.0</span>
-        <span class="tag">AISBench AgentX 256K · c=32 · 900s</span>
-      </div>
-      <h1>DeepSeek-V4.1-Flash 4 机 32 卡 1:1 复刻实测评估、参数对齐与严格单变量配置交付</h1>
-      <p>
-        本页为全新独立交付站点，去除所有旧历史内容，仅聚焦本次 4 机 32 卡同环境冷启动三组严格对照实验：涵盖<strong>「上了之后是否变好」多维度评估</strong>、<strong>TTFT / ITL / E2EL / TTST / TTFOT / 吞吐全 12 分位展开</strong>、完整可见的<strong>模型参数 / 压测工具配置 / 一键复制启动命令</strong>，以及<strong>仅 2 套严格单变量正式配置</strong>与原始日志产物归档。
-      </p>
-      <div class="status-strip">
-        <span class="status-dot dot-done">Exp 1 原生 Docker 直拉 + Standalone MemCache：已完成（908 req / 0 报错）</span>
-        <span class="status-dot dot-done">Exp 2 MindIE-Motor + MemCache 池化：已完成（970 req / 0 报错）</span>
-        <span class="status-dot dot-run">Exp 3 纯 HBM KV 亲和：4 机 32 卡 900s 压测运行中</span>
-      </div>
-    </header>
+  <!-- 移动端顶部栏（精确复用 app.js 的 menuBtn / themeBtnMobile） -->
+  <header class="mobile-topbar">
+    <button id="menuBtn" class="icon-btn" type="button" aria-label="打开章节导航">☰ 章节目录</button>
+    <span class="mobile-topbar-title">4 机 32 卡实测与配置交付</span>
+    <button id="themeBtnMobile" class="icon-btn" type="button" aria-label="切换深浅色主题">🌙</button>
+  </header>
 
-    <!-- ================================================================ -->
-    <!-- 1. 多维度上线评估：上了之后变好了吗？ -->
-    <!-- ================================================================ -->
-    <section id="sec-verdict" class="sec">
-      <div class="sec-head">
-        <div>
-          <div class="sec-kicker">01 · Executive Verdict</div>
-          <h2>上了之后变好了吗？多维度客观评估计分卡</h2>
-          <p class="sec-sub">不单看单一平均值：同步评估吞吐、全分位首字延迟（TTFT）、流式吐字（ITL / TTST / TTFOT）、端到端耗时（E2EL）与二级前缀命中率。</p>
+  <div class="page-container app-shell">
+    <!-- 左侧固定章节目录（原版暖羊皮纸风格） -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <span class="doc-badge">4 机 32 卡 1:1 实测交付手册</span>
+        <h1 class="sidebar-title">DeepSeek-V4.1-Flash<br />Motor + KV 亲和实测</h1>
+        <p class="sidebar-meta">Atlas 800I A2 (910B3) · vLLM-Ascend 0.30.0</p>
+      </div>
+
+      <nav class="nav-steps" aria-label="文档章节导航">
+        <a href="#ch-1" class="nav-link active" data-target="ch-1">
+          <span class="step-num">第一章</span>
+          <span class="step-label">上线评估：变好了吗？三组总表与吞吐/缓存图解</span>
+        </a>
+        <a href="#ch-2" class="nav-link" data-target="ch-2">
+          <span class="step-num">第二章</span>
+          <span class="step-label">全分位展开：TTFT / ITL / E2EL / TTST 全 12 分位</span>
+        </a>
+        <a href="#ch-3" class="nav-link" data-target="ch-3">
+          <span class="step-num">第三章</span>
+          <span class="step-label">对齐清单：模型引擎参数、压测工具与 256K 数据集</span>
+        </a>
+        <a href="#ch-4" class="nav-link" data-target="ch-4">
+          <span class="step-num">第四章</span>
+          <span class="step-label">启动命令：安装、无损拆分、部署、900s 压测与采样</span>
+        </a>
+        <a href="#ch-5" class="nav-link" data-target="ch-5">
+          <span class="step-num">第五章</span>
+          <span class="step-label">正式配置：仅 2 套严格单变量配置（折叠一键复制）</span>
+        </a>
+        <a href="#ch-6" class="nav-link" data-target="ch-6">
+          <span class="step-num">第六章</span>
+          <span class="step-label">零劣化要点 &amp; GitHub 全量原始产物与脱敏日志</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <button id="themeBtn" class="theme-switch-btn" type="button">
+          <span id="themeIcon">🌙</span>
+          <span id="themeText">切换深色模式</span>
+        </button>
+      </div>
+    </aside>
+
+    <div id="sidebarMask" class="sidebar-mask"></div>
+
+    <!-- 右侧主文档 -->
+    <main class="doc-main main-content">
+      <header class="doc-hero">
+        <div class="doc-hero-top">
+          <span class="scene-pill">全新独立交付手册 · 4 机 32 卡 800I A2 (910B3) · Exp 1 (908 req) 与 Exp 2 (970 req) 已 0 报错落盘 · Exp 3 正在 4 机 32 卡稳态 900s Profiling 中</span>
         </div>
-      </div>
+        <h2 class="doc-title">DeepSeek-V4.1-Flash 4 机 32 卡 1:1 复刻：原生直拉 vs MindIE-Motor + MemCache vs 纯 HBM KV 亲和实测评估与交付</h2>
+        <p class="doc-intro">
+          本页面仅保留<strong>本次 4 机 32 卡 800I A2 1:1 同环境冷启动实测</strong>的全部核心交付内容（已去除所有旧历史章节与旧缩比数据）：涵盖<strong>「上了之后到底变好了没有」多维度客观评估</strong>、<strong>TTFT / ITL / E2EL / TTST / TTFOT / 吞吐全 12 分位交互展开</strong>、完整的<strong>模型引擎参数与 AISBench AgentX 256K 工具配置对齐</strong>、可直接复制复跑的<strong>全链路启动命令</strong>，以及<strong>仅 2 套严格单变量正式配置</strong>与原始日志产物链接。
+        </p>
+      </header>
 
-      <div class="grid-2">
-        <!-- Verdict 1: Exp 2 vs Exp 1 -->
-        <article class="verdict-card vc-emerald">
-          <div class="verdict-head">
-            <div>
-              <div class="verdict-eyebrow">评估 1 · 零劣化验证（Exp 2 vs Exp 1：Motor+MemCache vs 原生直拉）</div>
-              <h3>从原生 Docker 直拉切到 MindIE-Motor + MemCache，变好了吗？</h3>
+      <!-- ================================================================= -->
+      <!-- 第一章：上了之后变好了吗？三组总表 + 吞吐/缓存可视化 -->
+      <!-- ================================================================= -->
+      <section id="ch-1" class="doc-section">
+        <div class="step-heading">
+          <span class="step-tag">第一章 · 上线收益综合评估与三组全景实测对比</span>
+          <h3>上了之后到底有没有变好？逐维客观评估、三组全景验收表与吞吐/缓存双图解</h3>
+        </div>
+
+        <!-- 1.1 双栏上线评估卡（复用原版 .kva-math-compare + .kva-math-card） -->
+        <div class="context-card">
+          <div class="context-kicker">上线评估 1 / 3 · 不只看单一平均值，逐维客观判定收益与权衡</div>
+          <h4>1.1 两步演进客观评估：「直拉 → Motor + MemCache」与「Motor + MemCache → 叠加纯 HBM KV 亲和」</h4>
+
+          <div class="kva-math-compare">
+            <!-- 评估 1：Exp 2 vs Exp 1 -->
+            <div class="kva-math-card">
+              <div class="kva-math-card-head">
+                <strong>评估 1 · 从「原生 Docker 直拉」切到「MindIE-Motor + MemCache」（Exp 2 vs Exp 1）</strong>
+                <span style="font-size:0.84rem;color:var(--ok, #2E6F4E);font-weight:700;">✅ 评估结论：整体明显变好，零劣化达成，推荐上线</span>
+              </div>
+              <div class="kva-math-step">
+                <strong>① 吞吐与处理规模全面反超：</strong>总吞吐 <code>82,906 tok/s</code> <strong style="color:var(--ok, #2E6F4E)">(+10.9%)</strong>（直拉 <code>74,764</code>），输出吞吐 <code>606.3 tok/s</code> <strong style="color:var(--ok, #2E6F4E)">(+19.2%)</strong>，900s 多完成 <code>62</code> 条长对话请求（<code>970</code> vs <code>908</code>，<code>0.00%</code> 报错）。
+              </div>
+              <div class="kva-math-step">
+                <strong>② 流式生成与 P→D 衔接大幅变好：</strong>ITL 从 P1 到 Max 全 12 分位全面下降（Avg <code>37.91 ms</code> vs <code>46.14 ms</code>，<strong>-17.8%</strong>），单用户生成速率提升 <strong>+21.2%</strong>；TTST Avg 下降 <strong>-33.4%</strong>、Max 尖刺由 <code>2,355 ms</code> 骤降至 <code>120 ms</code>（<strong>-94.9%</strong>）；TTFOT 下降 <strong>-13.2%</strong>，E2EL 下降 <strong>-8.5%</strong>（P50 <strong>-10.4%</strong>）。
+              </div>
+              <div class="kva-math-step">
+                <strong>③ TTFT 全分位客观双面评估：</strong><code>Min (-26.5%)</code>、<code>P5 (-1.0%)</code>、<code>P10 (-1.3%)</code>、<code>P75 (-0.1%)</code>、<code>P90 (-5.2%)</code>、<code>Max (-6.3%)</code> 均持平或优于直拉；诚实标明 <code>Avg (+4.1%)</code>、<code>P95 (+13.0%)</code>、<code>P99 (+16.8%)</code> 略高。
+              </div>
+              <div class="kva-math-step" style="margin-bottom:0;">
+                <strong>④ 为什么 TTFT P95/P99 略涨仍属“明显变好”？</strong>多轮闭环回放中，Decode 提速 21% 让 32 并发会话更快进入更深更长的轮次：Exp 2 总输入多处理 <strong>+9.6%</strong>（<code>76.54M</code> vs <code>69.80M</code>）、均输入更长 <strong>+2.6%</strong>、瞬时 Prefill 并发 P99 升至 <code>25</code>（直拉 <code>17</code>），而在更高压力下 Motor 有效 Prefill 吞吐仍反超 <strong>+10.8%</strong>、二级缓存覆盖率 <strong>88.8% vs 88.5%</strong> 略优。
+              </div>
             </div>
-            <span class="verdict-badge vb-good">✅ 整体明显变好，推荐上线</span>
+
+            <!-- 评估 2：Exp 3 vs Exp 2 -->
+            
+      <div class="kva-math-card">
+        <div class="kva-math-card-head">
+          <strong>评估 2 · 开启「纯 HBM KV 亲和」（Exp 3 vs Exp 2，严格单变量）</strong>
+          <span style="font-size:0.84rem;color:var(--warn, #9A5B13);font-weight:700;">⏳ 4 机 32 卡 900s 正式实测进行中（完成后自动回填结论）</span>
+        </div>
+        <div class="kva-math-step">
+          <strong>① 发压前实机探针 100% 通过：</strong>8/8 Pod Running（含 <code>vllm-kv-conductor-0</code> 与 <code>vllm-render</code> Rust 边车），Prefill ZMQ <code>5557/5558/6557/6558</code> 监听正常，<code>kv-conductor /workers</code> 双 DP 注册成功，MetaService 同样注册 <code>32×12 GiB = 384 GiB</code>。
+        </div>
+        <div class="kva-math-step">
+          <strong>② 实机实时亲和路由验证：</strong>预热烟测与 Profiling 实测中，<code>kv-conductor</code> 已实时索引 <code>6,118+</code> HBM 块，Coordinator 持续触发 <code>policy=kv_cache_affinity fast_path=True</code>，多条 57K–111K 长上下文请求实测单机 HBM 匹配率达 <strong><code>97.3%–99.7%</code></strong>。
+        </div>
+        <div class="kva-math-step">
+          <strong>③ 严格单变量边界：</strong><code>env.json</code> 与 <code>mmc-local-inprocess.conf</code> 与 Exp 2 字节级完全一致，<code>user_config.json</code> 经脚本核验<strong>仅 4 项 KV 亲和字段变化</strong>，绝不混改显存或批处理参数。
+        </div>
+        <div class="kva-math-step" style="margin-bottom:0;">
+          <strong>④ 即将回填内容：</strong>900s 压测结束后自动注入 Exp 3 全部 12 分位 TTFT/ITL/E2EL/TTST、真实 Prefill HBM/EXT 命中率变化及明确上线评估结论。
+        </div>
+      </div>
           </div>
-          <div class="verdict-grid">
-            <div class="v-item">
-              <div class="v-k">总吞吐 &amp; 输出吞吐</div>
-              <div class="v-v">82,906 tok/s <span class="delta-pill pill-good">+10.9%</span></div>
-              <div class="v-d">输出吞吐提升 <strong>+19.2%</strong>（606.3 vs 508.7 tok/s），900s 多完成 62 条请求（970 vs 908），0 报错。</div>
+        </div>
+
+        <!-- 1.2 三组全景验收总表 -->
+        <div class="context-card">
+          <div class="context-kicker">上线评估 2 / 3 · 三组 4 机 32 卡同环境冷启动全景验收总表</div>
+          <h4>1.2 三组正式实测核心指标总表（同一 4 机 32 卡 · 同一 727.8 GiB 权重 · 同一 900s AgentX 256K 压测）</h4>
+          <p>
+            每组实验前均在全部 4 台业务节点释放进程（<code>0/32</code> 卡空闲）并执行 <code>sync &amp;&amp; echo 3 &gt; /proc/sys/vm/drop_caches</code>（可用内存约 <code>1.9 TiB</code>），保证零跨组缓存串味：
+          </p>
+
+          <div class="compare-table-wrap ab-table-wrap">
+            <table class="clean-table mono-table">
+              <thead>
+                <tr>
+                  <th style="width: 22%">核心验收指标</th>
+                  <th style="width: 25%">Exp 1 · 原生 Docker 直拉 + Standalone MemCache<span class="cell-sub">1:1 客户直拉脚本（基线）</span></th>
+                  <th style="width: 27%">Exp 2 · MindIE-Motor + MemCache 池化<span class="cell-sub"><code>configs/motor_memcache/</code></span></th>
+                  <th style="width: 26%">Exp 3 · MindIE-Motor + MemCache + 纯 HBM KV 亲和<span class="cell-sub"><code>configs/motor_memcache_kv_affinity/</code></span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>完成请求 / 报错率</strong><span class="cell-sub">900s 压测窗口（c=32）</span></td>
+                  <td><strong>908</strong> req / 0.00%<span class="cell-sub">实跑 923.6s · 0.97 req/s</span></td>
+                  <td><strong>970</strong> req <strong style="color:var(--ok, #2E6F4E)">(+6.8%)</strong> / 0.00%<span class="cell-sub">实跑 925.2s · 1.04 req/s</span></td>
+                  <td><span style="color:var(--warn, #9A5B13);font-weight:600;">⏳ 实测进行中</span></td>
+                </tr>
+                <tr class="highlight-tr">
+                  <td><strong>总吞吐 / 输入 / 输出</strong><span class="cell-sub">tok/s（越高越好）</span></td>
+                  <td><strong>74,764</strong> tok/s<span class="cell-sub">输入 74,255 · 输出 508.7</span></td>
+                  <td><strong>82,906</strong> tok/s <strong style="color:var(--ok, #2E6F4E)">(+10.9%)</strong><span class="cell-sub">输入 82,300 (+10.8%) · 输出 606.3 (+19.2%)</span></td>
+                  <td><span style="color:var(--warn, #9A5B13);font-weight:600;">⏳ 实测进行中</span></td>
+                </tr>
+                <tr class="highlight-tr">
+                  <td><strong>TTFT (Avg / P50 / P90 / P99)</strong><span class="cell-sub">全 12 分位见第二章</span></td>
+                  <td>Avg <strong>3,689.7</strong> ms<span class="cell-sub">P50 3,173.8 · P90 6,158.3 · P99 12,852.3</span></td>
+                  <td>Avg <strong>3,842.4</strong> ms <strong style="color:var(--err, #B84435)">(+4.1%)</strong><span class="cell-sub">P50 3,302.9 · P90 <strong>5,836.0 (-5.2%)</strong> · P99 15,010.6</span></td>
+                  <td><span style="color:var(--warn, #9A5B13);font-weight:600;">⏳ 实测进行中</span></td>
+                </tr>
+                <tr>
+                  <td><strong>ITL (Avg / P50 / P99)</strong><span class="cell-sub">单用户吐字流畅度</span></td>
+                  <td>Avg <strong>46.14</strong> ms<span class="cell-sub">P50 46.16 · P99 72.06 · 22.45 tok/s</span></td>
+                  <td>Avg <strong>37.91</strong> ms <strong style="color:var(--ok, #2E6F4E)">(-17.8%)</strong><span class="cell-sub">P50 37.17 (-19.5%) · P99 66.83 · 27.21 tok/s (+21.2%)</span></td>
+                  <td><span style="color:var(--warn, #9A5B13);font-weight:600;">⏳ 实测进行中</span></td>
+                </tr>
+                <tr>
+                  <td><strong>TTST (Avg / P99 / Max)</strong><span class="cell-sub">第二 Token / P→D 衔接</span></td>
+                  <td>Avg <strong>76.05</strong> ms<span class="cell-sub">P99 166.1 · Max 2,355.1 ms</span></td>
+                  <td>Avg <strong>50.68</strong> ms <strong style="color:var(--ok, #2E6F4E)">(-33.4%)</strong><span class="cell-sub">P99 103.9 (-37.4%) · Max <strong>119.9 ms (-94.9%)</strong></span></td>
+                  <td><span style="color:var(--warn, #9A5B13);font-weight:600;">⏳ 实测进行中</span></td>
+                </tr>
+                <tr>
+                  <td><strong>E2EL (Avg / P50 / P99)</strong><span class="cell-sub">端到端单请求总耗时</span></td>
+                  <td>Avg <strong>25,962</strong> ms<span class="cell-sub">P50 14,136 · P99 206,182</span></td>
+                  <td>Avg <strong>23,765</strong> ms <strong style="color:var(--ok, #2E6F4E)">(-8.5%)</strong><span class="cell-sub">P50 12,659 (-10.4%) · P99 193,397 (-6.2%)</span></td>
+                  <td><span style="color:var(--warn, #9A5B13);font-weight:600;">⏳ 实测进行中</span></td>
+                </tr>
+                <tr class="highlight-tr">
+                  <td><strong>Prefill 本地 HBM 命中率</strong><span class="cell-sub">P0+P1 <code>/metrics</code> 增量</span></td>
+                  <td><strong>15.04%</strong><span class="cell-sub">P0 14.85% / P1 15.24%</span></td>
+                  <td><strong>15.75%</strong> <strong style="color:var(--ok, #2E6F4E)">(+0.71&nbsp;pp)</strong><span class="cell-sub">P0 17.34% / P1 13.92%</span></td>
+                  <td><span style="color:var(--warn, #9A5B13);font-weight:600;">⏳ 实测进行中</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Prefill 外部 MemCache 命中率</strong><span class="cell-sub">P0+P1 <code>/metrics</code> 增量</span></td>
+                  <td><strong>86.51%</strong><span class="cell-sub">P0 87.04% / P1 85.96%</span></td>
+                  <td><strong>86.65%</strong> <strong style="color:var(--text-muted)">(+0.14&nbsp;pp)</strong><span class="cell-sub">P0 86.73% / P1 86.56%</span></td>
+                  <td><span style="color:var(--warn, #9A5B13);font-weight:600;">⏳ 实测进行中</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 1.3 原版风格 .kva-viz-box 双图解（吞吐对比 + 二级缓存命中分解） -->
+        <div class="context-card">
+          <div class="context-kicker">上线评估 3 / 3 · 可视化横向对比图解</div>
+          <h4>1.3 集群总吞吐与二级前缀缓存（HBM + MemCache）实测分解图解</h4>
+
+          <div class="kva-viz-box">
+            <span class="kva-viz-kicker">图解 1.1 · 900s 持续总吞吐与输出吞吐对比（越高越好）</span>
+            <h5 class="kva-viz-title">对齐 <code>libjemalloc2</code>、<code>MOTOR_ENABLE_IPC_HOST=1</code> 与 <code>num_workers=4</code> 后，Motor + MemCache 总吞吐反超原生直拉 <code>+10.9%</code></h5>
+            <div class="viz-guide">
+              <div class="viz-guide-row"><span class="viz-guide-tag">主要看什么</span><span>重点比较 32 并发 900 秒固定窗口内的集群总吞吐（tok/s）与输出吞吐（tok/s），直接验证接入 MindIE-Motor 后是否存在性能损耗。</span></div>
+              <div class="viz-guide-row"><span class="viz-guide-tag is-summary">一句话总结</span><span>Motor + MemCache 总吞吐达 <code>82,906 tok/s</code>（直拉 <code>74,764 tok/s</code>，<strong>+10.9%</strong>），输出吞吐达 <code>606.3 tok/s</code>（<strong>+19.2%</strong>），零劣化并显著反超。</span></div>
             </div>
-            <div class="v-item">
-              <div class="v-k">ITL &amp; 单用户流畅度</div>
-              <div class="v-v">37.91 ms <span class="delta-pill pill-good">-17.8%</span></div>
-              <div class="v-d">从 P1 到 Max 全分位全面变好；单用户生成速率 <strong>+21.2%</strong>（27.21 vs 22.45 tok/s），TTFOT 下降 <strong>-13.2%</strong>。</div>
+
+            <div class="kva-bar-group">
+              <div class="kva-bar-row">
+                <div class="kva-bar-caption">
+                  <span>原生 Docker 直拉 + Standalone MemCache（基线）</span>
+                  <span>总吞吐 <code>74,764 tok/s</code> · 输出 <code>508.7 tok/s</code> · <code>908</code> req</span>
+                </div>
+                <div class="kva-seg-track" style="min-height:26px;">
+                  <div class="kva-seg kva-seg-weight" style="width:85.1%">74,764 tok/s（69.80M 输入）</div>
+                </div>
+              </div>
+              <div class="kva-bar-row">
+                <div class="kva-bar-caption">
+                  <span>MindIE-Motor + MemCache 池化（<code>configs/motor_memcache/</code>）</span>
+                  <span>总吞吐 <code>82,906 tok/s</code> <strong style="color:var(--ok, #2E6F4E)">(+10.9%)</strong> · 输出 <code>606.3 tok/s</code> · <code>970</code> req</span>
+                </div>
+                <div class="kva-seg-track" style="min-height:26px;">
+                  <div class="kva-seg kva-seg-hbm" style="width:94.3%">82,906 tok/s（76.54M 输入 · +10.9%）</div>
+                </div>
+              </div>
+              <div class="kva-bar-row">
+                <div class="kva-bar-caption">
+                  <span>MindIE-Motor + MemCache + 纯 HBM KV 亲和（严格单变量）</span>
+                  <span>⏳ 4 机 32 卡实测进行中</span>
+                </div>
+                <div class="kva-seg-track" style="min-height:26px;">
+                  <div class="kva-seg kva-seg-reserve" style="width:60%">Exp 3 900s 压测完成后自动回填</div>
+                </div>
+              </div>
             </div>
-            <div class="v-item">
-              <div class="v-k">TTST（P→D 衔接）&amp; E2EL</div>
-              <div class="v-v">TTST -33.4% · E2EL -8.5%</div>
-              <div class="v-d">TTST Max 尖刺从 2,355 ms 骤降至 120 ms（<strong>-94.9%</strong>）；E2EL P50 下降 <strong>-10.4%</strong>、P90 下降 <strong>-11.4%</strong>。</div>
+          </div>
+
+          <div class="kva-viz-box" style="margin-top: 1rem;">
+            <span class="kva-viz-kicker">图解 1.2 · Prefill 侧真实二级前缀缓存分解（P0 + P1 <code>/metrics</code> 压测前后差值）</span>
+            <h5 class="kva-viz-title">剥离 Decode 端计数干扰后，Motor InProcess <code>384 GiB</code> 池与直拉 <code>400 GiB</code> 池综合缓存覆盖均达 <code>~88.7%</code></h5>
+            <div class="viz-guide">
+              <div class="viz-guide-row"><span class="viz-guide-tag">主要看什么</span><span>绿色为本地卡内 L1 HBM 命中占比，琥珀色为 L2 MemCache 池兜底占总输入的比例（括号内为未命中查池的真实池命中率），红棕色为真正需要重算的 Prefill 占比。</span></div>
+              <div class="viz-guide-row"><span class="viz-guide-tag is-summary">一句话总结</span><span><code>InProcess 12GB × 8 × 4 = 384 GiB</code> 与直拉 <code>400 GiB</code> 缓存池命中能力完全对齐（综合覆盖 <code>88.8% vs 88.5%</code>），且开启纯 HBM KV 亲和后重点观察绿色 HBM 段的抬升幅度。</span></div>
             </div>
-            <div class="v-item">
-              <div class="v-k">TTFT 全分位（客观双面评估）</div>
-              <div class="v-v">P90 -5.2% · Avg +4.1%</div>
-              <div class="v-d">Min (-26.5%) / P5 / P10 / P75 / P90 (-5.2%) / Max (-6.3%) 均持平或更快；P95 (+13.0%) / P99 (+16.8%) 略涨。</div>
-            </div>
-          </div>
-          <div class="verdict-note">
-            <strong>为什么 TTFT Avg (+4.1%) / P95-P99 略高但仍判定“明显变好”？</strong><br />
-            在多轮闭环回放（AgentX c=32）中，Motor 更快地完成 Decode（单用户 +21.2%），使得 32 条会话更快推进到更深轮次：Exp 2 实际处理总输入多出 <strong>+9.6%</strong>（76.54M vs 69.80M）、均输入更长 <strong>+2.6%</strong>（78.9K vs 76.9K）、瞬时 Prefill 并发 P99 达 <strong>25 vs 17</strong>；即便承受更高到达压力，Motor 有效 Prefill 吞吐仍反超直拉 <strong>+10.8%</strong>、二级缓存覆盖率 <strong>88.8% vs 88.5%</strong> 略优。
-          </div>
-        </article>
-
-        <!-- Verdict 2: Exp 3 vs Exp 2 -->
-        <article class="verdict-card vc-indigo">
-          
-      <div class="verdict-head">
-        <div>
-          <div class="verdict-eyebrow">评估 2 · 严格单变量 A/B（Exp 3 vs Exp 2，仅 4 项 KV 亲和 Diff）</div>
-          <h3>叠加开启「纯 HBM KV 亲和」后，指标有没有变好？</h3>
-        </div>
-        <span class="verdict-badge vb-pending">⏳ 4机32卡 900s 实测进行中</span>
+            <div class="kva-bar-group">
+              
+    <div class="kva-bar-row">
+      <div class="kva-bar-caption">
+        <span>Exp 1 · 原生 Docker 直拉（Standalone 4×100 = 400 GiB）</span>
+        <span>HBM <code>15.04%</code> · MemCache <code>86.51%</code> · 综合覆盖 <strong><code>88.5%</code></strong></span>
       </div>
-      <div class="verdict-grid">
-        <div class="v-item">
-          <div class="v-k">发压前探针验收</div>
-          <div class="v-v">100% 实机通过</div>
-          <div class="v-d">8/8 Pod Running · <code>vllm-render</code> Rust 边车就绪 · Prefill ZMQ <code>5557/5558/6557/6558</code> 监听正常 · <code>kv-conductor /workers</code> 双 DP 注册成功。</div>
-        </div>
-        <div class="v-item">
-          <div class="v-k">烟测亲和命中实证</div>
-          <div class="v-v">640 / 712 tok (89.9%)</div>
-          <div class="v-d">同前缀 3 条预热请求中，Coordinator 实测返回 <code>policy=kv_cache_affinity matched=640 npu(hbm)=640 fast_path=True</code>，耗时由 67s 降至 1.46s。</div>
-        </div>
-        <div class="v-item">
-          <div class="v-k">严格单变量审计</div>
-          <div class="v-v">仅 4 项 KV 亲和 Diff</div>
-          <div class="v-d"><code>env.json</code> 与 <code>mmc-local-inprocess.conf</code> 与 Exp 2 字节级一致；MemCache 池容量同样为 <code>32 × 12 GiB = 384 GiB</code>。</div>
-        </div>
-        <div class="v-item">
-          <div class="v-k">预计数据回填</div>
-          <div class="v-v">900s 压测完成后自动更新</div>
-          <div class="v-d">完成后将自动回填全部 12 分位 TTFT/ITL/E2EL、真实 HBM/EXT 命中率变化及客观上线评估结论。</div>
-        </div>
-      </div>
-      <div class="verdict-note">
-        <strong>看点预告：</strong>Exp 3 将在完全不改动 <code>gpu_memory_utilization</code>、<code>max-num-seqs</code> 等任何推理参数的前提下，首次量化 4 机 32 卡 <code>2P+2D</code> + <code>384 GiB MemCache</code> 场景下纯 HBM 亲和能否把 HBM 命中率从 15.75% 明显拉升，并检验 TTFT P50/P90/P95/P99 的真实变化。
-      </div>
-    
-        </article>
-      </div>
-    </section>
-
-    <!-- ================================================================ -->
-    <!-- 2. 全分位深度展开（TTFT / ITL / E2EL / TTST / TTFOT / 吞吐） -->
-    <!-- ================================================================ -->
-    <section id="sec-quantiles" class="sec">
-      <div class="sec-head">
-        <div>
-          <div class="sec-kicker">02 · Full-Quantile Deep Dive</div>
-          <h2>TTFT 等 7 大核心指标全分位展开（Min / P1 / P5 / P10 / P25 / P50 / Avg / P75 / P90 / P95 / P99 / Max / Std）</h2>
-          <p class="sec-sub">点击下方指标标签即可切换查看完整 12 分位柱状分布图与精确数值对照表（纵向分位排布，大小屏均零横向滚动条）。</p>
-        </div>
-      </div>
-
-      <div class="card">
-        <div id="metricTabs" class="tabs" role="tablist" aria-label="核心指标切换"></div>
-
-        <div class="guide-strip">
-          <div class="guide-box"><strong>主要看什么：</strong><span id="mWhatLook"></span></div>
-          <div class="guide-box summary-box"><strong>一句话总结：</strong><span id="mSummary"></span></div>
-        </div>
-
-        <div class="legend-row">
-          <span class="leg-item"><span class="leg-dot" style="background:var(--c-exp1)"></span>Exp 1 · 原生 Docker 直拉 + Standalone MemCache</span>
-          <span class="leg-item"><span class="leg-dot" style="background:var(--c-exp2)"></span>Exp 2 · MindIE-Motor + MemCache 池化</span>
-          <span class="leg-item"><span class="leg-dot" style="background:var(--c-exp3)"></span>Exp 3 · MindIE-Motor + MemCache + 纯 HBM KV 亲和</span>
-        </div>
-
-        <!-- Dynamic Grouped Multi-Percentile Chart -->
-        <div id="quantileChart" class="q-chart"></div>
-
-        <!-- Dynamic Complete 13-Row Quantile Table -->
-        <div class="tbl-wrap">
-          <table class="tbl">
-            <thead>
-              <tr>
-                <th style="width:16%">分位 / 统计量</th>
-                <th style="width:26%">Exp 1 · 原生 Docker 直拉<span class="sub-line">零劣化基线</span></th>
-                <th style="width:29%">Exp 2 · Motor + MemCache<span class="sub-line">括号内为对比 Exp 1 变化</span></th>
-                <th style="width:29%">Exp 3 · Motor + MemCache + KV 亲和<span class="sub-line">括号内为对比 Exp 2 单变量变化</span></th>
-              </tr>
-            </thead>
-            <tbody id="quantileTbody"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- ================================================================ -->
-    <!-- 3. 三组全景指标总表 + 吞吐与缓存可视化 -->
-    <!-- ================================================================ -->
-    <section id="sec-overview" class="sec">
-      <div class="sec-head">
-        <div>
-          <div class="sec-kicker">03 · System Throughput &amp; Cache Breakdown</div>
-          <h2>三组全景验收总表、吞吐对比与二级前缀缓存（HBM + MemCache）实测分解</h2>
-        </div>
-      </div>
-
-      <div class="grid-2" style="margin-bottom:1.15rem;">
-        <!-- Throughput Visual Card -->
-        <div class="card">
-          <div class="verdict-eyebrow">可视化对比 A · 集群吞吐能力（越高越好）</div>
-          <h3 style="margin:0 0 0.65rem;font-size:1.02rem;">总 Token 吞吐 &amp; 输出 Token 吞吐对比</h3>
-          <div class="guide-box" style="margin-bottom:0.8rem;">
-            <strong>主要看什么：</strong>固定 32 并发与 900 秒时长下的真实持续吞吐（Total &amp; Output tok/s），检验控制面编排是否带来额外开销。
-          </div>
-          <div class="hbar-item">
-            <div class="hbar-head"><span>原生直拉 · 总吞吐</span><span class="mono">74,764 tok/s（输出 508.7 tok/s）</span></div>
-            <div class="hbar-track"><div class="hbar-fill fill-1" style="width:83.5%">74,764 tok/s</div></div>
-          </div>
-          <div class="hbar-item">
-            <div class="hbar-head"><span>Motor + MemCache · 总吞吐</span><span class="mono">82,906 tok/s <span class="delta-pill pill-good">+10.9%</span>（输出 606.3 tok/s）</span></div>
-            <div class="hbar-track"><div class="hbar-fill fill-2" style="width:92.6%">82,906 tok/s (+10.9%)</div></div>
-          </div>
-          <div class="hbar-item">
-            <div class="hbar-head"><span>Motor + MemCache + 纯 HBM 亲和</span><span class="mono">⏳ 实测进行中</span></div>
-            <div class="hbar-track"><div class="hbar-fill fill-p" style="width:58%">Exp 3 900s 压测完成后自动回填</div></div>
-          </div>
-          <div class="guide-box summary-box" style="margin-top:0.85rem;">
-            <strong>一句话总结：</strong>对齐配置后 Motor + MemCache 总吞吐反超原生直拉 <strong>+10.9%</strong>，输出吞吐提升 <strong>+19.2%</strong>，完全消除过往劣化。
-          </div>
-        </div>
-
-        <!-- Cache Hit Stacked Visual Card -->
-        <div class="card">
-          <div class="verdict-eyebrow">可视化对比 B · Prefill 真实二级前缀命中率（P0+P1 <code>/metrics</code> t1−t0 增量）</div>
-          <h3 style="margin:0 0 0.65rem;font-size:1.02rem;">L1 本地 HBM + L2 外部 MemCache + 真实重算占比</h3>
-          <div class="guide-box" style="margin-bottom:0.8rem;">
-            <strong>主要看什么：</strong>严格剥离 Decode 端查询计数，只看 Prefill 双节点（P0+P1）压测前后增量；综合覆盖率 = HBM 命中 + (1 − HBM) × MemCache 池命中。
-          </div>
-          
-    <div class="stack-row">
-      <div class="stack-head">
-        <span><strong>Exp 1 · 原生 Docker 直拉</strong> <span class="mono-dim">(Standalone 4×100 = 400 GiB)</span></span>
-        <span class="mono-val">HBM 15.04% · MemCache 86.51% · 综合覆盖 <strong>88.5%</strong></span>
-      </div>
-      <div class="stack-track">
-        <div class="stack-seg seg-hbm" style="width:15.04%;" title="L1 HBM 命中 15.04%">HBM 15.0%</div>
-        <div class="stack-seg seg-ext" style="width:73.50%;" title="L2 MemCache 兜底占总输入 73.5%（未命中池内命中率 86.51%）">MemCache 兜底 73.5%（池命中 86.5%）</div>
-        <div class="stack-seg seg-recomp" style="width:11.46%;" title="实际重算 11.5%">重算 11.5%</div>
+      <div class="kva-seg-track" style="min-height:28px;">
+        <div class="kva-seg kva-seg-hbm" style="width:15.04%">HBM 15.0%</div>
+        <div class="kva-seg kva-seg-pool" style="width:73.50%">MemCache 兜底 73.5%（池命中 86.5%）</div>
+        <div class="kva-seg kva-seg-compute" style="width:11.46%">重算 11.5%</div>
       </div>
     </div>
-          
-    <div class="stack-row">
-      <div class="stack-head">
-        <span><strong>Exp 2 · Motor + MemCache</strong> <span class="mono-dim">(InProcess 32×12 = 384 GiB)</span></span>
-        <span class="mono-val">HBM 15.75% · MemCache 86.65% · 综合覆盖 <strong>88.8%</strong></span>
+              
+    <div class="kva-bar-row">
+      <div class="kva-bar-caption">
+        <span>Exp 2 · MindIE-Motor + MemCache（InProcess 32×12 = 384 GiB）</span>
+        <span>HBM <code>15.75%</code> · MemCache <code>86.65%</code> · 综合覆盖 <strong><code>88.8%</code></strong></span>
       </div>
-      <div class="stack-track">
-        <div class="stack-seg seg-hbm" style="width:15.75%;" title="L1 HBM 命中 15.75%">HBM 15.8%</div>
-        <div class="stack-seg seg-ext" style="width:73.00%;" title="L2 MemCache 兜底占总输入 73.0%（未命中池内命中率 86.65%）">MemCache 兜底 73.0%（池命中 86.7%）</div>
-        <div class="stack-seg seg-recomp" style="width:11.25%;" title="实际重算 11.2%">重算 11.2%</div>
+      <div class="kva-seg-track" style="min-height:28px;">
+        <div class="kva-seg kva-seg-hbm" style="width:15.75%">HBM 15.8%</div>
+        <div class="kva-seg kva-seg-pool" style="width:73.00%">MemCache 兜底 73.0%（池命中 86.7%）</div>
+        <div class="kva-seg kva-seg-compute" style="width:11.25%">重算 11.2%</div>
       </div>
     </div>
-          
-        <div class="stack-row">
-          <div class="stack-head"><span>Exp 3 · Motor + MemCache + 纯 HBM 亲和</span><span class="mono-dim">InProcess 32×12 = 384 GiB · ⏳ 待回填</span></div>
-          <div class="stack-track"><div class="stack-seg seg-pending" style="width:100%">Exp 3 900s 压测进行中，完成后自动生成实测二级缓存分解条</div></div>
-        </div>
-          <div class="guide-box summary-box" style="margin-top:0.85rem;">
-            <strong>一句话总结：</strong>Motor InProcess <code>12GB×8×4 = 384 GiB</code> 池与直拉 <code>400 GiB</code> 池复用能力完全对齐（综合缓存覆盖均达 <strong>~88.7%</strong>），仅 ~11.3% 需真正重算。
+              
+        <div class="kva-bar-row">
+          <div class="kva-bar-caption">
+            <span>Exp 3 · MindIE-Motor + MemCache + 纯 HBM KV 亲和（InProcess 32×12 = 384 GiB）</span>
+            <span style="color:var(--warn, #9A5B13)">⏳ 4 机 32 卡实测进行中</span>
+          </div>
+          <div class="kva-seg-track" style="min-height:26px;">
+            <div class="kva-seg kva-seg-reserve" style="width:100%">900s 压测完成后自动回填实测 HBM / MemCache / 重算占比</div>
           </div>
         </div>
-      </div>
-
-      <!-- Full Overview Table -->
-      <div class="tbl-wrap">
-        <table class="tbl">
-          <thead>
-            <tr>
-              <th style="width:24%">全局核心指标</th>
-              <th style="width:25%">Exp 1 · 原生 Docker 直拉 + Standalone MemCache</th>
-              <th style="width:26%">Exp 2 · MindIE-Motor + MemCache 池化</th>
-              <th style="width:25%">Exp 3 · MindIE-Motor + MemCache + 纯 HBM KV 亲和</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>完成请求 / 报错率 / 时长</strong></td>
-              <td class="mono">908 req / 0.00%<span class="sub-line">923.65s · 0.97 req/s</span></td>
-              <td class="mono">970 req <span class="delta-pill pill-good">+6.8%</span> / 0.00%<span class="sub-line">925.23s · 1.04 req/s</span></td>
-              <td class="mono"><span class="muted-pending">⏳ 实测进行中</span></td>
-            </tr>
-            <tr class="hl-row">
-              <td><strong>总吞吐 / 输入 / 输出 (tok/s)</strong></td>
-              <td class="mono">74,764<span class="sub-line">输入 74,255 · 输出 508.7</span></td>
-              <td class="mono">82,906 <span class="delta-pill pill-good">+10.9%</span><span class="sub-line">输入 82,300 · 输出 606.3 (+19.2%)</span></td>
-              <td class="mono"><span class="muted-pending">⏳ 实测进行中</span></td>
-            </tr>
-            <tr>
-              <td><strong>E2E 归一化交互性 (p75 / p90)</strong><span class="sub-line">tok/s/user（越高越好）</span></td>
-              <td class="mono">13.61 / 11.35</td>
-              <td class="mono">15.20 / 12.29 <span class="delta-pill pill-good">+11.7%</span></td>
-              <td class="mono"><span class="muted-pending">⏳ 实测进行中</span></td>
-            </tr>
-            <tr>
-              <td><strong>处理总输入 / 总输出 Token</strong><span class="sub-line">含均长与理论前缀复用率</span></td>
-              <td class="mono">69.80M / 478.2K<span class="sub-line">均入 76,872 · 均出 527 · 理论复用 94.54%</span></td>
-              <td class="mono">76.54M / 563.9K<span class="sub-line">均入 78,906 (+2.6%) · 均出 581 (+10.4%) · 理论复用 94.90%</span></td>
-              <td class="mono"><span class="muted-pending">⏳ 实测进行中</span></td>
-            </tr>
-            <tr class="hl-row">
-              <td><strong>Prefill 本地 HBM 命中率</strong><span class="sub-line">P0+P1 <code>/metrics</code> 增量</span></td>
-              <td class="mono">15.04%<span class="sub-line">P0 14.85% / P1 15.24%</span></td>
-              <td class="mono">15.75% <span class="delta-pill pill-good">+0.71 pp</span><span class="sub-line">P0 17.34% / P1 13.92%</span></td>
-              <td class="mono"><span class="muted-pending">⏳ 实测进行中</span></td>
-            </tr>
-            <tr>
-              <td><strong>Prefill 外部 MemCache 命中率</strong><span class="sub-line">P0+P1 <code>/metrics</code> 增量</span></td>
-              <td class="mono">86.51%<span class="sub-line">P0 87.04% / P1 85.96%</span></td>
-              <td class="mono">86.65% <span class="delta-pill pill-neutral">+0.14 pp</span><span class="sub-line">P0 86.73% / P1 86.56%</span></td>
-              <td class="mono"><span class="muted-pending">⏳ 实测进行中</span></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- ================================================================ -->
-    <!-- 4. 模型参数、压测工具与数据集配置全量对齐 -->
-    <!-- ================================================================ -->
-    <section id="sec-align" class="sec">
-      <div class="sec-head">
-        <div>
-          <div class="sec-kicker">04 · Full Alignment Specification</div>
-          <h2>模型参数、压测工具、测试配置与软硬件环境 1:1 全量对齐</h2>
-          <p class="sec-sub">全部核心参数直接平铺可见，方便双方逐项核对，零隐藏信息。</p>
+            </div>
+          </div>
         </div>
-      </div>
+      </section>
 
-      <!-- Model & Engine Params (Prefill vs Decode side-by-side) -->
-      <div class="grid-2" style="margin-bottom:1.15rem;">
-        <div class="card">
-          <div class="verdict-eyebrow">模型与 Prefill 引擎参数（2 机 16 卡 · DP=2, TP=8, EP）</div>
-          <h3 style="margin:0 0 0.8rem;font-size:1.02rem;">Prefill 推理引擎参数（三组 100% 一致）</h3>
-          <div class="spec-list">
-            <div class="spec-k">模型权重</div><div class="spec-v"><code>Eco-Tech/DeepSeek-V4.1-Flash-1017-w8a8</code>（152 文件 / 727.81 GiB SHA-256 核验，<code>served-model-name=dsv41</code>）</div>
-            <div class="spec-k">镜像与内存分配器</div><div class="spec-v"><code>vllm-ascend:v0.30.0</code>（CANN 9.2.1）+ 容器内安装 <code>libjemalloc2 5.2.1</code>（<code>LD_PRELOAD=/usr/lib/aarch64-linux-gnu/libjemalloc.so.2</code>）</div>
-            <div class="spec-k">上下文与批处理</div><div class="spec-v"><code>max-model-len=262144</code> · <code>max-num-batched-tokens=16384</code> · <code>max-num-seqs=256</code> · <code>block-size=128</code></div>
-            <div class="spec-k">显存与量化</div><div class="spec-v"><code>gpu-memory-utilization=0.9</code> · <code>quantization=ascend</code> · <code>safetensors-load-strategy=lazy</code> · <code>enforce-eager=true</code></div>
-            <div class="spec-k">前缀缓存与解析器</div><div class="spec-v"><code>enable-prefix-caching=true</code> · <code>tokenizer/reasoning/tool-call-parser=deepseek_v41</code> · <code>enable-auto-tool-choice=true</code></div>
-            <div class="spec-k">推测解码与 Engram</div><div class="spec-v"><code>speculative-config={"num_speculative_tokens":5,"method":"dspark"}</code><br /><code>engram-config={"cpu_offload":true,"dp_shared_memory":true}</code></div>
-            <div class="spec-k">Additional Config</div><div class="spec-v"><code>enable_cpu_binding: true</code> · <code>enable_dsa_cp: true</code> · <code>enable_flashcomm1: true</code> · <code>enable_shared_expert_dp: true</code></div>
-            <div class="spec-k">KV Connector</div><div class="spec-v"><code>MultiConnector</code> (<code>kv_producer</code>, <code>kv_port=30000</code>)：<code>MooncakeHybridConnector</code> + <code>AscendStoreConnector</code> (<code>backend=memcache</code>, <code>use_layerwise=false</code>)</div>
-            <div class="spec-k">环境变量</div><div class="spec-v"><code>HCCL_BUFFSIZE=1024</code> · <code>HCCL_OP_EXPANSION_MODE=AIV</code> · <code>HCCL_INTRA_ROCE_ENABLE=1</code> · <code>PYTHONHASHSEED=0</code> · <code>PYTORCH_NPU_ALLOC_CONF=expandable_segments:True</code></div>
+      <!-- ================================================================= -->
+      <!-- 第二章：TTFT 等 7 大指标全 12 分位展开 -->
+      <!-- ================================================================= -->
+      <section id="ch-2" class="doc-section">
+        <div class="step-heading">
+          <span class="step-tag">第二章 · TTFT 等 7 大核心指标全 12 分位深度展开</span>
+          <h3>不要只看 Avg：完整展开 Min / P1 / P5 / P10 / P25 / P50 / Avg / P75 / P90 / P95 / P99 / Max / Std</h3>
+        </div>
+
+        <div class="context-card">
+          <div class="context-kicker">交互式全分位透视 · 点击下方标签无缝切换 7 大指标</div>
+          <h4>2.1 全分位对比条形图 + 13 行精确数值矩阵（纵向分位排布，大小屏均零横向滚动条）</h4>
+
+          <div id="qTabBar" class="q-tab-bar" role="tablist" aria-label="指标切换"></div>
+
+          <div class="kva-viz-box" style="margin-top:0.5rem;">
+            <span class="kva-viz-kicker" id="qVizKicker">全分位横向条形对比 · Time to First Token (ms)</span>
+            <h5 class="kva-viz-title" id="qVizTitle">TTFT 首字延迟全分位分布对比</h5>
+            <div class="viz-guide">
+              <div class="viz-guide-row"><span class="viz-guide-tag">主要看什么</span><span id="qWhatLook"></span></div>
+              <div class="viz-guide-row"><span class="viz-guide-tag is-summary">一句话总结</span><span id="qSummary"></span></div>
+            </div>
+            <div class="kva-bar-legend" style="margin-bottom:0.75rem;">
+              <span><strong style="color:#6B665C">■ E1</strong> 原生 Docker 直拉 + Standalone MemCache</span>
+              <span><strong style="color:#2E6F4E">■ E2</strong> MindIE-Motor + MemCache 池化</span>
+              <span><strong style="color:#C96442">■ E3</strong> MindIE-Motor + MemCache + 纯 HBM KV 亲和</span>
+            </div>
+            <div id="qBarsBox" class="kva-bar-row"></div>
+          </div>
+
+          <div class="compare-table-wrap ab-table-wrap" style="margin-top:1rem;">
+            <table class="clean-table mono-table">
+              <thead>
+                <tr>
+                  <th style="width:18%">分位 / 统计量</th>
+                  <th style="width:26%">Exp 1 · 原生 Docker 直拉</th>
+                  <th style="width:28%">Exp 2 · Motor + MemCache<span class="cell-sub">括号内为对比 Exp 1 变化</span></th>
+                  <th style="width:28%">Exp 3 · Motor + MemCache + KV 亲和<span class="cell-sub">括号内为对比 Exp 2 单变量变化</span></th>
+                </tr>
+              </thead>
+              <tbody id="qTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- 第三章：模型参数、压测工具配置与 1:1 对齐清单 -->
+      <!-- ================================================================= -->
+      <section id="ch-3" class="doc-section">
+        <div class="step-heading">
+          <span class="step-tag">第三章 · 模型参数、压测工具配置与 1:1 复刻对齐清单</span>
+          <h3>所有模型引擎参数、压测工具版本、公开 256K 数据集配置与硬件边界完整对齐</h3>
+        </div>
+
+        <!-- 3.1 1:1 软硬件与基线对齐表 -->
+        <div class="context-card">
+          <div class="context-kicker">对齐清单 1 / 3 · 软硬件、权重、编排基线与透明差异声明</div>
+          <h4>3.1 4 机 32 卡 800I A2 (910B3) 1:1 复刻对齐核查表</h4>
+          <div class="compare-table-wrap ab-table-wrap">
+            <table class="clean-table">
+              <thead>
+                <tr>
+                  <th style="width:20%">对齐维度</th>
+                  <th style="width:32%">客户生产 / 直拉基线</th>
+                  <th style="width:32%">本次 4 机 32 卡复测环境</th>
+                  <th style="width:16%">对齐结论</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>硬件与互联拓扑</strong></td>
+                  <td>4 台 Atlas 800I A2（32×910B3 64GB），200G RoCE v2 跨机互联</td>
+                  <td>4 台 Atlas 800I A2（32×910B3 64GB），200G HCCN RoCE v2 跨机参数面互联</td>
+                  <td><strong>✅ 100% 一致</strong></td>
+                </tr>
+                <tr>
+                  <td><strong>PD 分离配比</strong></td>
+                  <td>2 机 Prefill (<code>DP2×TP8, EP</code>) + 2 机 Decode (<code>DP8×TP2, EP</code>)</td>
+                  <td>2 机 Prefill (<code>DP2×TP8, EP</code>) + 2 机 Decode (<code>DP8×TP2, EP</code>)</td>
+                  <td><strong>✅ 100% 一致</strong></td>
+                </tr>
+                <tr>
+                  <td><strong>模型权重与校验</strong></td>
+                  <td><code>Eco-Tech/DeepSeek-V4.1-Flash-1017-w8a8</code>（<code>served-model-name=dsv41</code>）</td>
+                  <td>同款官方 ModelScope 源（152 文件 / 727.81 GiB，100% 逐文件 SHA-256 核验零偏差）</td>
+                  <td><strong>✅ 100% 一致</strong></td>
+                </tr>
+                <tr>
+                  <td><strong>镜像与 jemalloc</strong></td>
+                  <td><code>vllm-ascend:v0.30.0</code>（CANN 9.2.1，脚本配置 <code>LD_PRELOAD=libjemalloc.so.2</code>）</td>
+                  <td>直拉与 Motor 均基于 <code>vllm-ascend:v0.30.0</code> 且双边安装同版 <code>libjemalloc2 5.2.1</code></td>
+                  <td><strong>✅ 100% 对齐</strong></td>
+                </tr>
+                <tr>
+                  <td><strong>MemCache 池容量</strong></td>
+                  <td>直拉 Standalone：<code>4×100 = 400 GiB</code>；Motor InProcess：<code>12 GiB×8×4 = 384 GiB</code></td>
+                  <td>直拉 <code>400 GiB</code>；Motor MetaService 实测注册 32 Segment × 12 GiB = <strong><code>384 GiB</code></strong>，<code>device_rdma</code></td>
+                  <td><strong>✅ 100% 对齐</strong></td>
+                </tr>
+                <tr>
+                  <td><strong>Motor 基线与编排</strong></td>
+                  <td><code>MindIE-Motor</code> master（12 月初版本）+ RBG 部署</td>
+                  <td><code>MindIE-Motor</code> master (<code>d9183c8f</code>，未混入未合入私有补丁) + RBG v0.8.0</td>
+                  <td><strong>✅ 100% 对齐</strong></td>
+                </tr>
+                <tr>
+                  <td><strong>单变量严格控制</strong></td>
+                  <td>要求开启 KV 亲和不得混改显存或并发参数</td>
+                  <td>Exp 2 vs Exp 3 <code>env.json</code> 与 <code>mmc-local-inprocess.conf</code> 字节一致，<code>user_config.json</code> <strong>仅 4 项 Diff</strong></td>
+                  <td><strong>✅ 严格单变量</strong></td>
+                </tr>
+                <tr>
+                  <td><strong>驱动与压测机边界</strong></td>
+                  <td>NPU 驱动 <code>25.5.2</code>；内部 1h 线上 Trace</td>
+                  <td>NPU 驱动 <code>26.1.1</code>；独立控面节点与 256 核压测机运行公开 256K 轨迹集（三组共用完全相同硬件）</td>
+                  <td><strong>⚠️ 透明声明</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="sub-box" style="border-left:4px solid var(--warn, #9A5B13);margin-top:0.85rem;">
+            <strong>关于 <code>vllm-ascend:v0.30.0</code> 的 KV 亲和支持能力边界（源码 + 实机容器双重核验）：</strong><br />
+            ① <strong>✅ 支持 L1 纯 HBM KV 亲和</strong>：原生 vLLM ZMQ <code>kv-events-config</code>（<code>5557/6557</code>）上报 <code>BlockStored/BlockRemoved</code> 至 <code>kv-conductor</code>（<code>block_size=128</code>），RBG 自动拉起 <code>vllm-render</code> Rust 边车确保分词一致；<br />
+            ② <strong>✅ 支持数据面 MemCache 读写池化</strong>（<code>MultiConnector</code> = <code>MooncakeHybridConnector</code> + <code>AscendStoreConnector</code>）；<br />
+            ③ <strong>❌ 不支持 L2 MemCache 池级 KV 亲和调度</strong>（<code>store_backend="Memcache"</code> + <code>pool_endpoint</code>）：实机启动日志明确打印 <code>Skip AscendStoreConnector patch: vLLM 0.30.0+empty is not in (..., '0.32.0')</code>，如需 L2 池级亲和需升级至 <code>vllm-ascend v0.32.0+</code>。
           </div>
         </div>
 
-        <div class="card">
-          <div class="verdict-eyebrow">模型与 Decode 引擎参数（2 机 16 卡 · DP=8, TP=2, EP）</div>
-          <h3 style="margin:0 0 0.8rem;font-size:1.02rem;">Decode 推理引擎参数（三组 100% 一致）</h3>
-          <div class="spec-list">
-            <div class="spec-k">并行拓扑</div><div class="spec-v">2 机 16 卡 910B3，<code>DP=8, TP=2, enable_expert_parallel=true</code>，每机 4 个 DP 实例</div>
-            <div class="spec-k">上下文与批处理</div><div class="spec-v"><code>max-model-len=262144</code> · <code>max-num-batched-tokens=400</code> · <code>max-num-seqs=64</code> · <code>block-size=128</code></div>
-            <div class="spec-k">调度与缓存开关</div><div class="spec-v"><code>async-scheduling=true</code> · <code>no-enable-prefix-caching=true</code> · <code>gpu-memory-utilization=0.9</code> · <code>seed=1024</code></div>
-            <div class="spec-k">推测解码与图模式</div><div class="spec-v"><code>speculative-config={"num_speculative_tokens":5,"method":"dspark","enforce_eager":true}</code><br /><code>compilation-config={"cudagraph_mode":"FULL_DECODE_ONLY"}</code></div>
-            <div class="spec-k">Engram Config</div><div class="spec-v"><code>engram-config={"cpu_offload":true,"dp_shared_memory":true}</code></div>
-            <div class="spec-k">Additional Config</div><div class="spec-v"><code>ascend_compilation_config={"enable_npugraph_ex":true,"enable_static_kernel":false}</code> · <code>enable_cpu_binding: true</code> · <code>multistream_overlap_shared_expert: true</code> · <code>recompute_scheduler_enable: true</code></div>
-            <div class="spec-k">KV Connector</div><div class="spec-v"><code>MultiConnector</code> (<code>kv_consumer</code>, <code>kv_port=30100</code>)：<code>MooncakeHybridConnector</code> + <code>AscendStoreConnector</code> (<code>backend=memcache</code>, <code>use_layerwise=false</code>)</div>
-            <div class="spec-k">MemCache 池容量</div><div class="spec-v">直拉 Standalone：<code>4×100 GiB = 400 GiB</code>；Motor InProcess：<code>dram.size=12GB</code>（实测注册 32 Segment = <strong>384 GiB</strong>），<code>protocol=device_rdma</code>，<code>log_level=error</code></div>
-            <div class="spec-k">环境变量</div><div class="spec-v"><code>HCCL_BUFFSIZE=1800</code> · <code>HCCL_INTRA_ROCE_ENABLE=1</code> · <code>PYTHONHASHSEED=0</code> · <code>LD_PRELOAD=/usr/lib/aarch64-linux-gnu/libjemalloc.so.2</code> · Motor 公共 <code>MOTOR_ENABLE_IPC_HOST=1</code></div>
+        <!-- 3.2 Prefill & Decode 模型引擎参数完整平铺表 -->
+        <div class="context-card">
+          <div class="context-kicker">对齐清单 2 / 3 · Prefill / Decode 全量模型与引擎推理参数（三组 100% 一致）</div>
+          <h4>3.2 Prefill (DP2×TP8) 与 Decode (DP8×TP2) 引擎参数并排对齐表</h4>
+          <div class="compare-table-wrap ab-table-wrap">
+            <table class="clean-table">
+              <thead>
+                <tr>
+                  <th style="width:20%">参数分类</th>
+                  <th style="width:40%">Prefill（2 机 16 卡 · DP=2, TP=8, EP）</th>
+                  <th style="width:40%">Decode（2 机 16 卡 · DP=8, TP=2, EP）</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>模型与量化</strong></td>
+                  <td colspan="2"><code>model=/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8</code> · <code>served-model-name=dsv41</code> · <code>quantization=ascend</code> · <code>safetensors-load-strategy=lazy</code> · <code>trust-remote-code=true</code> · <code>seed=1024</code></td>
+                </tr>
+                <tr>
+                  <td><strong>分词与解析器</strong></td>
+                  <td colspan="2"><code>tokenizer-mode=deepseek_v41</code> · <code>reasoning-parser=deepseek_v41</code> · <code>tool-call-parser=deepseek_v41</code> · <code>enable-auto-tool-choice=true</code></td>
+                </tr>
+                <tr>
+                  <td><strong>长度 / 批处理 / 显存</strong></td>
+                  <td><code>max-model-len=262144</code> · <code>block-size=128</code> · <code>max-num-batched-tokens=16384</code> · <code>max-num-seqs=256</code> · <code>gpu-memory-utilization=0.9</code> · <code>enforce-eager=true</code> · <code>enable-prefix-caching=true</code></td>
+                  <td><code>max-model-len=262144</code> · <code>block-size=128</code> · <code>max-num-batched-tokens=400</code> · <code>max-num-seqs=64</code> · <code>gpu-memory-utilization=0.9</code> · <code>async-scheduling=true</code> · <code>no-enable-prefix-caching=true</code></td>
+                </tr>
+                <tr>
+                  <td><strong>推测解码与图模式</strong></td>
+                  <td><code>speculative-config={"num_speculative_tokens":5,"method":"dspark"}</code></td>
+                  <td><code>speculative-config={"num_speculative_tokens":5,"method":"dspark","enforce_eager":true}</code><br /><code>compilation-config={"cudagraph_mode":"FULL_DECODE_ONLY"}</code></td>
+                </tr>
+                <tr>
+                  <td><strong>Engram &amp; Additional</strong></td>
+                  <td><code>engram-config={"cpu_offload":true,"dp_shared_memory":true}</code><br /><code>additional-config={"enable_cpu_binding":true,"enable_dsa_cp":true,"enable_flashcomm1":true,"enable_shared_expert_dp":true}</code></td>
+                  <td><code>engram-config={"cpu_offload":true,"dp_shared_memory":true}</code><br /><code>additional-config={"ascend_compilation_config":{"enable_npugraph_ex":true,"enable_static_kernel":false},"enable_cpu_binding":true,"multistream_overlap_shared_expert":true,"recompute_scheduler_enable":true}</code></td>
+                </tr>
+                <tr>
+                  <td><strong>KV Connector</strong></td>
+                  <td><code>MultiConnector</code> (<code>kv_producer</code>, <code>kv_port=30000</code>)：<code>MooncakeHybridConnector</code> + <code>AscendStoreConnector</code> (<code>memcache</code>, <code>use_layerwise=false</code>)</td>
+                  <td><code>MultiConnector</code> (<code>kv_consumer</code>, <code>kv_port=30100</code>)：<code>MooncakeHybridConnector</code> + <code>AscendStoreConnector</code> (<code>memcache</code>, <code>use_layerwise=false</code>)</td>
+                </tr>
+                <tr>
+                  <td><strong>关键环境变量</strong></td>
+                  <td><code>HCCL_BUFFSIZE=1024</code> · <code>HCCL_OP_EXPANSION_MODE=AIV</code> · <code>HCCL_INTRA_ROCE_ENABLE=1</code> · <code>PYTHONHASHSEED=0</code> · <code>LD_PRELOAD=.../libjemalloc.so.2</code></td>
+                  <td><code>HCCL_BUFFSIZE=1800</code> · <code>HCCL_INTRA_ROCE_ENABLE=1</code> · <code>PYTHONHASHSEED=0</code> · <code>LD_PRELOAD=.../libjemalloc.so.2</code> · Motor 公共 <code>MOTOR_ENABLE_IPC_HOST=1</code></td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
-      </div>
 
-      <!-- Benchmark Tool + Dataset + Hardware Alignment Table -->
-      <div class="grid-2">
-        <div class="card">
-          <div class="verdict-eyebrow">测试工具与公开数据集配置（全部锁定版本与哈希）</div>
-          <h3 style="margin:0 0 0.8rem;font-size:1.02rem;">AISBench + AgentX 256K 评测配置清单</h3>
-          <div class="spec-list">
-            <div class="spec-k">外层评测框架</div><div class="spec-v"><a href="https://github.com/AISBench/benchmark" target="_blank" rel="noopener"><code>AISBench/benchmark</code> ↗</a> <code>master</code> 分支（<code>ais_bench_benchmark==3.1.0</code>，Python 3.10 venv）</div>
-            <div class="spec-k">AgentX 压测引擎</div><div class="spec-v"><a href="https://github.com/SemiAnalysisAI/agentx-harness" target="_blank" rel="noopener"><code>agentx-harness==1.0.13</code> ↗</a>（独立 Python 3.12 venv，通过 <code>--agentx-python</code> 指定）</div>
-            <div class="spec-k">公开多轮数据集</div><div class="spec-v"><a href="https://huggingface.co/datasets/semianalysisai/cc-traces-weka-062126-256k" target="_blank" rel="noopener"><code>semianalysisai/cc-traces-weka-062126-256k</code> ↗</a><br />Revision：<code>8fecd2fc56694469f758f0afbbb6335ad3043740</code>（393 条真实 Coding 轨迹，<code>568,864,747</code> bytes，理论前缀复用率 ~94.5%）</div>
-            <div class="spec-k">数据集 SHA-256</div><div class="spec-v"><code>e39cd2ff3eba21d4a3664be51da743ac3d2149a1933898cafc7bfeac8147eeef</code></div>
-            <div class="spec-k">关键防坑处理</div><div class="spec-v"><code>traces.jsonl</code> 单行最大 47.8 MB，会触发 <code>pyarrow</code> 10 MiB 缓冲溢出；无损按行拆为 393 个 <code>.json</code> 文件后通过 <code>--mode agentx_raw --custom-dataset-type weka_trace</code> 零误差回放。</div>
-            <div class="spec-k">锁定压测参数</div><div class="spec-v"><code>--endpoint /v1/chat/completions</code> · <code>--model dsv41</code> · <code>--concurrency 32</code> · <code>--benchmark-duration 900.0</code> · <code>--unsafe-override</code> · <code>HF_HUB_OFFLINE=1</code></div>
-            <div class="spec-k">缓存命中采集口径</div><div class="spec-v">每组预热 2 条短请求后抓 Prefill P0/P1 <code>/metrics</code> 基线 <code>t0</code>，900s 压测结束后抓 <code>t1</code> 计算 <code>Δhits / Δqueries</code>（彻底剔除 Decode 端计数干扰）。</div>
+        <!-- 3.3 压测工具与数据集配置清单 -->
+        <div class="context-card">
+          <div class="context-kicker">对齐清单 3 / 3 · 压测工具、锁定版本、数据集哈希与关键压测参数</div>
+          <h4>3.3 <code>AISBench (master) --mode agentx_raw</code> + <code>agentx-harness==1.0.13</code> + 公开 256K 轨迹集配置</h4>
+          <div class="compare-table-wrap ab-table-wrap">
+            <table class="clean-table">
+              <thead>
+                <tr>
+                  <th style="width:22%">配置项</th>
+                  <th style="width:42%">下载地址 / 版本锁定</th>
+                  <th style="width:36%">配置值与说明</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>评测入口工具</strong></td>
+                  <td><a href="https://github.com/AISBench/benchmark" target="_blank" rel="noopener" style="color:var(--primary);"><code>github.com/AISBench/benchmark</code> ↗</a><br />分支 <code>master</code>（<code>ais_bench_benchmark==3.1.0</code>）</td>
+                  <td>Python 3.10 虚拟环境运行，使用 <code>--mode agentx_raw</code> 驱动并自动汇总导出完整指标表。</td>
+                </tr>
+                <tr>
+                  <td><strong>AgentX 压测引擎</strong></td>
+                  <td><a href="https://github.com/SemiAnalysisAI/agentx-harness" target="_blank" rel="noopener" style="color:var(--primary);"><code>github.com/SemiAnalysisAI/agentx-harness</code> ↗</a><br />固定版本 <code>agentx-harness==1.0.13</code></td>
+                  <td>要求 Python 3.11–3.13，使用 <code>uv</code> 独立创建 Python 3.12 虚拟环境并通过 <code>--agentx-python</code> 指定。</td>
+                </tr>
+                <tr class="highlight-tr">
+                  <td><strong>公开多轮数据集</strong></td>
+                  <td><a href="https://huggingface.co/datasets/semianalysisai/cc-traces-weka-062126-256k" target="_blank" rel="noopener" style="color:var(--primary);"><code>semianalysisai/cc-traces-weka-062126-256k</code> ↗</a><br />Revision：<code>8fecd2fc56694469f758f0afbbb6335ad3043740</code></td>
+                  <td>393 条真实多轮 Coding Trace（<code>568,864,747</code> bytes，理论前缀复用 ~94.5%）；SHA-256：<br /><code>e39cd2ff3eba21d4a3664be51da743ac3d2149a1933898cafc7bfeac8147eeef</code></td>
+                </tr>
+                <tr>
+                  <td><strong>数据集加载防坑</strong></td>
+                  <td>无损按行拆分为 393 个单文件 <code>trace_0000.json .. trace_0392.json</code></td>
+                  <td>原始 <code>traces.jsonl</code> 单行最大 47.8 MB，直接走 <code>pyarrow</code> 解析会触发 10 MiB 溢出；拆分为单文件目录后由 <code>--custom-dataset-type weka_trace</code> 零误差读取。</td>
+                </tr>
+                <tr>
+                  <td><strong>压测档位参数</strong></td>
+                  <td><code>--endpoint /v1/chat/completions --model dsv41 --concurrency 32 --benchmark-duration 900.0 --custom-dataset-type weka_trace --unsafe-override</code></td>
+                  <td>离线环境变量：<code>HF_HUB_OFFLINE=1</code>、<code>NO_PROXY='*'</code>、<code>AGENTX_PROCESS_TIMEOUT=7200</code>；发压前先打 2 条短请求预热 Triton 并抓 Prefill P0/P1 <code>/metrics</code> <code>t0</code>。</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
+      </section>
 
-        <div class="card">
-          <div class="verdict-eyebrow">1:1 复刻对齐状态与差异透明声明</div>
-          <h3 style="margin:0 0 0.8rem;font-size:1.02rem;">硬件、编排基线与能力边界核查</h3>
-          <div class="spec-list">
-            <div class="spec-k">硬件与网络</div><div class="spec-v"><strong>✅ 100% 一致：</strong>4 台 Atlas 800I A2（32×910B3 64GB），200G HCCN RoCE v2 跨机参数面互联</div>
-            <div class="spec-k">Motor 源码与编排</div><div class="spec-v"><strong>✅ 100% 对齐：</strong><code>MindIE-Motor</code> master (<code>d9183c8f</code>，不含未合入私有补丁) + RBG v0.8.0</div>
-            <div class="spec-k">冷启动零串味</div><div class="spec-v"><strong>✅ 严格隔离：</strong>每组开始前 4 节点全部释放进程（<code>0/32</code> 卡占用）并执行 <code>sync &amp;&amp; echo 3 &gt; /proc/sys/vm/drop_caches</code>（可用内存 ~1.9 TiB）</div>
-            <div class="spec-k">单变量控制</div><div class="spec-v"><strong>✅ 自动化核验：</strong>Exp 2 vs Exp 3 的 <code>env.json</code> 与 <code>mmc-local-inprocess.conf</code> 字节级一致，<code>user_config.json</code> 仅 4 项 KV 亲和差异</div>
-            <div class="spec-k">透明环境差异</div><div class="spec-v"><strong>⚠️ 诚实声明：</strong>NPU 驱动 <code>26.1.1</code>（对比 <code>25.5.2</code>）；控面 Pod 落独立管理节点、压测跑在独立 256 核无卡机（三组共用完全相同硬件，保证组间绝对公平）</div>
-            <div class="spec-k">v0.30.0 能力边界</div><div class="spec-v"><strong>✅ 支持 L1 纯 HBM 亲和</strong>（原生 ZMQ <code>5557/6557</code> + <code>kv-conductor</code> + <code>vllm-render</code>）与数据面 MemCache 读写；<strong>❌ 不支持 L2 MemCache 池级亲和调度</strong>（需升级 <code>vllm-ascend v0.32.0+</code>）。</div>
-          </div>
+      <!-- ================================================================= -->
+      <!-- 第四章：全链路启动与压测复现命令 -->
+      <!-- ================================================================= -->
+      <section id="ch-4" class="doc-section">
+        <div class="step-heading">
+          <span class="step-tag">第四章 · 全链路安装、部署与压测启动命令</span>
+          <h3>按步骤一键复制执行：双环境安装、数据集拆分、Motor RBG 部署、900s AgentX 压测与 /metrics 采样</h3>
         </div>
-      </div>
-    </section>
 
-    <!-- ================================================================ -->
-    <!-- 5. 启动命令（完整可一键复制） -->
-    <!-- ================================================================ -->
-    <section id="sec-commands" class="sec">
-      <div class="sec-head">
-        <div>
-          <div class="sec-kicker">05 · Reproducible Commands</div>
-          <h2>全链路启动与复测命令（按顺序一键复制执行）</h2>
-          <p class="sec-sub">以下全部命令均已在 4 机 32 卡集群零报错跑通，替换目标 IP 与权重路径即可直接复现。</p>
-        </div>
-      </div>
+        <div class="context-card">
+          <div class="context-kicker">实操命令 · 全部命令均已在 4 机 32 卡实机零报错验证</div>
 
-      <div class="code-card">
-        <div class="code-head">
-          <span>Step 1 · 双虚拟环境安装 AISBench (master) + Python 3.12 agentx-harness==1.0.13</span>
-          <button class="btn-copy" type="button" data-copy="cmd1">一键复制</button>
-        </div>
-        <pre id="cmd1"><code>set -euo pipefail
+          <div class="code-box">
+            <div class="code-box-head">
+              <span>Step 1 · 双虚拟环境安装 AISBench (master) + Python 3.12 agentx-harness==1.0.13</span>
+              <button class="copy-btn" type="button" data-copy-target="copyCmd1">一键复制</button>
+            </div>
+            <pre id="copyCmd1"><code>set -euo pipefail
 mkdir -p ~/exp_bench &amp;&amp; cd ~/exp_bench
 
 # 1) 安装 AISBench/benchmark (master, 3.1.0)
@@ -1184,29 +658,29 @@ python3 -m venv ~/exp_bench/venv-aisbench
 git clone --depth 1 https://github.com/AISBench/benchmark.git ~/exp_bench/benchmark
 ~/exp_bench/venv-aisbench/bin/pip install -e ~/exp_bench/benchmark --no-build-isolation
 
-# 2) 使用 uv 创建独立 Python 3.12 环境安装 agentx-harness==1.0.13
+# 2) 使用 uv 创建 Python 3.12 隔离环境安装 agentx-harness==1.0.13
 curl -LsSf https://astral.sh/uv/install.sh | sh
 uv venv --python 3.12 ~/exp_bench/venv-agentx
 uv pip install --python ~/exp_bench/venv-agentx/bin/python "agentx-harness==1.0.13"
 ~/exp_bench/venv-agentx/bin/agentx --version   # 预期输出 1.0.13</code></pre>
-      </div>
+          </div>
 
-      <div class="code-card">
-        <div class="code-head">
-          <span>Step 2 · 下载 256K 公开轨迹集、SHA-256 校验并无损拆分为 393 个单文件 JSON（避 pyarrow 溢出）</span>
-          <button class="btn-copy" type="button" data-copy="cmd2">一键复制</button>
-        </div>
-        <pre id="cmd2"><code>set -euo pipefail
+          <div class="code-box" style="margin-top:0.9rem;">
+            <div class="code-box-head">
+              <span>Step 2 · 下载公开 256K 轨迹集、校验 SHA-256 并无损拆分为 393 个单文件 JSON</span>
+              <button class="copy-btn" type="button" data-copy-target="copyCmd2">一键复制</button>
+            </div>
+            <pre id="copyCmd2"><code>set -euo pipefail
 mkdir -p /data01/bench/data/cc-traces-weka-062126-256k /data01/bench/data/cc-traces-weka-062126-256k-json
 export HF_ENDPOINT="https://hf-mirror.com"
 
-# 1) 下载锁定 revision 的官方 traces.jsonl
+# 1) 下载固定 revision 的官方 traces.jsonl
 curl -L --fail --retry 5   "$HF_ENDPOINT/datasets/semianalysisai/cc-traces-weka-062126-256k/resolve/8fecd2fc56694469f758f0afbbb6335ad3043740/traces.jsonl"   -o /data01/bench/data/cc-traces-weka-062126-256k/traces.jsonl
 
 # 2) 校验官方 SHA-256（预期输出 OK）
 echo "e39cd2ff3eba21d4a3664be51da743ac3d2149a1933898cafc7bfeac8147eeef  /data01/bench/data/cc-traces-weka-062126-256k/traces.jsonl" | sha256sum -c -
 
-# 3) 无损拆分为 393 个独立 .json 文件（供 weka_trace 加载器直接读取）
+# 3) 无损按行拆分为 393 个 .json 文件（避开 pyarrow 10MiB 单行 JSONL 溢出报错）
 python3 -c '
 import pathlib
 src = pathlib.Path("/data01/bench/data/cc-traces-weka-062126-256k/traces.jsonl")
@@ -1218,37 +692,37 @@ for i, line in enumerate(src.open("r", encoding="utf-8")):
         n += 1
 print(f"Split {n} traces into {dst}")
 '</code></pre>
-      </div>
+          </div>
 
-      <div class="code-card">
-        <div class="code-head">
-          <span>Step 3 · 冷启动清缓存 + MindIE-Motor RBG 部署 + 发压前探针验收（Exp 3 必检）</span>
-          <button class="btn-copy" type="button" data-copy="cmd3">一键复制</button>
-        </div>
-        <pre id="cmd3"><code># 1) 每组实验前在 4 台业务节点执行冷启动清理，确认 0/32 卡占用且 free &gt;= 800 GiB
+          <div class="code-box" style="margin-top:0.9rem;">
+            <div class="code-box-head">
+              <span>Step 3 · 4 节点冷启动清缓存 + MindIE-Motor RBG 部署 + Exp 3 亲和探针验收</span>
+              <button class="copy-btn" type="button" data-copy-target="copyCmd3">一键复制</button>
+            </div>
+            <pre id="copyCmd3"><code># 1) 每组实验前在 4 台业务节点执行冷启动清理，确认 0/32 卡占用且 free &gt;= 800 GiB
 sync &amp;&amp; echo 3 &gt; /proc/sys/vm/drop_caches
 free -h &amp;&amp; npu-smi info
 
-# 2) 部署 MindIE-Motor（切换配置套 1 或配置套 2 仅替换 CONFIG_DIR）
+# 2) 部署 MindIE-Motor（切换套 1 / 套 2 仅替换 CONFIG_DIR）
 export CONFIG_DIR="/path/to/configs/motor_memcache"   # 或 /path/to/configs/motor_memcache_kv_affinity
 cp "$CONFIG_DIR/mmc-local-inprocess.conf"    examples/deployer/startup/roles/kv_store_backends/memcache/mmc-local-inprocess.conf
 python3 examples/deployer/deploy.py --config_dir "$CONFIG_DIR" --skip-check --nostep
 
-# 3) 开启纯 HBM KV 亲和（配置套 2）发压前必检：ZMQ 5557/5558/6557/6558 + kv-conductor 双 DP 注册
+# 3) 若部署套 2（纯 HBM KV 亲和），发压前必检 ZMQ 端口与 kv-conductor 注册双 DP
 NS="mindie-motor"
 for POD in $(kubectl -n "$NS" get pods -o name | grep prefill); do
   kubectl -n "$NS" exec "$POD" -- netstat -tlnp 2&gt;/dev/null | grep -E "555|655|10000" || true
 done
 COND_POD=$(kubectl -n "$NS" get pods -o name | grep kv-conductor | head -n 1)
 kubectl -n "$NS" exec "$COND_POD" -- curl -sS http://127.0.0.1:13333/workers | python3 -m json.tool</code></pre>
-      </div>
+          </div>
 
-      <div class="code-card">
-        <div class="code-head">
-          <span>Step 4 · 900s AgentX 256K 正式压测启动命令（三组仅替换 TARGET_URL 与 OUT_DIR）</span>
-          <button class="btn-copy btn-copy-primary" type="button" data-copy="cmd4">一键复制压测命令</button>
-        </div>
-        <pre id="cmd4"><code>unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY
+          <div class="code-box" style="margin-top:0.9rem;">
+            <div class="code-box-head">
+              <span>Step 4 · 900s AgentX 256K 正式压测启动命令（三组仅替换 TARGET_URL 与 OUT_DIR）</span>
+              <button class="copy-btn copy-btn-primary" type="button" data-copy-target="copyCmd4">一键复制正式压测命令</button>
+            </div>
+            <pre id="copyCmd4"><code>unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY
 
 # 直拉 Proxy 入口：http://&lt;P0_IP&gt;:18020
 # Motor 推理入口： http://&lt;NODE_IP&gt;:31015  或  http://&lt;COORDINATOR_POD_IP&gt;:1025
@@ -1257,16 +731,16 @@ export MODEL_DIR="/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8"
 export DATA_JSON_DIR="/data01/bench/data/cc-traces-weka-062126-256k-json"
 export OUT_DIR="./aisbench_out_$(date +%Y%m%d_%H%M%S)"
 
-# （先打 2 条短请求预热 Triton 算子并抓 Prefill P0/P1 /metrics t0 基线，再启动正式压测）
+# （先打 2 条短请求预热 Triton 算子，再采 Prefill P0/P1 /metrics 基线 t0，随后启动正式压测）
 ~/exp_bench/venv-aisbench/bin/ais_bench --mode agentx_raw   --agentx-python ~/exp_bench/venv-agentx/bin/python   --agentx-env HF_HUB_OFFLINE=1   --agentx-env NO_PROXY='*'   --agentx-env AGENTX_PROCESS_TIMEOUT=7200   --agentx-extra-arg "--url $TARGET_URL --endpoint /v1/chat/completions --model dsv41 --concurrency 32 --custom-dataset-type weka_trace --input-file $DATA_JSON_DIR --tokenizer $MODEL_DIR --benchmark-duration 900.0 --unsafe-override"   --work-dir "$OUT_DIR" 2&gt;&amp;1 | tee "${OUT_DIR}.console.log"</code></pre>
-      </div>
+          </div>
 
-      <div class="code-card">
-        <div class="code-head">
-          <span>Step 5 · Prefill P0+P1 真实 HBM / MemCache 命中率增量采样脚本（t0 / t1 差值）</span>
-          <button class="btn-copy" type="button" data-copy="cmd5">一键复制采样脚本</button>
-        </div>
-        <pre id="cmd5"><code>cat &lt;&lt;'EOF' &gt; sample_prefill_cache_hit.py
+          <div class="code-box" style="margin-top:0.9rem;">
+            <div class="code-box-head">
+              <span>Step 5 · Prefill P0+P1 真实 HBM / MemCache 命中率增量采样脚本（剥离 Decode 干扰）</span>
+              <button class="copy-btn" type="button" data-copy-target="copyCmd5">一键复制采样脚本</button>
+            </div>
+            <pre id="copyCmd5"><code>cat &lt;&lt;'EOF' &gt; sample_prefill_cache_hit.py
 #!/usr/bin/env python3
 """用法：
   1) 发压前采 t0：python3 sample_prefill_cache_hit.py snap t0.json http://&lt;P0_IP&gt;:&lt;P0_PORT&gt; http://&lt;P1_IP&gt;:&lt;P1_PORT&gt;
@@ -1310,71 +784,79 @@ else:
     print(f"Prefill MemCache Hit Rate = {eh / max(eq, 1) * 100:.2f}% (hits={eh:,.0f} / queries={eq:,.0f})")
 EOF
 chmod +x sample_prefill_cache_hit.py</code></pre>
-      </div>
-    </section>
-
-    <!-- ================================================================ -->
-    <!-- 6. 两套严格单变量正式配置（默认折叠 + 一键复制） -->
-    <!-- ================================================================ -->
-    <section id="sec-configs" class="sec">
-      <div class="sec-head">
-        <div>
-          <div class="sec-kicker">06 · Strict Single-Variable Configs</div>
-          <h2>仅保留 2 套正式配置文件（全量 Diff 仅 4 项 KV 亲和字段，默认折叠一键复制）</h2>
-          <p class="sec-sub">与仓库 <a href="https://github.com/studioaower/userQuestion/tree/main/configs" target="_blank" rel="noopener"><code>configs/</code> ↗</a> 100% 字节一致，已通过 <code>json.tool</code> 与 RBG v0.8.0 实机部署验证。</p>
+          </div>
         </div>
-      </div>
+      </section>
 
-      <div class="tbl-wrap" style="margin-bottom:1rem;">
-        <table class="tbl">
-          <thead>
-            <tr>
-              <th style="width:32%">文件 / JSON 字段路径</th>
-              <th style="width:30%">MindIE-Motor + MemCache 池化</th>
-              <th style="width:38%">MindIE-Motor + MemCache 池化 + 纯 HBM KV 亲和</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><code>env.json</code> 与 <code>mmc-local-inprocess.conf</code></td>
-              <td colspan="2"><strong>100% 字节级完全一致</strong>（含 <code>MOTOR_ENABLE_IPC_HOST=1</code>、双端 <code>LD_PRELOAD=libjemalloc.so.2</code>、<code>device_rdma</code>、<code>dram.size=12GB</code>、<code>log_level=error</code>）</td>
-            </tr>
-            <tr>
-              <td>Prefill / Decode 引擎推理参数</td>
-              <td colspan="2"><strong>100% 完全一致</strong>（<code>gpu_memory_utilization=0.9</code>、<code>max-num-batched-tokens=16384/400</code>、<code>max-num-seqs=256/64</code>、<code>num_workers=4</code>）</td>
-            </tr>
-            <tr class="hl-row">
-              <td><strong>差异 1：</strong><code>prefill_scheduler_type</code></td>
-              <td><code>"load_balance"</code></td>
-              <td><strong><code>"kv_cache_affinity"</code></strong></td>
-            </tr>
-            <tr class="hl-row">
-              <td><strong>差异 2：</strong><code>scheduler_config.kv_affinity</code></td>
-              <td>（无）</td>
-              <td><strong><code>{"mode":"unified","load_weight":0.3,"hit_rate_threshold":0.05}</code></strong></td>
-            </tr>
-            <tr class="hl-row">
-              <td><strong>差异 3：</strong><code>prefill.kv-events-config</code></td>
-              <td>（无）</td>
-              <td><strong><code>{"publisher":"zmq","enable_kv_cache_events":true,"endpoint":"tcp://*:5557","replay_endpoint":"tcp://*:6557","topic":"kv-events"}</code></strong></td>
-            </tr>
-            <tr class="hl-row">
-              <td><strong>差异 4：</strong><code>kv_conductor_config</code></td>
-              <td>（无）</td>
-              <td><strong><code>{"block_size":128,"http_server_port":13333}</code></strong></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div class="cfg-drawer">
-        <div class="cfg-top">
-          <div><strong>公共文件 1 · <code>env.json</code></strong>（32 行 · 含 <code>MOTOR_ENABLE_IPC_HOST=1</code> 与双端 <code>LD_PRELOAD</code>）· <a href="https://github.com/studioaower/userQuestion/blob/main/configs/motor_memcache/env.json" target="_blank" rel="noopener">GitHub ↗</a></div>
-          <button class="btn-copy btn-copy-primary" type="button" data-copy="cfgEnv">一键复制 env.json</button>
+      <!-- ================================================================= -->
+      <!-- 第五章：仅两套严格单变量正式配置（默认折叠一键复制） -->
+      <!-- ================================================================= -->
+      <section id="ch-5" class="doc-section">
+        <div class="step-heading">
+          <span class="step-tag">第五章 · 两套严格单变量正式配置交付</span>
+          <h3>仅保留 2 套面向 4 机 32 卡 800I A2 的正式配置（默认折叠态，一键复制完整文件）</h3>
         </div>
-        <details>
-          <summary>展开查看完整 env.json（默认折叠）</summary>
-          <pre id="cfgEnv"><code>{
+
+        <div class="context-card">
+          <div class="context-kicker">配置交付 · 与仓库 configs/ 100% 字节一致 · 经脚本核验严格仅 4 项 Diff</div>
+          <h4>5.1 严格单变量差异审计表（配置套 1 → 配置套 2）</h4>
+
+          <div class="compare-table-wrap ab-table-wrap">
+            <table class="clean-table">
+              <thead>
+                <tr>
+                  <th style="width:30%">文件 / JSON 路径</th>
+                  <th style="width:30%">MindIE-Motor + MemCache 池化<span class="cell-sub"><code>configs/motor_memcache/</code></span></th>
+                  <th style="width:40%">MindIE-Motor + MemCache + 纯 HBM KV 亲和<span class="cell-sub"><code>configs/motor_memcache_kv_affinity/</code></span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>env.json</code></td>
+                  <td colspan="2"><strong>100% 字节级一致</strong>（含 <code>MOTOR_ENABLE_IPC_HOST=1</code> 与 P/D 双端 <code>LD_PRELOAD=/usr/lib/aarch64-linux-gnu/libjemalloc.so.2</code>）</td>
+                </tr>
+                <tr>
+                  <td><code>mmc-local-inprocess.conf</code></td>
+                  <td colspan="2"><strong>100% 字节级一致</strong>（<code>protocol=device_rdma</code>、<code>dram.size=12GB</code>、<code>log_level=error</code>、<code>backend_id=&lt;POD_IP&gt;</code>、<code>dram.best_effort.enabled=true</code>）</td>
+                </tr>
+                <tr>
+                  <td>Prefill / Decode 引擎全部参数</td>
+                  <td colspan="2"><strong>100% 完全一致</strong>（<code>gpu_memory_utilization=0.9</code>、<code>max-num-batched-tokens=16384/400</code>、<code>max-num-seqs=256/64</code>、<code>num_workers=4</code>）</td>
+                </tr>
+                <tr class="highlight-tr">
+                  <td><strong>差异 1：</strong><code>motor_coordinator_config.<wbr />scheduler_config.<wbr />prefill_scheduler_type</code></td>
+                  <td><code>"load_balance"</code></td>
+                  <td><strong><code>"kv_cache_affinity"</code></strong></td>
+                </tr>
+                <tr class="highlight-tr">
+                  <td><strong>差异 2：</strong><code>motor_coordinator_config.<wbr />scheduler_config.<wbr />kv_affinity</code></td>
+                  <td>（无此项）</td>
+                  <td><strong><code>{"mode": "unified", "load_weight": 0.3, "hit_rate_threshold": 0.05}</code></strong></td>
+                </tr>
+                <tr class="highlight-tr">
+                  <td><strong>差异 3：</strong><code>motor_engine_prefill_config.<wbr />engine_config.<wbr />kv-events-config</code></td>
+                  <td>（无此项）</td>
+                  <td><strong><code>{"publisher": "zmq", "enable_kv_cache_events": true, "endpoint": "tcp://*:5557", "replay_endpoint": "tcp://*:6557", "topic": "kv-events"}</code></strong></td>
+                </tr>
+                <tr class="highlight-tr">
+                  <td><strong>差异 4：</strong><code>kv_conductor_config</code></td>
+                  <td>（无此项）</td>
+                  <td><strong><code>{"block_size": 128, "http_server_port": 13333}</code></strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h5 style="margin-top:1.1rem;">5.2 完整配置文件（默认折叠态，点击按钮即可一键复制）</h5>
+
+          <div class="sub-box" style="margin-top:0.7rem;">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.6rem;">
+              <div><strong>公共 <code>env.json</code></strong>（32 行 · 两套完全一致）· <a href="https://github.com/studioaower/userQuestion/blob/main/configs/motor_memcache/env.json" target="_blank" rel="noopener" style="color:var(--primary);">GitHub 原文件 ↗</a></div>
+              <button class="copy-btn copy-btn-primary" type="button" data-copy-target="cfgEnvJson">一键复制 env.json</button>
+            </div>
+            <details class="deep-drawer" style="margin-top:0.55rem;">
+              <summary>展开查看完整 <code>env.json</code>（默认折叠）</summary>
+              <div class="code-box" style="margin-top:0.5rem;"><pre id="cfgEnvJson"><code>{
   &quot;version&quot;: &quot;2.0.0&quot;,
   &quot;motor_common_env&quot;: {
     &quot;CANN_INSTALL_PATH&quot;: &quot;/usr/local/Ascend&quot;,
@@ -1405,18 +887,18 @@ chmod +x sample_prefill_cache_hit.py</code></pre>
     &quot;LD_PRELOAD&quot;: &quot;/usr/lib/aarch64-linux-gnu/libjemalloc.so.2&quot;
   },
   &quot;motor_kv_cache_store_env&quot;: {}
-}</code></pre>
-        </details>
-      </div>
+}</code></pre></div>
+            </details>
+          </div>
 
-      <div class="cfg-drawer">
-        <div class="cfg-top">
-          <div><strong>公共文件 2 · <code>mmc-local-inprocess.conf</code></strong>（<code>device_rdma</code> · <code>12GB×8=96GB/机</code> · <code>log_level=error</code>）· <a href="https://github.com/studioaower/userQuestion/blob/main/configs/motor_memcache/mmc-local-inprocess.conf" target="_blank" rel="noopener">GitHub ↗</a></div>
-          <button class="btn-copy btn-copy-primary" type="button" data-copy="cfgMmc">一键复制 mmc-local-inprocess.conf</button>
-        </div>
-        <details>
-          <summary>展开查看完整 mmc-local-inprocess.conf（默认折叠）</summary>
-          <pre id="cfgMmc"><code>## MetaService address. The K8s service FQDN placeholder is replaced by
+          <div class="sub-box" style="margin-top:0.7rem;">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.6rem;">
+              <div><strong>公共 <code>mmc-local-inprocess.conf</code></strong>（<code>device_rdma</code> · <code>12GB×8=96GB/机</code> · <code>log_level=error</code>）· <a href="https://github.com/studioaower/userQuestion/blob/main/configs/motor_memcache/mmc-local-inprocess.conf" target="_blank" rel="noopener" style="color:var(--primary);">GitHub 原文件 ↗</a></div>
+              <button class="copy-btn copy-btn-primary" type="button" data-copy-target="cfgMmcConf">一键复制 mmc-local-inprocess.conf</button>
+            </div>
+            <details class="deep-drawer" style="margin-top:0.55rem;">
+              <summary>展开查看完整 <code>mmc-local-inprocess.conf</code>（默认折叠）</summary>
+              <div class="code-box" style="margin-top:0.5rem;"><pre id="cfgMmcConf"><code>## MetaService address. The K8s service FQDN placeholder is replaced by
 ## common.sh at deploy time using $KVS_MASTER_SERVICE.
 ock.mmc.meta_service_url = tcp://mindie-motor-kvs-master:50088
 
@@ -1455,18 +937,18 @@ ubsio.disk.path =
 ubsio.mem.size_in_gb = 10
 ubsio.wcache.evict_water_level = 0
 ubsio.wcache.disk_evict_water_level = 90
-ubsio.standalone.device_count = 1</code></pre>
-        </details>
-      </div>
+ubsio.standalone.device_count = 1</code></pre></div>
+            </details>
+          </div>
 
-      <div class="cfg-drawer">
-        <div class="cfg-top">
-          <div><strong>配置套 1 · MindIE-Motor + MemCache 池化（<code>configs/motor_memcache/user_config.json</code>）</strong>· <a href="https://github.com/studioaower/userQuestion/blob/main/configs/motor_memcache/user_config.json" target="_blank" rel="noopener">GitHub ↗</a></div>
-          <button class="btn-copy btn-copy-primary" type="button" data-copy="cfgU1">一键复制套 1 user_config.json</button>
-        </div>
-        <details>
-          <summary>展开查看完整 user_config.json（199 行 · 默认折叠）</summary>
-          <pre id="cfgU1"><code>{
+          <div class="sub-box" style="margin-top:0.7rem;">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.6rem;">
+              <div><strong>配置套 1 · MindIE-Motor + MemCache 池化（<code>configs/motor_memcache/user_config.json</code>）</strong>· <a href="https://github.com/studioaower/userQuestion/blob/main/configs/motor_memcache/user_config.json" target="_blank" rel="noopener" style="color:var(--primary);">GitHub 原文件 ↗</a></div>
+              <button class="copy-btn copy-btn-primary" type="button" data-copy-target="cfgUser1">一键复制套 1 user_config.json</button>
+            </div>
+            <details class="deep-drawer" style="margin-top:0.55rem;">
+              <summary>展开查看完整 <code>configs/motor_memcache/user_config.json</code>（199 行 · 默认折叠）</summary>
+              <div class="code-box" style="margin-top:0.5rem;"><pre id="cfgUser1"><code>{
   &quot;version&quot;: &quot;v2.0&quot;,
   &quot;motor_deploy_config&quot;: {
     &quot;p_instances_num&quot;: 1,
@@ -1664,18 +1146,18 @@ ubsio.standalone.device_count = 1</code></pre>
       }
     }
   }
-}</code></pre>
-        </details>
-      </div>
+}</code></pre></div>
+            </details>
+          </div>
 
-      <div class="cfg-drawer">
-        <div class="cfg-top">
-          <div><strong>配置套 2 · MindIE-Motor + MemCache 池化 + 纯 HBM KV 亲和（<code>configs/motor_memcache_kv_affinity/user_config.json</code>）</strong>· <a href="https://github.com/studioaower/userQuestion/blob/main/configs/motor_memcache_kv_affinity/user_config.json" target="_blank" rel="noopener">GitHub ↗</a></div>
-          <button class="btn-copy btn-copy-primary" type="button" data-copy="cfgU2">一键复制套 2 user_config.json</button>
-        </div>
-        <details>
-          <summary>展开查看完整 user_config.json（215 行 · 默认折叠）</summary>
-          <pre id="cfgU2"><code>{
+          <div class="sub-box" style="margin-top:0.7rem;">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.6rem;">
+              <div><strong>配置套 2 · MindIE-Motor + MemCache + 纯 HBM KV 亲和（<code>configs/motor_memcache_kv_affinity/user_config.json</code>）</strong>· <a href="https://github.com/studioaower/userQuestion/blob/main/configs/motor_memcache_kv_affinity/user_config.json" target="_blank" rel="noopener" style="color:var(--primary);">GitHub 原文件 ↗</a></div>
+              <button class="copy-btn copy-btn-primary" type="button" data-copy-target="cfgUser2">一键复制套 2 user_config.json</button>
+            </div>
+            <details class="deep-drawer" style="margin-top:0.55rem;">
+              <summary>展开查看完整 <code>configs/motor_memcache_kv_affinity/user_config.json</code>（215 行 · 默认折叠）</summary>
+              <div class="code-box" style="margin-top:0.5rem;"><pre id="cfgUser2"><code>{
   &quot;version&quot;: &quot;v2.0&quot;,
   &quot;motor_deploy_config&quot;: {
     &quot;p_instances_num&quot;: 1,
@@ -1889,225 +1371,218 @@ ubsio.standalone.device_count = 1</code></pre>
     &quot;block_size&quot;: 128,
     &quot;http_server_port&quot;: 13333
   }
-}</code></pre>
-        </details>
-      </div>
-    </section>
-
-    <!-- ================================================================ -->
-    <!-- 7. 原始实测产物与脱敏日志归档 -->
-    <!-- ================================================================ -->
-    <section id="sec-artifacts" class="sec">
-      <div class="sec-head">
-        <div>
-          <div class="sec-kicker">07 · Raw Artifacts &amp; Logs</div>
-          <h2>完整 <code>ais_bench</code> 实测产物、增量快照与脱敏运行日志</h2>
-          <p class="sec-sub">全部结果文件与脱敏关键日志均已归档至 GitHub 仓库 <code>results/</code> 目录，支持逐条核查定位。</p>
+}</code></pre></div>
+            </details>
+          </div>
         </div>
-      </div>
+      </section>
 
-      <div class="tbl-wrap">
-        <table class="tbl">
-          <thead>
-            <tr>
-              <th style="width:28%">实验组</th>
-              <th style="width:18%">归档状态</th>
-              <th style="width:54%">仓库直达链接（<code>ais_bench</code> 原表 + <code>/metrics</code> + 脱敏日志）</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>Exp 1 · 原生 Docker 直拉 + Standalone MemCache</strong></td>
-              <td><span class="delta-pill pill-good">✓ 已上传归档</span></td>
-              <td>
-                <a href="https://github.com/studioaower/userQuestion/tree/main/results/exp1_direct_memcache" target="_blank" rel="noopener"><code>results/exp1_direct_memcache/</code> ↗</a> ·
-                <a href="https://github.com/studioaower/userQuestion/blob/main/results/exp1_direct_memcache/agentx_summary.csv" target="_blank" rel="noopener">summary.csv</a> ·
-                <a href="https://github.com/studioaower/userQuestion/blob/main/results/exp1_direct_memcache/profile_export_console.txt" target="_blank" rel="noopener">console.txt</a> ·
-                <a href="https://github.com/studioaower/userQuestion/blob/main/results/exp1_direct_memcache/metrics_delta.txt" target="_blank" rel="noopener">metrics_delta.txt</a> ·
-                <a href="https://github.com/studioaower/userQuestion/tree/main/results/exp1_direct_memcache/logs" target="_blank" rel="noopener">logs/</a>
-              </td>
-            </tr>
-            <tr>
-              <td><strong>Exp 2 · MindIE-Motor + MemCache 池化</strong></td>
-              <td><span class="delta-pill pill-good">✓ 已上传归档</span></td>
-              <td>
-                <a href="https://github.com/studioaower/userQuestion/tree/main/results/exp2_motor_memcache" target="_blank" rel="noopener"><code>results/exp2_motor_memcache/</code> ↗</a> ·
-                <a href="https://github.com/studioaower/userQuestion/blob/main/results/exp2_motor_memcache/agentx_summary.csv" target="_blank" rel="noopener">summary.csv</a> ·
-                <a href="https://github.com/studioaower/userQuestion/blob/main/results/exp2_motor_memcache/profile_export_console.txt" target="_blank" rel="noopener">console.txt</a> ·
-                <a href="https://github.com/studioaower/userQuestion/blob/main/results/exp2_motor_memcache/metrics_delta.txt" target="_blank" rel="noopener">metrics_delta.txt</a> ·
-                <a href="https://github.com/studioaower/userQuestion/tree/main/results/exp2_motor_memcache/logs" target="_blank" rel="noopener">logs/ (7 Pods)</a>
-              </td>
-            </tr>
-            <tr>
-              <td><strong>Exp 3 · MindIE-Motor + MemCache + 纯 HBM KV 亲和</strong></td>
-              <td><span class="delta-pill pill-warn">⏳ 压测完成后上传</span></td>
-              <td>
-                <code>results/exp3_motor_memcache_kv_affinity/</code>（正在 4 机 32 卡实测中，结束后将同步上传全量 8 Pod 与 <code>kv-conductor</code> 路由日志）
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
+      <!-- ================================================================= -->
+      <!-- 第六章：零劣化对齐要点与原始产物日志索引 -->
+      <!-- ================================================================= -->
+      <section id="ch-6" class="doc-section">
+        <div class="step-heading">
+          <span class="step-tag">第六章 · Motor 零劣化关键对齐项与全量日志产物索引</span>
+          <h3>为什么本次 Motor + MemCache 反超直拉 +10.9%？及三组 GitHub 原始产物直达</h3>
+        </div>
 
-    <footer class="footer">
-      <span>DeepSeek-V4.1-Flash 4 机 32 卡 800I A2 · MindIE-Motor + MemCache + 纯 HBM KV 亲和 1:1 实测交付页</span>
-      <a href="#sec-verdict">回到顶部 ↑</a>
-    </footer>
-  </main>
+        <div class="context-card">
+          <div class="context-kicker">工程复盘 1 / 2 · 必须对齐的 4 个零劣化关键配置项</div>
+          <h4>6.1 消除 Motor 单开 MemCache 历史劣化的 4 个关键点</h4>
+          <div class="compare-table-wrap ab-table-wrap">
+            <table class="clean-table">
+              <thead>
+                <tr>
+                  <th style="width:24%">关键配置项</th>
+                  <th style="width:38%">缺失 / 错配时的劣化机制</th>
+                  <th style="width:38%">本次交付配置对齐做法</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>双端 <code>LD_PRELOAD</code> + 容器装 <code>libjemalloc2</code></strong></td>
+                  <td>长上下文叠加 MemCache 大块 Host 内存申请释放，默认 glibc malloc 产生锁竞争与内存碎片，推高 TTFT 抖动。</td>
+                  <td>P/D 双端均配置 <code>LD_PRELOAD=/usr/lib/aarch64-linux-gnu/libjemalloc.so.2</code> 且镜像补装 <code>libjemalloc2</code> 真实生效。</td>
+                </tr>
+                <tr>
+                  <td><strong><code>MOTOR_ENABLE_IPC_HOST=1</code> + <code>num_workers=4</code></strong></td>
+                  <td>单 Worker Coordinator 在高并发长流式输出下易形成 SSE 转发瓶颈，关闭主机 IPC 会增加本机通信开销。</td>
+                  <td>开启 <code>MOTOR_ENABLE_IPC_HOST=1</code> 与 <code>num_workers=4</code>，实测 Coordinator 调度延迟仅 1.0–1.6 ms，ITL 优于直拉 17.8%。</td>
+                </tr>
+                <tr>
+                  <td><strong><code>mmc-local-inprocess.conf</code> 8 倍缩放与日志级</strong></td>
+                  <td>800I A2 Motor 强制 InProcess（单机 8 进程 × <code>dram.size</code>），错配 100GB 会声明 800GB/机引发宿主页回收悬崖；<code>log_level=info</code> 刷盘拖慢热路径。</td>
+                  <td>校准 <code>dram.size=12GB</code>（4 机实测注册 32 Segment = <strong>384 GiB</strong>，与直拉 400 GiB 对齐）、<code>log_level=error</code>、<code>backend_id=&lt;POD_IP&gt;</code>。</td>
+                </tr>
+                <tr>
+                  <td><strong>不误配静态 <code>no_proxy</code> 覆盖 K8s 域名</strong></td>
+                  <td>照搬直拉静态节点 IP <code>no_proxy</code> 且漏掉 <code>.svc,.cluster.local</code> 时，容器访问 <code>mindie-motor-kvs-master</code> 会误走代理导致超时。</td>
+                  <td>交付 <code>env.json</code> 不硬编码节点 IP <code>no_proxy</code>；若集群存在全局代理则需同时豁免 K8s Pod/Service 网段。</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="context-card">
+          <div class="context-kicker">工程复盘 2 / 2 · GitHub <code>results/</code> 原始产物与脱敏日志定位入口</div>
+          <h4>6.2 三组实验完整 <code>ais_bench</code> 输出文件、<code>/metrics</code> 增量与脱敏日志索引</h4>
+          <div class="compare-table-wrap ab-table-wrap">
+            <table class="clean-table">
+              <thead>
+                <tr>
+                  <th style="width:28%">实验组</th>
+                  <th style="width:16%">归档状态</th>
+                  <th style="width:56%">仓库直达链接（<code>agentx_summary</code> / <code>console</code> / <code>metrics_delta</code> / 脱敏日志）</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Exp 1 · 原生 Docker 直拉 + Standalone MemCache</strong></td>
+                  <td><strong style="color:var(--ok, #2E6F4E);">✓ 已上传</strong></td>
+                  <td>
+                    <a href="https://github.com/studioaower/userQuestion/tree/main/results/exp1_direct_memcache" target="_blank" rel="noopener" style="color:var(--primary);"><code>results/exp1_direct_memcache/</code> ↗</a> ·
+                    <a href="https://github.com/studioaower/userQuestion/blob/main/results/exp1_direct_memcache/agentx_summary.csv" target="_blank" rel="noopener" style="color:var(--primary);">summary.csv</a> ·
+                    <a href="https://github.com/studioaower/userQuestion/blob/main/results/exp1_direct_memcache/profile_export_console.txt" target="_blank" rel="noopener" style="color:var(--primary);">console.txt</a> ·
+                    <a href="https://github.com/studioaower/userQuestion/blob/main/results/exp1_direct_memcache/metrics_delta.txt" target="_blank" rel="noopener" style="color:var(--primary);">metrics_delta.txt</a> ·
+                    <a href="https://github.com/studioaower/userQuestion/tree/main/results/exp1_direct_memcache/logs" target="_blank" rel="noopener" style="color:var(--primary);">logs/</a>
+                  </td>
+                </tr>
+                <tr>
+                  <td><strong>Exp 2 · MindIE-Motor + MemCache 池化</strong></td>
+                  <td><strong style="color:var(--ok, #2E6F4E);">✓ 已上传</strong></td>
+                  <td>
+                    <a href="https://github.com/studioaower/userQuestion/tree/main/results/exp2_motor_memcache" target="_blank" rel="noopener" style="color:var(--primary);"><code>results/exp2_motor_memcache/</code> ↗</a> ·
+                    <a href="https://github.com/studioaower/userQuestion/blob/main/results/exp2_motor_memcache/agentx_summary.csv" target="_blank" rel="noopener" style="color:var(--primary);">summary.csv</a> ·
+                    <a href="https://github.com/studioaower/userQuestion/blob/main/results/exp2_motor_memcache/profile_export_console.txt" target="_blank" rel="noopener" style="color:var(--primary);">console.txt</a> ·
+                    <a href="https://github.com/studioaower/userQuestion/blob/main/results/exp2_motor_memcache/metrics_delta.txt" target="_blank" rel="noopener" style="color:var(--primary);">metrics_delta.txt</a> ·
+                    <a href="https://github.com/studioaower/userQuestion/tree/main/results/exp2_motor_memcache/logs" target="_blank" rel="noopener" style="color:var(--primary);">logs/ (7 Pods)</a>
+                  </td>
+                </tr>
+                <tr>
+                  <td><strong>Exp 3 · MindIE-Motor + MemCache + 纯 HBM KV 亲和</strong></td>
+                  <td><strong style="color:var(--warn, #9A5B13);">⏳ 实测中</strong></td>
+                  <td>
+                    <code>results/exp3_motor_memcache_kv_affinity/</code>（4 机 32 卡 900s 压测完成后立即同步上传全量产物与 <code>kv-conductor</code> 路由日志）
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <footer class="doc-footer">
+        <span>DeepSeek-V4.1-Flash 4 机 32 卡 800I A2 · MindIE-Motor + MemCache + 纯 HBM KV 亲和 1:1 实测交付手册</span>
+        <a href="#ch-1">回到顶部 ↑</a>
+      </footer>
+    </main>
+  </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite">已复制到剪贴板</div>
-
+  <script src="app.js"></script>
   <script>
-    const METRICS = [{"id": "ttft", "tab": "TTFT 首字延迟", "csv_key": "Time to First Token (ms)", "unit": "ms", "dec": 1, "lower_is_better": true, "what_to_look": "同时检视短上下文（Min / P5 / P10）、典型中位（P50 / Avg / P75）与长尾排队（P90 / P95 / P99 / Max）。多轮闭环回放中，Decode 越快会让并发会话更快进入更长的后续轮次，需结合 Prefill 吞吐与平均输入长度综合判读。", "summary": "Exp 2 (Motor+MemCache) 在 Min (-26.5%)、P5 (-1.0%)、P10 (-1.3%)、P75 (-0.1%)、P90 (-5.2%) 与 Max (-6.3%) 均持平或优于直拉；Avg (+4.1%)、P95 (+13.0%)、P99 (+16.8%) 略高是因为 Motor 更快的 Decode 推高了多轮输入深度（总输入 +9.6%、Prefill 并发 P99 25 vs 17），而 Prefill 实际有效吞吐仍高出 +10.8%（82.3K vs 74.3K tok/s）。 Exp 3（纯 HBM KV 亲和）正在 4 机 32 卡实测中，完成后立即回填单变量对照。", "chart_keys": ["min", "p10", "p25", "p50", "avg", "p75", "p90", "p95", "p99", "max"], "e1": {"avg": 3689.66, "min": 1037.31, "max": 19628.37, "sum": 3350206.87, "p1": 1265.53, "p5": 1560.62, "p10": 1810.55, "p25": 2361.33, "p50": 3173.75, "p75": 4391.17, "p90": 6158.28, "p95": 7278.69, "p99": 12852.27, "std": 2121.64}, "e2": {"avg": 3842.45, "min": 762.86, "max": 18383.45, "sum": 3727180.48, "p1": 1274.0, "p5": 1544.3, "p10": 1787.48, "p25": 2398.54, "p50": 3302.95, "p75": 4387.35, "p90": 5836.04, "p95": 8221.92, "p99": 15010.57, "std": 2452.7}, "e3": null}, {"id": "itl", "tab": "ITL Token 间延迟", "csv_key": "Inter Token Latency (ms)", "unit": "ms", "dec": 2, "lower_is_better": true, "what_to_look": "衡量流式吐字流畅度。对比单进程 Python load_balance_proxy 与 Motor 4-Worker Coordinator 在 32 并发长输出场景下从 P1 到 Max 的全分位表现。", "summary": "Exp 2 从 P1 到 Max 全部 12 个分位全面优于原生直拉（Avg -17.8%、P50 -19.5%、P75 -20.0%、P90 -19.5%、P99 -7.3%），彻底消除单进程 Python Proxy 流式转发瓶颈。", "chart_keys": ["min", "p10", "p25", "p50", "avg", "p75", "p90", "p95", "p99", "max"], "e1": {"avg": 46.14, "min": 10.2, "max": 144.09, "sum": 41848.53, "p1": 28.39, "p5": 33.69, "p10": 35.82, "p25": 40.86, "p50": 46.16, "p75": 50.88, "p90": 55.22, "p95": 57.92, "p99": 72.06, "std": 8.87}, "e2": {"avg": 37.91, "min": 20.14, "max": 127.77, "sum": 36730.76, "p1": 25.01, "p5": 28.57, "p10": 30.77, "p25": 33.92, "p50": 37.17, "p75": 40.69, "p90": 44.43, "p95": 46.56, "p99": 66.83, "std": 8.16}, "e3": null}, {"id": "e2el", "tab": "E2EL 端到端延迟", "csv_key": "Request Latency (ms)", "unit": "ms", "dec": 0, "lower_is_better": true, "what_to_look": "单条多轮请求从发出到最后一个 Token 返回的完整耗时（TTFT + Decode 耗时），直接反映真实 Agent 单步等待体验。", "summary": "Exp 2 端到端请求延迟全面优于直拉（Avg -8.5%、P50 -10.4%、P75 -13.1%、P90 -11.4%、P99 -6.2%、Max -20.8%），同时 900s 多完成 62 条请求。", "chart_keys": ["min", "p10", "p25", "p50", "avg", "p75", "p90", "p95", "p99", "max"], "e1": {"avg": 25962.34, "min": 1869.98, "max": 342516.02, "sum": 23573804.44, "p1": 3303.55, "p5": 5997.66, "p10": 6895.58, "p25": 8903.68, "p50": 14135.91, "p75": 25786.82, "p90": 50360.86, "p95": 88345.56, "p99": 206181.74, "std": 37276.82}, "e2": {"avg": 23764.67, "min": 1638.41, "max": 271433.15, "sum": 23051734.11, "p1": 3008.82, "p5": 5306.21, "p10": 6159.59, "p25": 7925.59, "p50": 12659.07, "p75": 22398.21, "p90": 44635.5, "p95": 89784.38, "p99": 193397.41, "std": 34206.55}, "e3": null}, {"id": "ttst", "tab": "TTST 第二 Token 延迟", "csv_key": "Time to Second Token (ms)", "unit": "ms", "dec": 2, "lower_is_better": true, "what_to_look": "高度反映 P→D KV 传输衔接与 Decode 首步调度开销。原生直拉单进程 Proxy 在 P99/Max 容易出现明显转发长尾尖刺。", "summary": "Motor 4-Worker Coordinator 带来极显著的 P→D 衔接与首步输出改善：TTST Avg 下降 -33.4%（50.7 vs 76.1 ms），P99 下降 -37.4%，Max 尖刺从 2,355 ms 骤降至 120 ms（-94.9%）。", "chart_keys": ["p1", "p10", "p25", "p50", "avg", "p75", "p90", "p95", "p99", "max"], "e1": {"avg": 76.05, "min": 0.45, "max": 2355.12, "sum": 68979.08, "p1": 0.9, "p5": 17.99, "p10": 29.73, "p25": 51.74, "p50": 71.23, "p75": 93.17, "p90": 122.36, "p95": 140.7, "p99": 166.06, "std": 83.44}, "e2": {"avg": 50.68, "min": 0.61, "max": 119.93, "sum": 49105.36, "p1": 1.01, "p5": 3.06, "p10": 15.12, "p25": 35.03, "p50": 54.52, "p75": 67.95, "p90": 76.34, "p95": 83.28, "p99": 103.89, "std": 23.82}, "e3": null}, {"id": "ttfot", "tab": "TTFOT 首输出延迟", "csv_key": "Time to First Output Token (ms)", "unit": "ms", "dec": 0, "lower_is_better": true, "what_to_look": "DeepSeek-V4.1 开启深度思考（Reasoning）后，从请求发出到结束思考并吐出第一个可见正文 Token 的真实用户感知等待时间。", "summary": "受益于更快的 Decode 推理生成，DeepSeek-V4.1 思考结束到吐出首字正文耗时（TTFOT）在 Exp 2 全面下降：Avg -13.2%、P50 -15.7%、P90 -14.8%。", "chart_keys": ["min", "p10", "p25", "p50", "avg", "p75", "p90", "p95", "p99", "max"], "e1": {"avg": 17846.33, "min": 3124.08, "max": 133738.19, "sum": 5889290.42, "p1": 4023.73, "p5": 5586.51, "p10": 6352.49, "p25": 8901.1, "p50": 13924.73, "p75": 21627.47, "p90": 34751.39, "p95": 42804.5, "p99": 63769.29, "std": 14011.51}, "e2": {"avg": 15497.04, "min": 2764.78, "max": 120766.22, "sum": 5563437.64, "p1": 3521.58, "p5": 4578.51, "p10": 5669.47, "p25": 7902.36, "p50": 11739.38, "p75": 18996.73, "p90": 29606.31, "p95": 37980.93, "p99": 61580.97, "std": 12672.81}, "e3": null}, {"id": "out_user", "tab": "单用户生成速率", "csv_key": "Output Token Throughput Per User (tokens/sec/user)", "unit": "tok/s", "dec": 2, "lower_is_better": false, "what_to_look": "越高越好。衡量每个并发用户实际看到的流式输出速率，与 ITL 互为印证。", "summary": "Exp 2 单用户输出速率在所有主流分位显著领先：Avg 27.21 vs 22.45 tok/s/user（+21.2%），P50 26.91 vs 21.66（+24.2%），P90 32.50 vs 27.91（+16.4%）。", "chart_keys": ["min", "p10", "p25", "p50", "avg", "p75", "p90", "p95", "p99", "max"], "e1": {"avg": 22.45, "min": 6.94, "max": 98.05, "sum": 20363.72, "p1": 13.88, "p5": 17.26, "p10": 18.11, "p25": 19.65, "p50": 21.66, "p75": 24.47, "p90": 27.91, "p95": 29.68, "p99": 35.23, "std": 4.78}, "e2": {"avg": 27.21, "min": 7.83, "max": 49.65, "sum": 26363.28, "p1": 14.99, "p5": 21.48, "p10": 22.51, "p25": 24.57, "p50": 26.91, "p75": 29.48, "p90": 32.5, "p95": 35.01, "p99": 39.99, "std": 4.43}, "e3": null}, {"id": "prefill_tput", "tab": "活跃 Prefill 吞吐", "csv_key": "Active Prefill Throughput (tokens/sec)", "unit": "tok/s", "dec": 0, "lower_is_better": false, "what_to_look": "越高越好。反映 2P (DP2×TP8) 节点在活跃 Prefill 窗口内的真实算力 + 缓存加载综合吞吐能力。", "summary": "Exp 2 活跃 Prefill 吞吐达到 100,657 tok/s（+8.0% vs 直拉 93,205 tok/s），P90 高达 176,792 tok/s（+13.8%），证明 Motor 架构本身在 Prefill 侧并无吞吐损耗。", "chart_keys": ["avg", "p50", "p90", "p95", "p99", "max"], "e1": {"avg": 93205.14, "min": 562.2, "max": 381710.99, "sum": null, "p1": null, "p5": null, "p10": null, "p25": null, "p50": 90502.39, "p75": null, "p90": 155373.68, "p95": 181193.09, "p99": 243592.88, "std": 52454.89}, "e2": {"avg": 100657.06, "min": 506.1, "max": 313115.94, "sum": null, "p1": null, "p5": null, "p10": null, "p25": null, "p50": 95514.6, "p75": null, "p90": 176791.66, "p95": 203952.03, "p99": 251694.78, "std": 56869.59}, "e3": null}];
+    (function () {
+      const METRICS = [{"id": "ttft", "tab": "TTFT 首字延迟", "unit": "ms", "dec": 1, "lower_better": true, "what": "不能只看单一 Avg！必须同时对照短上下文低分位（Min / P5 / P10）、稳态中位（P50 / Avg / P75）与排队尾延迟（P90 / P95 / P99 / Max）。多轮闭环回放中，Decode 越快会让并发会话推进到更长的深轮次（总输入与瞬时排队深度上升），需结合 Prefill 有效吞吐一起看。", "summary": "Exp 2 (Motor+MemCache) 在 Min (-26.5%)、P5 (-1.0%)、P10 (-1.3%)、P75 (-0.1%)、P90 (-5.2%) 与 Max (-6.3%) 均持平或优于直拉；Avg (+4.1%)、P95 (+13.0%)、P99 (+16.8%) 略高是因为 Motor 更快的 Decode 推高了多轮对话推进深度（总输入多 +9.6%、Prefill 并发 P99 升至 25 vs 17），同期 Prefill 有效吞吐仍高出 +10.8%（82.3K vs 74.3K tok/s）。 Exp 3（纯 HBM KV 亲和）正在同一 4 机 32 卡集群 900s 实测中，跑完自动回填。", "bars": ["min", "p10", "p50", "avg", "p75", "p90", "p95", "p99", "max"], "e1": {"avg": 3689.66, "min": 1037.31, "max": 19628.37, "sum": 3350206.87, "p1": 1265.53, "p5": 1560.62, "p10": 1810.55, "p25": 2361.33, "p50": 3173.75, "p75": 4391.17, "p90": 6158.28, "p95": 7278.69, "p99": 12852.27, "std": 2121.64}, "e2": {"avg": 3842.45, "min": 762.86, "max": 18383.45, "sum": 3727180.48, "p1": 1274.0, "p5": 1544.3, "p10": 1787.48, "p25": 2398.54, "p50": 3302.95, "p75": 4387.35, "p90": 5836.04, "p95": 8221.92, "p99": 15010.57, "std": 2452.7}, "e3": null}, {"id": "itl", "tab": "ITL Token 间延迟", "unit": "ms", "dec": 2, "lower_better": true, "what": "衡量流式吐字的顺滑度。重点对照原生直拉（单进程 Python load_balance_proxy）与 Motor（4-Worker Coordinator）从 P1 到 Max 全部 12 个分位的差异。", "summary": "Exp 2 从 P1 到 Max 全 12 分位全面优于原生直拉（Avg -17.8%、P50 -19.5%、P75 -20.0%、P90 -19.5%、P99 -7.3%），彻底消除了单进程 Python Proxy 的流式转发瓶颈。", "bars": ["min", "p10", "p25", "p50", "avg", "p75", "p90", "p95", "p99", "max"], "e1": {"avg": 46.14, "min": 10.2, "max": 144.09, "sum": 41848.53, "p1": 28.39, "p5": 33.69, "p10": 35.82, "p25": 40.86, "p50": 46.16, "p75": 50.88, "p90": 55.22, "p95": 57.92, "p99": 72.06, "std": 8.87}, "e2": {"avg": 37.91, "min": 20.14, "max": 127.77, "sum": 36730.76, "p1": 25.01, "p5": 28.57, "p10": 30.77, "p25": 33.92, "p50": 37.17, "p75": 40.69, "p90": 44.43, "p95": 46.56, "p99": 66.83, "std": 8.16}, "e3": null}, {"id": "e2el", "tab": "E2EL 端到端延迟", "unit": "ms", "dec": 0, "lower_better": true, "what": "单条多轮请求从发出到最后一个 Token 返回的总耗时（TTFT + 完整 Decode），最贴近 Agent 单步任务的端到端真实等待感受。", "summary": "Exp 2 端到端耗时全面领先直拉（Avg -8.5%、P50 -10.4%、P75 -13.1%、P90 -11.4%、P99 -6.2%、Max -20.8%），900s 多完成 62 条长对话请求。", "bars": ["min", "p10", "p25", "p50", "avg", "p75", "p90", "p95", "p99", "max"], "e1": {"avg": 25962.34, "min": 1869.98, "max": 342516.02, "sum": 23573804.44, "p1": 3303.55, "p5": 5997.66, "p10": 6895.58, "p25": 8903.68, "p50": 14135.91, "p75": 25786.82, "p90": 50360.86, "p95": 88345.56, "p99": 206181.74, "std": 37276.82}, "e2": {"avg": 23764.67, "min": 1638.41, "max": 271433.15, "sum": 23051734.11, "p1": 3008.82, "p5": 5306.21, "p10": 6159.59, "p25": 7925.59, "p50": 12659.07, "p75": 22398.21, "p90": 44635.5, "p95": 89784.38, "p99": 193397.41, "std": 34206.55}, "e3": null}, {"id": "ttst", "tab": "TTST 第二 Token 延迟", "unit": "ms", "dec": 2, "lower_better": true, "what": "敏感反映 P→D KV 传输衔接与 Decode 首步调度开销。单进程 Proxy 在高并发长流式下容易在 P99/Max 产生转发抖动尖刺。", "summary": "Motor 4-Worker Coordinator 显著改善 P→D 衔接与首步输出：TTST Avg 下降 -33.4%（50.7 vs 76.1 ms），P99 下降 -37.4%，Max 长尾尖刺从 2,355 ms 骤降至 120 ms（-94.9%）。", "bars": ["p1", "p10", "p25", "p50", "avg", "p75", "p90", "p95", "p99", "max"], "e1": {"avg": 76.05, "min": 0.45, "max": 2355.12, "sum": 68979.08, "p1": 0.9, "p5": 17.99, "p10": 29.73, "p25": 51.74, "p50": 71.23, "p75": 93.17, "p90": 122.36, "p95": 140.7, "p99": 166.06, "std": 83.44}, "e2": {"avg": 50.68, "min": 0.61, "max": 119.93, "sum": 49105.36, "p1": 1.01, "p5": 3.06, "p10": 15.12, "p25": 35.03, "p50": 54.52, "p75": 67.95, "p90": 76.34, "p95": 83.28, "p99": 103.89, "std": 23.82}, "e3": null}, {"id": "ttfot", "tab": "TTFOT 首输出延迟", "unit": "ms", "dec": 0, "lower_better": true, "what": "DeepSeek-V4.1 开启深度思考（Reasoning）后，从发请求到思考结束吐出第一个正文可见 Token 的等待耗时。", "summary": "受益于更快的 Decode 推理，DeepSeek-V4.1 思考结束到吐出首字正文耗时（TTFOT）在 Exp 2 全面下降：Avg -13.2%、P50 -15.7%、P90 -14.8%。", "bars": ["min", "p10", "p25", "p50", "avg", "p75", "p90", "p95", "p99", "max"], "e1": {"avg": 17846.33, "min": 3124.08, "max": 133738.19, "sum": 5889290.42, "p1": 4023.73, "p5": 5586.51, "p10": 6352.49, "p25": 8901.1, "p50": 13924.73, "p75": 21627.47, "p90": 34751.39, "p95": 42804.5, "p99": 63769.29, "std": 14011.51}, "e2": {"avg": 15497.04, "min": 2764.78, "max": 120766.22, "sum": 5563437.64, "p1": 3521.58, "p5": 4578.51, "p10": 5669.47, "p25": 7902.36, "p50": 11739.38, "p75": 18996.73, "p90": 29606.31, "p95": 37980.93, "p99": 61580.97, "std": 12672.81}, "e3": null}, {"id": "out_user", "tab": "单用户生成速率", "unit": "tok/s", "dec": 2, "lower_better": false, "what": "越高越好。衡量每个并发用户实际感受到的流式生成速度，与 ITL 互为倒数印证。", "summary": "Exp 2 单用户输出速率在所有主流分位大幅领先：Avg 27.21 vs 22.45 tok/s/user（+21.2%），P50 26.91 vs 21.66（+24.2%），P90 32.50 vs 27.91（+16.4%）。", "bars": ["min", "p10", "p25", "p50", "avg", "p75", "p90", "p95", "p99", "max"], "e1": {"avg": 22.45, "min": 6.94, "max": 98.05, "sum": 20363.72, "p1": 13.88, "p5": 17.26, "p10": 18.11, "p25": 19.65, "p50": 21.66, "p75": 24.47, "p90": 27.91, "p95": 29.68, "p99": 35.23, "std": 4.78}, "e2": {"avg": 27.21, "min": 7.83, "max": 49.65, "sum": 26363.28, "p1": 14.99, "p5": 21.48, "p10": 22.51, "p25": 24.57, "p50": 26.91, "p75": 29.48, "p90": 32.5, "p95": 35.01, "p99": 39.99, "std": 4.43}, "e3": null}, {"id": "prefill_tput", "tab": "活跃 Prefill 吞吐", "unit": "tok/s", "dec": 0, "lower_better": false, "what": "越高越好。衡量 2 机 16 卡 Prefill (DP2×TP8) 在活跃推理窗口内的真实算力与二级缓存加载综合吞吐。", "summary": "Exp 2 活跃 Prefill 吞吐达 100,657 tok/s（+8.0% vs 直拉 93,205 tok/s），P90 达 176,792 tok/s（+13.8%），证明 Motor 框架本身在 Prefill 侧并无吞吐损耗。", "bars": ["avg", "p50", "p90", "p95", "p99", "max"], "e1": {"avg": 93205.14, "min": 562.2, "max": 381710.99, "sum": null, "p1": null, "p5": null, "p10": null, "p25": null, "p50": 90502.39, "p75": null, "p90": 155373.68, "p95": 181193.09, "p99": 243592.88, "std": 52454.89}, "e2": {"avg": 100657.06, "min": 506.1, "max": 313115.94, "sum": null, "p1": null, "p5": null, "p10": null, "p25": null, "p50": 95514.6, "p75": null, "p90": 176791.66, "p95": 203952.03, "p99": 251694.78, "std": 56869.59}, "e3": null}];
+      const ROWS = [
+        ["min", "Min（最小值）", false],
+        ["p1",  "P1", false],
+        ["p5",  "P5", false],
+        ["p10", "P10", false],
+        ["p25", "P25", false],
+        ["p50", "P50（中位数）", true],
+        ["avg", "Avg（平均值）", true],
+        ["p75", "P75", false],
+        ["p90", "P90", true],
+        ["p95", "P95", false],
+        ["p99", "P99（长尾）", true],
+        ["max", "Max（最大值）", false],
+        ["std", "Std（标准差）", false],
+      ];
 
-    const QUANTILE_ROWS = [
-      ["min", "Min（最小值）", false],
-      ["p1",  "P1", false],
-      ["p5",  "P5", false],
-      ["p10", "P10", false],
-      ["p25", "P25", false],
-      ["p50", "P50（中位数）", true],
-      ["avg", "Avg（平均值）", true],
-      ["p75", "P75", false],
-      ["p90", "P90", true],
-      ["p95", "P95", false],
-      ["p99", "P99（长尾）", true],
-      ["max", "Max（最大值）", false],
-      ["std", "Std（标准差）", false],
-    ];
-
-    function fmt(val, dec) {
-      if (val === null || val === undefined) return "—";
-      return Number(val).toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
-    }
-
-    function fmtCompact(val, dec) {
-      if (val === null || val === undefined) return "—";
-      if (Math.abs(val) >= 10000) return (val / 1000).toFixed(1) + "k";
-      return Number(val).toFixed(dec > 1 ? 1 : dec);
-    }
-
-    function deltaTag(nv, ov, lowerBetter) {
-      if (nv === null || nv === undefined || ov === null || ov === undefined || ov === 0) return "";
-      const p = (nv - ov) / ov * 100;
-      const sign = p > 0 ? "+" : "";
-      let cls = "pill-neutral";
-      if (Math.abs(p) > 2.0) {
-        cls = ((p < 0 && lowerBetter) || (p > 0 && !lowerBetter)) ? "pill-good" : "pill-warn";
+      function fmt(v, dec) {
+        if (v === null || v === undefined) return "—";
+        return Number(v).toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
       }
-      return ` <span class="delta-pill ${cls}">${sign}${p.toFixed(1)}%</span>`;
-    }
 
-    function renderMetric(id) {
-      const m = METRICS.find(x => x.id === id) || METRICS[0];
-      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.mid === m.id));
-      document.getElementById("mWhatLook").textContent = m.what_to_look;
-      document.getElementById("mSummary").textContent = m.summary;
-
-      // Render grouped multi-percentile vertical bar chart
-      const chartEl = document.getElementById("quantileChart");
-      const allVals = [];
-      m.chart_keys.forEach(k => {
-        [m.e1?.[k], m.e2?.[k], m.e3?.[k]].forEach(v => { if (v !== null && v !== undefined) allVals.push(v); });
-      });
-      const maxVal = Math.max(...allVals, 1);
-
-      chartEl.innerHTML = m.chart_keys.map(k => {
-        const v1 = m.e1?.[k];
-        const v2 = m.e2?.[k];
-        const v3 = m.e3 ? m.e3[k] : null;
-        const h1 = v1 != null ? Math.max(4, (v1 / maxVal) * 100) : 0;
-        const h2 = v2 != null ? Math.max(4, (v2 / maxVal) * 100) : 0;
-        const h3 = v3 != null ? Math.max(4, (v3 / maxVal) * 100) : 32;
-        const hl = ["p50", "avg", "p90", "p99"].includes(k) ? "q-highlight" : "";
-        const lbl = k.toUpperCase();
-        return `
-          <div class="q-col ${hl}">
-            <div class="q-bars">
-              <div class="q-bar-wrap" title="Exp 1 原生直拉: ${fmt(v1, m.dec)} ${m.unit}"><div class="q-bar b1" style="height:${h1}%"></div></div>
-              <div class="q-bar-wrap" title="Exp 2 Motor+MemCache: ${fmt(v2, m.dec)} ${m.unit}"><div class="q-bar b2" style="height:${h2}%"></div></div>
-              <div class="q-bar-wrap" title="${v3 != null ? 'Exp 3 纯HBM亲和: ' + fmt(v3, m.dec) + ' ' + m.unit : 'Exp 3 实测中'}"><div class="q-bar ${v3 != null ? 'b3' : 'bp'}" style="height:${h3}%"></div></div>
-            </div>
-            <div class="q-label">${lbl}</div>
-            <div class="q-vals">
-              <span style="color:var(--c-exp1)">E1: ${fmtCompact(v1, m.dec)}</span>
-              <span style="color:var(--c-exp2)">E2: ${fmtCompact(v2, m.dec)}</span>
-              <span style="color:var(--c-exp3)">E3: ${v3 != null ? fmtCompact(v3, m.dec) : '⏳'}</span>
-            </div>
-          </div>`;
-      }).join("");
-
-      // Render complete 13-row quantile table
-      const tbody = document.getElementById("quantileTbody");
-      tbody.innerHTML = QUANTILE_ROWS.filter(([k]) => m.e1?.[k] != null || m.e2?.[k] != null).map(([k, label, hl]) => {
-        const v1 = m.e1?.[k];
-        const v2 = m.e2?.[k];
-        const v3 = m.e3 ? m.e3[k] : null;
-        const isStd = k === "std";
-        const d21 = isStd ? "" : deltaTag(v2, v1, m.lower_is_better);
-        const d32 = (!isStd && v3 != null) ? deltaTag(v3, v2, m.lower_is_better) : "";
-        return `
-          <tr class="${hl ? 'hl-row' : ''}">
-            <td><strong>${label}</strong></td>
-            <td class="mono">${fmt(v1, m.dec)} ${m.unit}</td>
-            <td class="mono">${fmt(v2, m.dec)} ${m.unit}${d21}</td>
-            <td class="mono">${v3 != null ? fmt(v3, m.dec) + ' ' + m.unit + d32 : '<span class="muted-pending">⏳ 实测进行中</span>'}</td>
-          </tr>`;
-      }).join("");
-    }
-
-    // Init tabs
-    const tabsEl = document.getElementById("metricTabs");
-    tabsEl.innerHTML = METRICS.map((m, idx) =>
-      `<button class="tab-btn ${idx === 0 ? 'active' : ''}" type="button" role="tab" data-mid="${m.id}">${m.tab}</button>`
-    ).join("");
-    tabsEl.addEventListener("click", e => {
-      const btn = e.target.closest(".tab-btn");
-      if (btn) renderMetric(btn.dataset.mid);
-    });
-    renderMetric("ttft");
-
-    // Theme toggle
-    const themeBtn = document.getElementById("themeToggle");
-    function applyTheme(t) {
-      document.documentElement.setAttribute("data-theme", t);
-      localStorage.setItem("dsv41_theme", t);
-      themeBtn.textContent = t === "dark" ? "☀️ 浅色" : "🌙 深色";
-    }
-    applyTheme(localStorage.getItem("dsv41_theme") || "light");
-    themeBtn.addEventListener("click", () => {
-      applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark");
-    });
-
-    // One-click copy buttons
-    const toast = document.getElementById("toast");
-    let toastTimer = null;
-    function showToast(msg) {
-      toast.textContent = msg;
-      toast.classList.add("show");
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toast.classList.remove("show"), 1800);
-    }
-    document.querySelectorAll("[data-copy]").forEach(btn => {
-      btn.addEventListener("click", async () => {
-        const target = document.getElementById(btn.dataset.copy);
-        if (!target) return;
-        const text = target.innerText || target.textContent;
-        try {
-          await navigator.clipboard.writeText(text);
-          showToast("✓ 已复制到剪贴板");
-        } catch {
-          const ta = document.createElement("textarea");
-          ta.value = text;
-          document.body.appendChild(ta);
-          ta.select();
-          document.execCommand("copy");
-          document.body.removeChild(ta);
-          showToast("✓ 已复制到剪贴板");
+      function pctSpan(nv, ov, lowerBetter) {
+        if (nv == null || ov == null || ov === 0) return "";
+        const p = (nv - ov) / ov * 100;
+        const sign = p > 0 ? "+" : "";
+        let color = "var(--text-muted)";
+        if (Math.abs(p) > 2.0) {
+          color = ((p < 0 && lowerBetter) || (p > 0 && !lowerBetter)) ? "var(--ok, #2E6F4E)" : "var(--err, #B84435)";
         }
+        return ` <strong style="color:${color}">(${sign}${p.toFixed(1)}%)</strong>`;
+      }
+
+      function render(id) {
+        const m = METRICS.find(x => x.id === id) || METRICS[0];
+        document.querySelectorAll(".q-tab-btn").forEach(b => b.classList.toggle("active", b.dataset.mid === m.id));
+        document.getElementById("qVizKicker").textContent = `图解 2.1 · 全分位横向对照（单位：${m.unit}）`;
+        document.getElementById("qVizTitle").textContent = `${m.tab} — Min / P10 / P50 / Avg / P75 / P90 / P95 / P99 / Max 全分位透视`;
+        document.getElementById("qWhatLook").textContent = m.what;
+        document.getElementById("qSummary").textContent = m.summary;
+
+        const vals = [];
+        m.bars.forEach(k => [m.e1?.[k], m.e2?.[k], m.e3?.[k]].forEach(v => { if (v != null) vals.push(v); }));
+        const maxV = Math.max(...vals, 1);
+
+        document.getElementById("qBarsBox").innerHTML = m.bars.map(k => {
+          const v1 = m.e1?.[k], v2 = m.e2?.[k], v3 = m.e3 ? m.e3[k] : null;
+          const w1 = v1 != null ? Math.max(2, v1 / maxV * 100) : 0;
+          const w2 = v2 != null ? Math.max(2, v2 / maxV * 100) : 0;
+          const w3 = v3 != null ? Math.max(2, v3 / maxV * 100) : 45;
+          return `
+            <div class="q-bar-pair">
+              <div class="q-bar-lbl">${k.toUpperCase()}</div>
+              <div class="q-mini-stack">
+                <div class="q-mini-line">
+                  <span class="q-mini-tag">E1</span>
+                  <div class="q-mini-track"><div class="q-mini-fill q-fill-1" style="width:${w1}%"></div></div>
+                  <span class="q-mini-val">${fmt(v1, m.dec)} ${m.unit}</span>
+                </div>
+                <div class="q-mini-line">
+                  <span class="q-mini-tag">E2</span>
+                  <div class="q-mini-track"><div class="q-mini-fill q-fill-2" style="width:${w2}%"></div></div>
+                  <span class="q-mini-val">${fmt(v2, m.dec)} ${m.unit}</span>
+                </div>
+                <div class="q-mini-line">
+                  <span class="q-mini-tag">E3</span>
+                  <div class="q-mini-track"><div class="q-mini-fill ${v3 != null ? 'q-fill-3' : 'q-fill-p'}" style="width:${w3}%"></div></div>
+                  <span class="q-mini-val">${v3 != null ? fmt(v3, m.dec) + ' ' + m.unit : '⏳ 实测中'}</span>
+                </div>
+              </div>
+            </div>`;
+        }).join("");
+
+        document.getElementById("qTableBody").innerHTML = ROWS
+          .filter(([k]) => m.e1?.[k] != null || m.e2?.[k] != null)
+          .map(([k, lbl, hl]) => {
+            const v1 = m.e1?.[k], v2 = m.e2?.[k], v3 = m.e3 ? m.e3[k] : null;
+            const isStd = k === "std";
+            const d21 = isStd ? "" : pctSpan(v2, v1, m.lower_better);
+            const d32 = (!isStd && v3 != null) ? pctSpan(v3, v2, m.lower_better) : "";
+            return `
+              <tr class="${hl ? 'highlight-tr' : ''}">
+                <td><strong>${lbl}</strong></td>
+                <td>${fmt(v1, m.dec)}&nbsp;${m.unit}</td>
+                <td><strong>${fmt(v2, m.dec)}&nbsp;${m.unit}</strong>${d21}</td>
+                <td>${v3 != null ? '<strong>' + fmt(v3, m.dec) + '&nbsp;' + m.unit + '</strong>' + d32 : '<span style="color:var(--warn, #9A5B13);font-weight:600;">⏳ 实测进行中</span>'}</td>
+              </tr>`;
+          }).join("");
+      }
+
+      const bar = document.getElementById("qTabBar");
+      bar.innerHTML = METRICS.map((m, i) =>
+        `<button class="q-tab-btn ${i === 0 ? 'active' : ''}" type="button" role="tab" data-mid="${m.id}">${m.tab}</button>`
+      ).join("");
+      bar.addEventListener("click", e => {
+        const btn = e.target.closest(".q-tab-btn");
+        if (btn) render(btn.dataset.mid);
       });
-    });
+      render("ttft");
+    })();
   </script>
 </body>
 </html>
