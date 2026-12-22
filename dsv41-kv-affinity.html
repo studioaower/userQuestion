@@ -43,33 +43,35 @@
     .q-bar-pair {
       display: grid;
       grid-template-columns: 74px minmax(0, 1fr);
-      gap: 0.55rem;
+      gap: 0.65rem;
       align-items: center;
-      margin-bottom: 0.52rem;
+      padding: 0.55rem 0.2rem;
+      border-bottom: 1px dashed var(--border-color);
     }
-    .q-bar-pair:last-child { margin-bottom: 0; }
+    .q-bar-pair:first-child { padding-top: 0.15rem; }
+    .q-bar-pair:last-child { border-bottom: none; padding-bottom: 0.15rem; }
     .q-bar-lbl {
       font-family: Consolas, "JetBrains Mono", Menlo, monospace;
-      font-size: 0.8rem;
-      font-weight: 700;
+      font-size: 0.82rem;
+      font-weight: 800;
       color: var(--text-heading);
     }
     .q-mini-stack {
       display: flex;
       flex-direction: column;
-      gap: 0.24rem;
+      gap: 0.28rem;
       min-width: 0;
     }
     .q-mini-line {
       display: grid;
-      grid-template-columns: 38px minmax(0, 1fr) 128px;
-      gap: 0.45rem;
+      grid-template-columns: 36px minmax(0, 1fr) 128px;
+      gap: 0.5rem;
       align-items: center;
-      font-size: 0.76rem;
+      font-size: 0.78rem;
     }
     @media (max-width: 680px) {
-      .q-bar-pair { grid-template-columns: 1fr; gap: 0.25rem; }
-      .q-mini-line { grid-template-columns: 34px minmax(0, 1fr) 105px; }
+      .q-bar-pair { grid-template-columns: 1fr; gap: 0.28rem; }
+      .q-mini-line { grid-template-columns: 32px minmax(0, 1fr) 108px; }
     }
     .q-mini-tag {
       font-family: Consolas, "JetBrains Mono", Menlo, monospace;
@@ -77,10 +79,10 @@
       color: var(--text-muted);
     }
     .q-mini-track {
-      height: 14px;
+      height: 16px;
       background: var(--bg-muted);
       border: 1px solid var(--border-color);
-      border-radius: 5px;
+      border-radius: 6px;
       overflow: hidden;
     }
     .q-mini-fill {
@@ -144,20 +146,24 @@
           <span class="step-num">第二章</span>
           <span class="step-label">全分位展开：TTFT / ITL / E2EL / TTST 全 12 分位</span>
         </a>
-        <a href="#ch-3" class="nav-link" data-target="ch-3">
+        <a href="#ch-cache-faq" class="nav-link" data-target="ch-cache-faq">
           <span class="step-num">第三章</span>
+          <span class="step-label">原理解惑：HBM 上升后为何 external 仍是 86%？</span>
+        </a>
+        <a href="#ch-3" class="nav-link" data-target="ch-3">
+          <span class="step-num">第四章</span>
           <span class="step-label">对齐清单：模型引擎参数、压测工具与 256K 数据集</span>
         </a>
         <a href="#ch-4" class="nav-link" data-target="ch-4">
-          <span class="step-num">第四章</span>
-          <span class="step-label">离线打包与一键压测：无外网部署 + 全量日志自动落盘</span>
+          <span class="step-num">第五章</span>
+          <span class="step-label">离线打包与一键压测：无外网教程 + 全量日志落盘</span>
         </a>
         <a href="#ch-5" class="nav-link" data-target="ch-5">
-          <span class="step-num">第五章</span>
+          <span class="step-num">第六章</span>
           <span class="step-label">正式配置：仅 2 套严格单变量配置（折叠一键复制）</span>
         </a>
         <a href="#ch-6" class="nav-link" data-target="ch-6">
-          <span class="step-num">第六章</span>
+          <span class="step-num">第七章</span>
           <span class="step-label">零劣化要点 &amp; GitHub 全量原始产物与脱敏日志</span>
         </a>
       </nav>
@@ -184,9 +190,9 @@
         </p>
         <div class="ch0-quickstart-banner">
           <div class="ch0-quickstart-copy">
-            <strong>📋 客户侧对齐速达：</strong>想直接核对<strong>模型参数、压测工具配置与一键启动命令</strong>？跳至第三章 / 第四章；想直接复制<strong>两套严格单变量 Motor 配置</strong>？跳至第五章（默认折叠，支持一键复制）。
+            <strong>📋 客户侧速达导航：</strong>想看<strong>「HBM 涨了为何 external 仍是 86%」</strong>直达第三章；核对<strong>模型/压测参数与离线打包教程</strong>跳至第四/五章；复制<strong>两套严格单变量配置</strong>跳至第六章。
           </div>
-          <a href="#ch-3" class="ch0-quickstart-btn">直达参数与启动命令 →</a>
+          <a href="#ch-cache-faq" class="ch0-quickstart-btn">看缓存命中口径图解 →</a>
         </div>
       </header>
 
@@ -199,10 +205,19 @@
           <h3>上了之后到底有没有变好？逐维客观评估、三组全景验收表与吞吐/缓存双图解</h3>
         </div>
 
-        <!-- 1.1 双栏上线评估卡（复用原版 .sop-meta-strip + .kva-math-compare） -->
+        <!-- 1.1 双栏上线评估卡（复用 motor-deploy.html 的 .sop-roadmap-box + .sop-meta-strip + .kva-math-compare） -->
         <div class="context-card">
           <div class="context-kicker">上线评估 1 / 3 · 不只看单一平均值，逐维客观判定收益与权衡</div>
           <h4>1.1 两步演进客观评估：「直拉 → Motor + MemCache」与「Motor + MemCache → 叠加纯 HBM KV 亲和」</h4>
+
+          <div class="sop-roadmap-box">
+            <strong>3 句话看懂本次 4 机 32 卡 1:1 冷启动实测结论（全程 0 报错）：</strong>
+            <ol style="margin:0.35rem 0 0;padding-left:1.35rem;">
+              <li><strong>切到 MindIE-Motor + MemCache（Exp 2 vs 原生直拉）：</strong>总吞吐反超 <strong>+10.9%</strong>、ITL 下降 <strong>-17.8%</strong>、TTST 尖刺消除 <strong>-94.9%</strong>、E2EL 下降 <strong>-8.5%</strong>，彻底消除过往劣化；</li>
+              <li><strong>严格单变量开启纯 HBM KV 亲和（Exp 3 vs Exp 2，仅 4 项 Diff）：</strong>Prefill 本地 HBM 命中率由 <code>15.75%</code> 暴涨至 <strong><code>24.29% (+8.54 pp)</code></strong>，TTFT Avg 降至 <strong><code>3,561 ms (-7.3%)</code></strong>、P50 降至 <strong><code>2,959 ms (-10.4%)</code></strong>、P95 下降 <strong>-10.9%</strong>，一举反超原生直拉且总吞吐达全场最高 <code>83,152 tok/s</code>；</li>
+              <li><strong>上线建议：</strong>直接采用第六章<strong>「配置套 2：MindIE-Motor + MemCache 池化 + 纯 HBM KV 亲和」</strong>作为生产默认配置上线。</li>
+            </ol>
+          </div>
 
           <div class="sop-meta-strip">
             <div class="sop-meta-tile is-ok">
@@ -428,10 +443,6 @@
       </div>
     </div>
             </div>
-            <div class="sub-box" style="margin-top:0.75rem;">
-              <strong>💡 常见疑问速答：为什么 HBM 命中涨了 +8.54 pp（15.75% → 24.29%），而 <code>external</code> 条件命中率只从 86.65% 变为 86.09%？</strong><br />
-              因为口径不同：<strong>① 按“占总输入 Token（1.18 亿）”口径看，MemCache 命中确实一比一同步下降了 -7.82 pp（<code>73.00% → 65.18%</code>，命中量从 <code>8,604 万</code> 降至 <code>7,689 万</code>，减少 <code>915 万</code> Token）；</strong>② 而 Prometheus <code>Δexternal_hits ÷ Δexternal_queries</code> 是<strong>条件命中率</strong>——vLLM 只会对<strong>本地 HBM 未命中</strong>的 Token 查 MemCache（<code>external_queries = total_queries - hbm_hits</code>）。开启亲和后被 HBM 截胡的 <code>1,000 万</code> Token 不再查池，导致<strong>分子与分母同比例缩小</strong>（<code>86.04M/99.30M → 76.89M/89.32M</code>），剩下的未命中 Token 只要不是本轮新增提示词，在 384 GiB 池里仍能命中 ~86%！
-            </div>
           </div>
         </div>
       </section>
@@ -483,18 +494,178 @@
       </section>
 
       <!-- ================================================================= -->
-      <!-- 第三章：模型参数、压测工具配置与 1:1 对齐清单 -->
+      <!-- 第三章：专题解惑——为什么 HBM 命中率上升，external 命中率却没有对应下降？ -->
+      <!-- ================================================================= -->
+      <section id="ch-cache-faq" class="doc-section">
+        <div class="step-heading">
+          <span class="step-tag">第三章 · 缓存命中率口径专题解惑（高频客户疑问）</span>
+          <h3>为什么本地 HBM 命中率上升了 +8.54 pp，外部 MemCache 的 <code>external</code> 命中率没有对应下降？</h3>
+        </div>
+
+        <div class="context-card">
+          <div class="context-kicker">高频疑问深度剖析 · 两道门漏斗模型 + 实测原始计数器 1:1 算术闭环</div>
+          <h4>3.1 先给结论：按“占总输入比例”看确实一比一降了 <code>-7.82 pp</code>（<code>73.00% → 65.18%</code>），<code>86%</code> 是条件命中率！</h4>
+
+          <div class="question-callout">
+            <h4>客户直觉疑问</h4>
+            <p style="margin:0;">
+              “开启纯 HBM KV 亲和后，本地 HBM 命中率从 <code>15.75%</code> 涨到 <code>24.29%</code>（涨了 <code>+8.54 pp</code>），按理说 Prefill 去查外部 MemCache 的 <code>external</code> 命中率应该对应下降约 8 个点才对，为什么实测里 <code>external</code> 还是 <code>86.65% → 86.09%</code> 几乎没降？”
+            </p>
+          </div>
+
+          <div class="sop-roadmap-box" style="margin-top:0.85rem;">
+            <strong>用“两道安检门漏斗” 10 秒听懂原因：</strong>
+            <p style="margin:0.35rem 0 0;">
+              假设有 <strong>100 人</strong>依次通过两道门：<strong>第一道门（HBM）</strong>原本拦住 <strong>16 人</strong>，剩下 <strong>84 人</strong>走到<strong>第二道门（MemCache）</strong>，第二道门从这 84 人里拦住了 <strong>86.6%（即 73 人）</strong>。现在第一道门升级（开启 KV 亲和）拦住了 <strong>24 人</strong>，于是只剩 <strong>76 人</strong>走到第二道门——第二道门依然能拦住走过来的这 76 人里的 <strong>86.1%（即 65 人）</strong>。<br />
+              👉 看清楚了吗？<strong>第二道门拦住的总人数确实从 73 人降到了 65 人（精确减少 8 人，和第一道门多拦的 8 人一比一对应！）</strong>；只是“在<strong>真正走进第二道门</strong>的那些人里面拦住的比例（条件概率）”依然是 86%！
+            </p>
+          </div>
+
+          <div class="formula-banner" style="margin-top:0.9rem;">
+            <code>口径 A（占总输入比例 · 客户直觉口径）= Δexternal_hits ÷ Δtotal_queries ：Exp 2 73.00% → Exp 3 65.18%（实打实下降 -7.82 pp！）</code>
+            <code>口径 B（Prometheus 条件命中率）     = Δexternal_hits ÷ Δexternal_queries（其中 Δexternal_queries = Δtotal_queries − Δhbm_hits）：86.65% → 86.09%</code>
+            <span>关键物理机制：vLLM 只会对“本地 HBM 未命中”的那部分 Token 发起外部 MemCache 查询，被 HBM 截胡的 ~1,000 万 Token 压根不再查池，因此口径 B 的分子与分母同时等比例缩小！</span>
+          </div>
+
+          <!-- 原版 motor-deploy.html 同款暖羊皮纸双漏斗 SVG 图解 -->
+          <div class="kva-viz-box" style="margin-top:0.95rem;">
+            <span class="kva-viz-kicker">图解 3.1 · 实测 1.18 亿 Token 两级缓存串行漏斗对照（Exp 2 vs Exp 3 原始计数器精确还原）</span>
+            <h5 class="kva-viz-title">开启纯 HBM KV 亲和后，<code>+1,009 万</code> Token 在第 1 关被 HBM 提前截胡，第 2 关 MemCache 的查询分母与命中分子同步骤降约 <code>1,000 万</code>！</h5>
+            <div class="viz-guide">
+              <div class="viz-guide-row"><span class="viz-guide-tag">主要看什么</span><span>左右对照绿色第 1 关（HBM）和琥珀色第 2 关（MemCache）的<strong>真实 Token 绝对量</strong>：右侧绿色块由 <code>18.56M</code> 扩大至 <code>28.65M (+1,009 万)</code>，下方流入 MemCache 的蓝色/灰箭头立刻由 <code>99.30M</code> 缩水至 <code>89.32M (-998 万)</code>，MemCache 命中由 <code>86.04M (73.0%)</code> 降至 <code>76.89M (65.2%)</code>。</span></div>
+              <div class="viz-guide-row"><span class="viz-guide-tag is-summary">一句话总结</span><span>MemCache 并不是没降——它<strong>实际承担的命中占比已经从 73.00% 降到 65.18%（-7.82 pp），跨节点查池流量整整少了 1,000 万 Token</strong>；条件命中率维持 86% 反而证明 384 GiB 池容量充足、能稳稳兜住剩余全部历史前缀！</span></div>
+            </div>
+
+            <div class="sop-svg-frame">
+              <svg viewBox="0 0 1040 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Exp 2 与 Exp 3 两级前缀缓存串行漏斗对比图">
+                <defs>
+                  <marker id="arrDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#4A4842"/>
+                  </marker>
+                  <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#2E6F4E"/>
+                  </marker>
+                  <marker id="arrAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#9A5B13"/>
+                  </marker>
+                  <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#B84435"/>
+                  </marker>
+                </defs>
+
+                <!-- Background panels -->
+                <rect x="14" y="14" width="492" height="392" rx="14" fill="#FAF9F5" stroke="#D8D3C5" stroke-width="1.5"/>
+                <rect x="534" y="14" width="492" height="392" rx="14" fill="#FAF9F5" stroke="#2E6F4E" stroke-width="2"/>
+
+                <!-- Titles -->
+                <text x="260" y="42" text-anchor="middle" font-size="15" font-weight="800" fill="#2D2B27">Exp 2 · 不开 KV 亲和（load_balance）</text>
+                <text x="780" y="42" text-anchor="middle" font-size="15" font-weight="800" fill="#2E6F4E">Exp 3 · 开启纯 HBM KV 亲和（仅 4 项 Diff）</text>
+
+                <!-- Left Total Queries -->
+                <rect x="74" y="58" width="372" height="44" rx="9" fill="#EFECE3" stroke="#C5BFAF" stroke-width="1.2"/>
+                <text x="260" y="77" text-anchor="middle" font-size="12.5" font-weight="700" fill="#2D2B27">Prefill 总查询（total_queries）</text>
+                <text x="260" y="95" text-anchor="middle" font-size="13" font-weight="800" fill="#4A4842" font-family="Consolas, monospace">117,857,476 tokens (100.0%)</text>
+
+                <!-- Right Total Queries -->
+                <rect x="594" y="58" width="372" height="44" rx="9" fill="#EFECE3" stroke="#C5BFAF" stroke-width="1.2"/>
+                <text x="780" y="77" text-anchor="middle" font-size="12.5" font-weight="700" fill="#2D2B27">Prefill 总查询（total_queries）</text>
+                <text x="780" y="95" text-anchor="middle" font-size="13" font-weight="800" fill="#4A4842" font-family="Consolas, monospace">117,966,880 tokens (100.0%)</text>
+
+                <!-- Stage 1 Arrows (Left) -->
+                <line x1="175" y1="102" x2="132" y2="146" stroke="#2E6F4E" stroke-width="2" marker-end="url(#arrGreen)"/>
+                <line x1="330" y1="102" x2="360" y2="146" stroke="#4A4842" stroke-width="2" marker-end="url(#arrDark)"/>
+                <text x="115" y="130" font-size="11" font-weight="700" fill="#2E6F4E">第 1 关命中</text>
+                <text x="364" y="130" font-size="11" font-weight="700" fill="#6B665C">HBM 未命中漏下</text>
+
+                <!-- Stage 1 Boxes (Left) -->
+                <rect x="34" y="150" width="194" height="66" rx="9" fill="#E6F2EC" stroke="#2E6F4E" stroke-width="1.5"/>
+                <text x="131" y="171" text-anchor="middle" font-size="12" font-weight="800" fill="#2E6F4E">L1 本地 HBM 命中</text>
+                <text x="131" y="190" text-anchor="middle" font-size="13" font-weight="800" fill="#1F5138" font-family="Consolas, monospace">18.56M (15.75%)</text>
+                <text x="131" y="207" text-anchor="middle" font-size="10.5" fill="#3D5A4B">不查外部池，直接复用</text>
+
+                <rect x="246" y="150" width="240" height="66" rx="9" fill="#F4F1E8" stroke="#9A7B56" stroke-width="1.4" stroke-dasharray="5,3"/>
+                <text x="366" y="171" text-anchor="middle" font-size="12" font-weight="800" fill="#5A4B38">流入第 2 关（external_queries）</text>
+                <text x="366" y="190" text-anchor="middle" font-size="13" font-weight="800" fill="#4A4842" font-family="Consolas, monospace">99,298,756 (84.25%)</text>
+                <text x="366" y="207" text-anchor="middle" font-size="10.5" fill="#6B665C">= 117.86M − 18.56M（精确分母）</text>
+
+                <!-- Stage 1 Arrows (Right) -->
+                <line x1="695" y1="102" x2="652" y2="146" stroke="#2E6F4E" stroke-width="2.4" marker-end="url(#arrGreen)"/>
+                <line x1="850" y1="102" x2="880" y2="146" stroke="#4A4842" stroke-width="2" marker-end="url(#arrDark)"/>
+                <text x="615" y="130" font-size="11" font-weight="800" fill="#2E6F4E">多截胡 +1,009万!</text>
+                <text x="875" y="130" font-size="11" font-weight="800" fill="#B84435">分母少 998 万!</text>
+
+                <!-- Stage 1 Boxes (Right) -->
+                <rect x="554" y="150" width="194" height="66" rx="9" fill="#D5ECE0" stroke="#2E6F4E" stroke-width="2"/>
+                <text x="651" y="171" text-anchor="middle" font-size="12" font-weight="800" fill="#1F5138">L1 本地 HBM 命中</text>
+                <text x="651" y="190" text-anchor="middle" font-size="13" font-weight="800" fill="#1F5138" font-family="Consolas, monospace">28.65M (24.29%)</text>
+                <text x="651" y="207" text-anchor="middle" font-size="10.5" font-weight="700" fill="#2E6F4E">+8.54 pp / 相对 +54.2%</text>
+
+                <rect x="766" y="150" width="240" height="66" rx="9" fill="#F4F1E8" stroke="#9A7B56" stroke-width="1.4" stroke-dasharray="5,3"/>
+                <text x="886" y="171" text-anchor="middle" font-size="12" font-weight="800" fill="#5A4B38">流入第 2 关（external_queries）</text>
+                <text x="886" y="190" text-anchor="middle" font-size="13" font-weight="800" fill="#B84435" font-family="Consolas, monospace">89,316,128 (75.71%)</text>
+                <text x="886" y="207" text-anchor="middle" font-size="10.5" fill="#6B665C">= 117.97M − 28.65M（减少 998万）</text>
+
+                <!-- Stage 2 Arrows (Left) -->
+                <line x1="318" y1="216" x2="210" y2="262" stroke="#9A5B13" stroke-width="2" marker-end="url(#arrAmber)"/>
+                <line x1="414" y1="216" x2="430" y2="262" stroke="#B84435" stroke-width="2" marker-end="url(#arrRed)"/>
+
+                <!-- Stage 2 Boxes (Left) -->
+                <rect x="34" y="266" width="296" height="90" rx="9" fill="#FBF2E3" stroke="#9A5B13" stroke-width="1.5"/>
+                <text x="182" y="287" text-anchor="middle" font-size="12.5" font-weight="800" fill="#8A4E0C">L2 外部 MemCache 命中（external_hits）</text>
+                <text x="182" y="307" text-anchor="middle" font-size="13.5" font-weight="800" fill="#703E08" font-family="Consolas, monospace">86,040,320 tokens</text>
+                <text x="182" y="327" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2D2B27">• 占总输入比例：86.04M ÷ 117.86M = 73.00%</text>
+                <text x="182" y="345" text-anchor="middle" font-size="11" fill="#6B665C">• 条件命中率：86.04M ÷ 99.30M = 86.65%</text>
+
+                <rect x="344" y="266" width="142" height="90" rx="9" fill="#FCECE9" stroke="#B84435" stroke-width="1.4"/>
+                <text x="415" y="294" text-anchor="middle" font-size="12" font-weight="800" fill="#A03528">真正重算 Prefill</text>
+                <text x="415" y="316" text-anchor="middle" font-size="13" font-weight="800" fill="#A03528" font-family="Consolas, monospace">13.26M</text>
+                <text x="415" y="336" text-anchor="middle" font-size="11" fill="#7A342B">占总输入 11.25%</text>
+
+                <!-- Stage 2 Arrows (Right) -->
+                <line x1="838" y1="216" x2="730" y2="262" stroke="#9A5B13" stroke-width="2" marker-end="url(#arrAmber)"/>
+                <line x1="934" y1="216" x2="950" y2="262" stroke="#B84435" stroke-width="2" marker-end="url(#arrRed)"/>
+
+                <!-- Stage 2 Boxes (Right) -->
+                <rect x="554" y="266" width="296" height="90" rx="9" fill="#FBF2E3" stroke="#9A5B13" stroke-width="1.8"/>
+                <text x="702" y="287" text-anchor="middle" font-size="12.5" font-weight="800" fill="#8A4E0C">L2 外部 MemCache 命中（少 915 万!）</text>
+                <text x="702" y="307" text-anchor="middle" font-size="13.5" font-weight="800" fill="#703E08" font-family="Consolas, monospace">76,887,808 tokens</text>
+                <text x="702" y="327" text-anchor="middle" font-size="11.5" font-weight="800" fill="#B84435">• 占总输入比例：65.18%（同步直降 -7.82 pp!）</text>
+                <text x="702" y="345" text-anchor="middle" font-size="11" fill="#4A4842">• 条件命中率：76.89M ÷ 89.32M = 86.09%</text>
+
+                <rect x="864" y="266" width="142" height="90" rx="9" fill="#FCECE9" stroke="#B84435" stroke-width="1.4"/>
+                <text x="935" y="294" text-anchor="middle" font-size="12" font-weight="800" fill="#A03528">真正重算 Prefill</text>
+                <text x="935" y="316" text-anchor="middle" font-size="13" font-weight="800" fill="#2E6F4E" font-family="Consolas, monospace">12.43M</text>
+                <text x="935" y="336" text-anchor="middle" font-size="11" fill="#2E6F4E">降至 10.53% (-83万)</text>
+
+                <!-- Bottom summary strips -->
+                <text x="260" y="388" text-anchor="middle" font-size="11.5" font-weight="700" fill="#4A4842">综合二级覆盖：15.75% + 73.00% = 88.75%</text>
+                <text x="780" y="388" text-anchor="middle" font-size="11.5" font-weight="800" fill="#2E6F4E">综合二级覆盖：24.29% + 65.18% = 89.47%（更高且更省 RDMA!）</text>
+              </svg>
+            </div>
+          </div>
+
+          <h5 style="margin-top:1.1rem;">3.2 这一现象说明的 3 个重要工程事实</h5>
+          <ul class="eng-list compact-eng-list">
+            <li><strong>① 外部池命中确实“一比一对应下降”了：</strong>按总输入口径，HBM 从 <code>15.75% → 24.29%</code>（<strong><code>+8.54 pp</code></strong>），外部 MemCache 命中占比从 <code>73.00% → 65.18%</code>（<strong><code>-7.82 pp</code></strong>），实际向 MemCache 发起的跨节点查池请求量净减 <strong><code>998 万</code> Token</strong>，这正是 Exp 3 TTFT 平均提速 <code>-7.3%</code>、P50 提速 <code>-10.4%</code> 的核心物理来源。</li>
+            <li><strong>② 为什么条件命中率依然维持在 ~86%？</strong>因为在 <code>384 GiB</code> MemCache 池容量充足的前提下，走进第 2 关的 <code>8,932 万</code> 未命中 Token 中，只要不是每轮对话末尾新输入的 <code>1,243 万</code> 新 Token（每轮必然未命中、需真实重算），几乎全部历史前缀都能在 MemCache 池里命中，所以 <code>(89.32M − 12.43M) ÷ 89.32M = 86.09%</code>，与 Exp 2 的 <code>(99.30M − 13.26M) ÷ 99.30M = 86.65%</code> 几乎一致。</li>
+            <li><strong>③ 为什么总重算量反而还少了 83 万 Token？</strong>因为减少近 1,000 万次跨节点 RDMA 查池与回写后，MemCache 池的并发读写与驱逐压力略降，最终综合二级缓存覆盖率从 <code>88.75%</code> 进一步提高至 <strong><code>89.47%</code></strong>。</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- 第四章：模型参数、压测工具配置与 1:1 对齐清单 -->
       <!-- ================================================================= -->
       <section id="ch-3" class="doc-section">
         <div class="step-heading">
-          <span class="step-tag">第三章 · 模型参数、压测工具配置与 1:1 复刻对齐清单</span>
+          <span class="step-tag">第四章 · 模型参数、压测工具配置与 1:1 复刻对齐清单</span>
           <h3>所有模型引擎参数、压测工具版本、公开 256K 数据集配置与硬件边界完整对齐</h3>
         </div>
 
-        <!-- 3.1 1:1 软硬件与基线对齐表 -->
+        <!-- 4.1 1:1 软硬件与基线对齐表 -->
         <div class="context-card">
           <div class="context-kicker">对齐清单 1 / 3 · 软硬件、权重、编排基线与透明差异声明</div>
-          <h4>3.1 4 机 32 卡 800I A2 (910B3) 1:1 复刻对齐核查表</h4>
+          <h4>4.1 4 机 32 卡 800I A2 (910B3) 1:1 复刻对齐核查表</h4>
           <div class="compare-table-wrap ab-table-wrap">
             <table class="clean-table">
               <thead>
@@ -566,10 +737,10 @@
           </div>
         </div>
 
-        <!-- 3.2 Prefill & Decode 模型引擎参数完整平铺表 -->
+        <!-- 4.2 Prefill & Decode 模型引擎参数完整平铺表 -->
         <div class="context-card">
           <div class="context-kicker">对齐清单 2 / 3 · Prefill / Decode 全量模型与引擎推理参数（三组 100% 一致）</div>
-          <h4>3.2 Prefill (DP2×TP8) 与 Decode (DP8×TP2) 引擎参数并排对齐表</h4>
+          <h4>4.2 Prefill (DP2×TP8) 与 Decode (DP8×TP2) 引擎参数并排对齐表</h4>
           <div class="compare-table-wrap ab-table-wrap">
             <table class="clean-table">
               <thead>
@@ -618,10 +789,10 @@
           </div>
         </div>
 
-        <!-- 3.3 压测工具与数据集配置清单 -->
+        <!-- 4.3 压测工具与数据集配置清单 -->
         <div class="context-card">
           <div class="context-kicker">对齐清单 3 / 3 · 压测工具、锁定版本、数据集哈希与关键压测参数</div>
-          <h4>3.3 <code>AISBench (master) --mode agentx_raw</code> + <code>agentx-harness==1.0.13</code> + 公开 256K 轨迹集配置</h4>
+          <h4>4.3 <code>AISBench (master) --mode agentx_raw</code> + <code>agentx-harness==1.0.13</code> + 公开 256K 轨迹集配置</h4>
           <div class="compare-table-wrap ab-table-wrap">
             <table class="clean-table">
               <thead>
@@ -664,20 +835,20 @@
       </section>
 
       <!-- ================================================================= -->
-      <!-- 第四章：无外网离线打包、离线安装与一键全量落盘采集教程 -->
+      <!-- 第五章：无外网离线打包、离线安装与一键全量落盘采集教程 -->
       <!-- ================================================================= -->
       <section id="ch-4" class="doc-section">
         <div class="step-heading">
-          <span class="step-tag">第四章 · 无外网离线打包、离线安装与一键落盘排障教程</span>
-          <h3>全离线环境（Air-Gapped）两阶段打包部署 + 单命令跑完 900s 压测并自动打包全部日志与结果</h3>
+          <span class="step-tag">第五章 · 无外网离线打包教程与一键落盘排障脚本</span>
+          <h3>如何自行制作轻量离线包（零外网安装）+ 单命令跑完 900s 压测并自动留存全部日志与结果</h3>
         </div>
 
-        <!-- 4.1 离线包结构与两阶段离线部署 -->
+        <!-- 5.1 离线包结构与两阶段离线部署 -->
         <div class="context-card">
-          <div class="context-kicker">离线部署 1 / 3 · 无外网集群打包清单与架构要求</div>
-          <h4>4.1 离线大包 <code>dsv41_agentx_offline_bundle_&lt;ARCH&gt;.tar.gz</code> 内部组成（约 1 GB，100% 零外网依赖）</h4>
+          <div class="context-kicker">离线教程 1 / 3 · 保持仓库轻量，按步骤在同架构有网机 5 分钟自制完整离线包</div>
+          <h4>5.1 离线大包 <code>dsv41_agentx_offline_bundle_&lt;ARCH&gt;.tar.gz</code> 构成清单（仅放打包脚本，不塞大文件进 Git）</h4>
           <p>
-            针对客户内网完全无外网场景，我们将离线部署拆分为<strong>「阶段 A：在同 CPU 架构有网准备机一键打全量离线包 → 拷贝入内网 → 阶段 B：在离线压测机零外网一键安装」</strong>。包内自带独立可移植 Python 3.12 运行时与全量预编译二进制 Wheel，彻底屏蔽宿主机 Python 版本（3.8/3.10/3.12）与编译器缺失问题：
+            为保持 GitHub 仓库轻量（几 MB 秒级克隆），仓库仅提供极简自动化脚本而不内置 GB 级二进制 Wheel 和数据集。无外网集群按<strong>「阶段 A：同 CPU 架构有网机一键打包 → 拷入内网 → 阶段 B：离线压测机零外网一键安装」</strong>即可 100% 离线跑通：
           </p>
 
           <div class="compare-table-wrap ab-table-wrap">
@@ -733,8 +904,8 @@
               <div><strong><code>scripts/build_offline_bundle.sh</code></strong>（有网准备机一键打包 · 预编译全部 wheel + 拆好 393 JSON + 拉取 <code>libjemalloc2</code> .deb）</div>
               <button class="copy-btn copy-btn-primary" type="button" data-copy-target="copyOfflineBuild">一键复制打包脚本</button>
             </div>
-            <details class="deep-drawer" style="margin-top:0.55rem;" open>
-              <summary>展开/折叠完整 <code>build_offline_bundle.sh</code></summary>
+            <details class="deep-drawer" style="margin-top:0.55rem;">
+              <summary>展开查看完整 <code>build_offline_bundle.sh</code>（默认折叠，点击右上角即可直接一键复制）</summary>
               <div class="code-box" style="margin-top:0.5rem;"><pre id="copyOfflineBuild"><code>#!/usr/bin/env bash
 # ==============================================================================
 # Step 1 (在同 CPU 架构的有网准备机执行)：一键构建 100% 离线压测与采集大包
@@ -832,6 +1003,19 @@ echo &quot;=== DONE! 请将以下两个文件拷贝至离线压测机 ===&quot;
 echo &quot;  1) $TAR_OUT&quot;
 echo &quot;  2) ${TAR_OUT}.sha256&quot;</code></pre></div>
             </details>
+            <details class="deep-drawer" style="margin-top:0.45rem;">
+              <summary>✅ 预期输出长啥样？点开对照（确认 Step 1 离线包没打错）</summary>
+              <div class="code-box" style="margin-top:0.5rem;"><pre><code>=== [2/7] 安装 uv 并拉取独立可移植 CPython 3.12 ===
+Python 3.12.16
+=== [5/7] 下载公开 256K 轨迹集、校验官方 SHA-256 并预先无损拆分为 393 个 .json 文件 ===
+.../traces.jsonl: OK
+[PASS] Split 393 JSON traces cleanly into .../cc-traces-weka-062126-256k-json
+=== [7/7] 打包为单个离线压缩包并生成 SHA256SUMS ===
+-rw-r--r-- 1 root root 1.1G ... dsv41_agentx_offline_bundle_aarch64.tar.gz
+-rw-r--r-- 1 root root  107 ... dsv41_agentx_offline_bundle_aarch64.tar.gz.sha256
+=== DONE! 请将以下两个文件拷贝至离线压测机 ===</code></pre></div>
+              <p style="margin:0.45rem 0 0;font-size:0.84rem;color:var(--text-secondary);"><strong>异常速查：</strong>若 <code>traces.jsonl</code> 报网络中断，直接重跑脚本或临时换 <code>HF_ENDPOINT=https://huggingface.co</code>；打包机 CPU 架构（<code>uname -m</code>）务必与离线压测机一致（如均为 <code>aarch64</code>）。</p>
+            </details>
           </div>
 
           <h5 style="margin-top:1.15rem;">Step 2（拷贝至无外网离线压测机执行）：零外网一键安装与离线补装 <code>libjemalloc2</code></h5>
@@ -907,6 +1091,19 @@ cat &lt;&lt;EOF
 ================================================================================
 EOF</code></pre></div>
             </details>
+            <details class="deep-drawer" style="margin-top:0.45rem;">
+              <summary>✅ 预期输出长啥样？点开对照（确认 Step 2 离线环境 5 项自检全绿）</summary>
+              <div class="code-box" style="margin-top:0.5rem;"><pre><code>dsv41_agentx_offline_bundle_aarch64.tar.gz: OK
+Python 3.12.16
+=== [5/5] 离线环境全量自检 ===
+  --mode {all,infer,eval,viz,perf,perf_viz,agentx,agentx_raw}
+1.0.13
+[PASS] agentx_harness import OK
+[PASS] Offline 256K JSON traces count = 393 (expected 393)
+.../traces.jsonl: OK
+[ALL READY] 离线压测环境已安装完毕！</code></pre></div>
+              <p style="margin:0.45rem 0 0;font-size:0.84rem;color:var(--text-secondary);"><strong>异常速查：</strong>若报 <code>No matching distribution found</code>，说明打包机与离线压测机 CPU 架构不同（例如 x86_64 打包拷到了 aarch64 机器），需在同架构机器重新执行 Step 1。</p>
+            </details>
           </div>
 
           <div class="code-box" style="margin-top:0.85rem;">
@@ -927,10 +1124,10 @@ docker build -f Dockerfile.jemalloc -t &lt;YOUR_MOTOR_IMAGE&gt;-jemalloc .</code
           </div>
         </div>
 
-        <!-- 4.2 冷启动部署 + 一键运行与全量日志/结果自动落盘 -->
+        <!-- 5.2 冷启动部署 + 一键运行与全量日志/结果自动落盘 -->
         <div class="context-card">
           <div class="context-kicker">离线压测与自动留痕 2 / 3 · 单命令跑完 900s 压测并自动打包全部排障现场</div>
-          <h4>4.2 Step 3（冷启动部署）与 Step 4（一键压测 + 全量日志/指标/配置自动落盘打包）</h4>
+          <h4>5.2 Step 3（冷启动部署）与 Step 4（一键压测 + 全量日志/指标/配置自动落盘打包）</h4>
           <p>
             为了确保下一步排查时<strong>不需要来回补抓日志、补算命中率或核对生效配置</strong>，我们提供了标准化的 <strong><code>scripts/run_exp_and_collect.sh</code></strong>（<a href="https://github.com/studioaower/userQuestion/blob/main/scripts/run_exp_and_collect.sh" target="_blank" rel="noopener" style="color:var(--primary);">GitHub 原文件 ↗</a>）：按固定步骤先清缓存部署，再改 4 个 IP 跑一条命令，即可自动完成<strong>发压前探针验收 → 2 条预热烟测 → Prefill/MetaService <code>t0</code> 基线 → 900s 离线 AgentX 压测 → <code>t1</code> 命中率增量计算 → 自动拉取全部 7/8 个 Pod 全容器日志 → 打成单个 <code>.tar.gz</code> 排查归档包</strong>。
           </p>
@@ -949,6 +1146,25 @@ export CONFIG_DIR="/path/to/configs/motor_memcache"   # 或 /path/to/configs/mot
 cp "$CONFIG_DIR/mmc-local-inprocess.conf"    examples/deployer/startup/roles/kv_store_backends/memcache/mmc-local-inprocess.conf
 python3 examples/deployer/deploy.py --config_dir "$CONFIG_DIR" --skip-check --nostep</code></pre>
           </div>
+          <details class="deep-drawer" style="margin-top:0.5rem;">
+            <summary>✅ 预期输出长啥样？点开对照（确认 Step 3 部署、ZMQ、kv-conductor 与 384 GiB 池全正常）</summary>
+            <div class="code-box" style="margin-top:0.5rem;"><pre><code># 1) kubectl -n mindie-motor get pods -o wide（套 1 共 7 Pod；套 2 共 8 Pod，注意 coordinator 为 2/2 含 vllm-render 边车！）
+NAME                          READY   STATUS    RESTARTS
+vllm-controller-0             1/1     Running   0
+vllm-coordinator-0            2/2     Running   0   &lt;-- 套 2 必须 2/2 (coordinator + vllm-render)
+vllm-kv-conductor-0           1/1     Running   0   &lt;-- 套 2 新增组件
+vllm-kv-store-0               1/1     Running   0
+vllm-prefill-0-engine-0       1/1     Running   0
+vllm-prefill-0-engine-1       1/1     Running   0
+vllm-decode-0-engine-0        1/1     Running   0
+vllm-decode-0-engine-1        1/1     Running   0
+
+# 2) 模型冷加载 + Decode ACL Graph 捕获约 13~15 分钟完成后：
+#    - Prefill ZMQ 监听：0.0.0.0:5557 / 6557（DP0）与 0.0.0.0:5558 / 6558（DP1）
+#    - kv-conductor /workers：出现 dp_rank 0 与 dp_rank 1 共 2 个 Worker，block_size=128
+#    - MetaService /metrics：memcache_total_capacity_bytes{medium="dram"} 412316860416 (= 384 GiB = 32x12 GiB)</code></pre></div>
+            <p style="margin:0.45rem 0 0;font-size:0.84rem;color:var(--text-secondary);"><strong>异常速查：</strong>① 若 <code>vllm-coordinator-0</code> 显示 <code>1/1</code> 而非 <code>2/2</code>，说明实际未加载套 2 亲和配置；② 若 MetaService <code>dram</code> 为 <code>0</code> 或 <code>800GB/机</code>，检查 <code>mmc-local-inprocess.conf</code> 是否覆盖到 <code>startup/roles/kv_store_backends/memcache/</code>；③ 若 Volcano PodGroup 一直 <code>Inqueue</code>，检查节点污点或将 <code>rbg_config.gang_scheduling</code> 设为 <code>false</code>。</p>
+          </details>
 
           <div class="code-box" style="margin-top:0.9rem;">
             <div class="code-box-head">
@@ -961,6 +1177,35 @@ EXP_NAME="exp3_motor_kv_affinity" DEPLOY_MODE="motor" K8S_NS="mindie-motor" TARG
 # 方式 2：跑原生 Docker 直拉基线（将 DEPLOY_MODE 改为 direct，指向直拉 Proxy 与 7100/7000 端口）
 EXP_NAME="exp1_direct_memcache" DEPLOY_MODE="direct" TARGET_URL="http://&lt;P0_IP&gt;:18020" P0_METRICS_URL="http://&lt;P0_IP&gt;:7100" P1_METRICS_URL="http://&lt;P1_IP&gt;:7100" METASERVICE_URL="http://&lt;P0_IP&gt;:7000/metrics" DIRECT_LOG_DIR="/data01/dsv41_flash_test_p2d2-v1" MODEL_DIR="/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8"   bash ~/exp_bench_offline/dsv41_agentx_offline_bundle_*/scripts/run_exp_and_collect.sh</code></pre>
           </div>
+          <details class="deep-drawer" style="margin-top:0.5rem;">
+            <summary>✅ 预期输出长啥样？点开对照（确认 Step 4 烟测、900s 压测、命中率与自动打包全成功）</summary>
+            <div class="code-box" style="margin-top:0.5rem;"><pre><code>[1/6] 采集 Motor K8s 发压前探针（Pods / RBG / ZMQ / kv-conductor / jemalloc）...
+[2/6] 发送 2 条预热烟测请求至 http://&lt;NODE_IP&gt;:31015/v1/chat/completions ...
+SMOKE_TEST: [{"idx": 1, "status": 200, "elapsed_s": 67.05, ...}, {"idx": 2, "status": 200, "elapsed_s": 1.46, ...}]
+[3/6] 采集发压前基线 t0（Prefill /metrics 与 MetaService /metrics）...
+SNAP_T0: {"vllm:prefix_cache_hits_total": ...}
+[4/6] 启动 900s AgentX 256K 正式压测（c=32，全日志实时落盘 aisbench_console.log）...
+  [realtime 02:11 profiling] rps=0.6 tput_in=22,472/s done=60 ok=60 err=0 ttft p50=1,506ms itl p50=35ms
+...
+========================================================================
+ 实验完成摘要（EXIT_CODE=0）
+========================================================================
+START_UTC=2026-12-22T06:17:59Z
+END_UTC=2026-12-22T06:40:11Z
+EXIT_CODE=0
+Prefill HBM Hit Rate      = 24.29% (hits=28,650,752 / queries=117,966,880)
+Prefill MemCache Hit Rate = 86.09% (hits=76,887,808 / queries=89,316,128)
+--- AISBench 关键指标速览 ---
+Inter Token Latency (ms),38.55,...,38.09,...
+Request Latency (ms),23688.54,...,12499.59,...
+Time to First Token (ms),3561.39,...,2958.68,...
+Total Token Throughput (tokens/sec),83151.81
+Request Count,969.00
+Request Error Rate (%),0.00
+--- 完整排障打包文件（可直接回传分析） ---
+-rw-r--r-- 1 root root 18M ... exp_evidence_exp3_motor_kv_affinity_20261222_061759Z.tar.gz</code></pre></div>
+            <p style="margin:0.45rem 0 0;font-size:0.84rem;color:var(--text-secondary);"><strong>异常速查：</strong>① 烟测第 1 条约 60–70s 属首次冷编译 Triton 正常耗时，若报 <code>503/Connection refused</code> 说明模型仍在加载；② 若 <code>Prefill HBM Hit Rate = 0.00%</code>，核对 <code>P0_METRICS_URL / P1_METRICS_URL</code> 端口（Motor 为 <code>:10000</code>，直拉为 <code>:7100</code>）；③ 若压测中途出现任何报错，直接把最后生成的 <code>exp_evidence_*.tar.gz</code> 传回即可一次性定位。</p>
+          </details>
 
           <div class="sub-box" style="margin-top:0.85rem;">
             <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.6rem;">
@@ -1252,10 +1497,10 @@ if __name__ == &quot;__main__&quot;:
           </div>
         </div>
 
-        <!-- 4.3 落盘排查归档包目录清单 -->
+        <!-- 5.3 落盘排查归档包目录清单 -->
         <div class="context-card">
           <div class="context-kicker">排障现场交付规范 3 / 3 · 跑完自动生成的 .tar.gz 里包含哪些排查文件？</div>
-          <h4>4.3 <code>exp_evidence_&lt;EXP_NAME&gt;_&lt;TIMESTAMP&gt;.tar.gz</code> 落盘文件清单与排查定位对照表</h4>
+          <h4>5.3 <code>exp_evidence_&lt;EXP_NAME&gt;_&lt;TIMESTAMP&gt;.tar.gz</code> 落盘文件清单与排查定位对照表</h4>
           <p>
             只要严格按 Step 4 运行，无论压测成功或中途异常退出，都会自动生成单个 <code>.tar.gz</code> 证据包。后续排障时只需把该压缩包传回，即可一次性覆盖全部 10 个维度的定位证据：
           </p>
@@ -1311,17 +1556,17 @@ if __name__ == &quot;__main__&quot;:
       </section>
 
       <!-- ================================================================= -->
-      <!-- 第五章：仅两套严格单变量正式配置（默认折叠一键复制） -->
+      <!-- 第六章：仅两套严格单变量正式配置（默认折叠一键复制） -->
       <!-- ================================================================= -->
       <section id="ch-5" class="doc-section">
         <div class="step-heading">
-          <span class="step-tag">第五章 · 两套严格单变量正式配置交付</span>
+          <span class="step-tag">第六章 · 两套严格单变量正式配置交付</span>
           <h3>仅保留 2 套面向 4 机 32 卡 800I A2 的正式配置（默认折叠态，一键复制完整文件）</h3>
         </div>
 
         <div class="context-card">
           <div class="context-kicker">配置交付 · 与仓库 configs/ 100% 字节一致 · 经脚本核验严格仅 4 项 Diff</div>
-          <h4>5.1 严格单变量差异审计表（配置套 1 → 配置套 2）</h4>
+          <h4>6.1 严格单变量差异审计表（配置套 1 → 配置套 2）</h4>
 
           <div class="compare-table-wrap ab-table-wrap">
             <table class="clean-table">
@@ -1369,7 +1614,7 @@ if __name__ == &quot;__main__&quot;:
             </table>
           </div>
 
-          <h5 style="margin-top:1.1rem;">5.2 完整配置文件（默认折叠态，点击按钮即可一键复制）</h5>
+          <h5 style="margin-top:1.1rem;">6.2 完整配置文件（默认折叠态，点击按钮即可一键复制）</h5>
 
           <div class="sub-box" style="margin-top:0.7rem;">
             <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.6rem;">
@@ -1900,17 +2145,17 @@ ubsio.standalone.device_count = 1</code></pre></div>
       </section>
 
       <!-- ================================================================= -->
-      <!-- 第六章：零劣化对齐要点与原始产物日志索引 -->
+      <!-- 第七章：零劣化对齐要点与原始产物日志索引 -->
       <!-- ================================================================= -->
       <section id="ch-6" class="doc-section">
         <div class="step-heading">
-          <span class="step-tag">第六章 · Motor 零劣化关键对齐项与全量日志产物索引</span>
+          <span class="step-tag">第七章 · Motor 零劣化关键对齐项与全量日志产物索引</span>
           <h3>为什么本次 Motor + MemCache 反超直拉 +10.9%？及三组 GitHub 原始产物直达</h3>
         </div>
 
         <div class="context-card">
           <div class="context-kicker">工程复盘 1 / 2 · 必须对齐的 4 个零劣化关键配置项</div>
-          <h4>6.1 消除 Motor 单开 MemCache 历史劣化的 4 个关键点</h4>
+          <h4>7.1 消除 Motor 单开 MemCache 历史劣化的 4 个关键点</h4>
           <div class="compare-table-wrap ab-table-wrap">
             <table class="clean-table">
               <thead>
@@ -1948,7 +2193,7 @@ ubsio.standalone.device_count = 1</code></pre></div>
 
         <div class="context-card">
           <div class="context-kicker">工程复盘 2 / 2 · GitHub <code>results/</code> 原始产物与脱敏日志定位入口</div>
-          <h4>6.2 三组实验完整 <code>ais_bench</code> 输出文件、<code>/metrics</code> 增量与脱敏日志索引</h4>
+          <h4>7.2 三组实验完整 <code>ais_bench</code> 输出文件、<code>/metrics</code> 增量与脱敏日志索引</h4>
           <div class="compare-table-wrap ab-table-wrap">
             <table class="clean-table">
               <thead>
