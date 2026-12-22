@@ -15,7 +15,7 @@
 | **Exp 2** | **MindIE-Motor + MemCache 池化** ([`configs/motor_memcache/`](./configs/motor_memcache/)) | `82,906` (**+10.9%**) | `970` (**+6.8%**) / `0.00%` | `3,842 / 3,303 / 5,836 / 8,222 ms` | **`37.91 ms`** (**-17.8%**) | `23,765 / 12,659 ms` (**-8.5%**) | `15.75% / 86.65%` |
 | **Exp 3** | **MindIE-Motor + MemCache + 纯 HBM KV 亲和** ([`configs/motor_memcache_kv_affinity/`](./configs/motor_memcache_kv_affinity/)) | **`83,152`** (**+11.2%**) | `969` (**+6.7%**) / `0.00%` | **`3,561 / 2,959 / 5,587 / 7,329 ms`** (**-7.3% / -10.4% / -4.3% / -10.9%** vs Exp 2) | `38.55 ms` (**-16.4%** vs Exp 1) | **`23,689 / 12,500 ms`** (**-8.8% / -11.6%**) | **`24.29%` (+8.54 pp!)** / `86.09%` |
 
-- **全量原始 `ais_bench` 产物、命令与脱敏日志**：[`results/`](./results/) · [`results/commands.md`](./results/commands.md)
+- **全量原始 `ais_bench` 产物、离线脚本与脱敏日志**：[`results/`](./results/) · [`results/commands.md`](./results/commands.md) · [`scripts/`](./scripts/)（无外网离线打包 + 一键压测与全量日志自动落盘脚本）
 
 ## 二、[`configs/`](./configs/) 两套严格单变量正式配置（面向 4 机 32 卡 800I A2）
 

@@ -1,117 +1,73 @@
-# 4 机 32 卡昇腾 800I A2 (910B3) 三组全链路可复现执行命令
+# 4 机 32 卡昇腾 800I A2 (910B3) 离线打包、部署与一键全量落盘复现命令
 
-> 所有命令均在 4 机 32 卡 Atlas 800I A2 (910B3 64GB + 200G HCCN RoCE v2) + `Eco-Tech/DeepSeek-V4.1-Flash-1017-w8a8`（152 文件 / 727.81 GiB SHA-256 全校验）上零报错实测跑通。所有内网 IP 与内部路径已统一替换为标准占位符。
+> 针对**完全无外网（Air-Gapped）**客户环境设计：全部配套脚本已直接放在仓库 [`scripts/`](../scripts/) 目录中，按顺序执行即可实现零外网安装、一键运行 900s AgentX 256K 压测，并自动将完整 `ais_bench` 产物、Prefill/MetaService `/metrics` 增量、ZMQ/`kv-conductor` 探针与全量 Pod 日志打包成单个 `.tar.gz` 便于后续排查。
 
-## 1. 压测机双虚拟环境安装与公开 256K 数据集准备
+## 1. 阶段 A（在同 CPU 架构的有网准备机执行）：一键构建离线大包
 
 ```bash
-set -euo pipefail
-mkdir -p ~/exp_bench && cd ~/exp_bench
-
-# 1) 安装 AISBench/benchmark (master, ais_bench_benchmark==3.1.0)
-python3 -m venv ~/exp_bench/venv-aisbench
-~/exp_bench/venv-aisbench/bin/pip install -U pip
-git clone --depth 1 https://github.com/AISBench/benchmark.git ~/exp_bench/benchmark
-~/exp_bench/venv-aisbench/bin/pip install -e ~/exp_bench/benchmark --no-build-isolation
-
-# 2) 使用 uv 创建独立 Python 3.12 环境安装 agentx-harness==1.0.13
-curl -LsSf https://astral.sh/uv/install.sh | sh
-uv venv --python 3.12 ~/exp_bench/venv-agentx
-uv pip install --python ~/exp_bench/venv-agentx/bin/python "agentx-harness==1.0.13"
-~/exp_bench/venv-agentx/bin/agentx --version   # 预期输出 1.0.13
-
-# 3) 下载锁定 revision 的 semianalysisai/cc-traces-weka-062126-256k 并校验 SHA-256
-mkdir -p /data01/bench/data/cc-traces-weka-062126-256k /data01/bench/data/cc-traces-weka-062126-256k-json
-export HF_ENDPOINT="https://hf-mirror.com"
-curl -L --fail --retry 5 \
-  "$HF_ENDPOINT/datasets/semianalysisai/cc-traces-weka-062126-256k/resolve/8fecd2fc56694469f758f0afbbb6335ad3043740/traces.jsonl" \
-  -o /data01/bench/data/cc-traces-weka-062126-256k/traces.jsonl
-echo "e39cd2ff3eba21d4a3664be51da743ac3d2149a1933898cafc7bfeac8147eeef  /data01/bench/data/cc-traces-weka-062126-256k/traces.jsonl" | sha256sum -c -
-
-# 4) 无损拆分为 393 个单文件 json（避免 pyarrow 解析 47.8MB 单行 JSONL 报 CAPACITY 溢出）
-python3 -c '
-import pathlib
-src = pathlib.Path("/data01/bench/data/cc-traces-weka-062126-256k/traces.jsonl")
-dst = pathlib.Path("/data01/bench/data/cc-traces-weka-062126-256k-json")
-for i, line in enumerate(src.open("r", encoding="utf-8")):
-    if line.strip():
-        (dst / f"trace_{i:04d}.json").write_text(line, encoding="utf-8")
-'
+# 下载仓库中的 scripts/ 目录后执行（准备机与离线压测机需同架构，如均为 aarch64 或 x86_64）
+bash scripts/build_offline_bundle.sh
+# 产物（约 1 GB）：
+#   ./offline_build_<ARCH>/dsv41_agentx_offline_bundle_<ARCH>.tar.gz
+#   ./offline_build_<ARCH>/dsv41_agentx_offline_bundle_<ARCH>.tar.gz.sha256
+# 包内已自包含：独立可移植 Python 3.12 + AISBench 源码与全部预编译 wheel + agentx-harness==1.0.13 全部预编译 wheel
+#             + 已校验 SHA-256 且已无损拆好的 393 个 JSON 轨迹 + libjemalloc2 离线 .deb + 采集脚本
 ```
 
-## 2. 每组实验前冷启动清理（全部 4 台业务节点执行）
+## 2. 阶段 B（拷贝至无外网离线压测机执行）：零外网一键安装与自检
 
 ```bash
+bash install_offline_bundle.sh /path/to/dsv41_agentx_offline_bundle_<ARCH>.tar.gz ~/exp_bench_offline
+# 提示：若直接在 vllm-ascend:v0.30.0 容器内压测，也可显式指定 PY312=/usr/local/python3.12.16/bin/python3 复用容器自带 Python 3.12
+```
+
+如离线 `vllm-ascend` / `mindie-motor` 镜像缺少 `/usr/lib/aarch64-linux-gnu/libjemalloc.so.2`，可用离线包内 `debs_jemalloc/libjemalloc2_*.deb` 纯离线构建一层薄镜像：
+
+```dockerfile
+FROM <YOUR_MOTOR_IMAGE>
+COPY libjemalloc2_*.deb /tmp/
+RUN dpkg -i /tmp/libjemalloc2_*.deb && rm -f /tmp/libjemalloc2_*.deb && ls -lh /usr/lib/aarch64-linux-gnu/libjemalloc.so.2
+```
+
+## 3. 每组实验前冷启动清理与 Motor RBG 部署
+
+```bash
+# 1) 在全部 4 台业务节点执行冷启动清理（确认 0/32 卡占用、可用内存 >= 800 GiB）
 sync && echo 3 > /proc/sys/vm/drop_caches
-free -h && npu-smi info   # 确认 0/32 卡占用、可用内存 >= 800 GiB
-```
+free -h && npu-smi info
 
-## 3. Exp 1：原生 Docker 直拉 + Standalone MemCache（4 机 32 卡）
-
-```bash
-# 在 P0 / P1 / D0 / D1 上基于 vllm-ascend:v0.30.0（含 libjemalloc2）启动容器后：
-# 1) P0 容器内启动 MemCache MetaService
-bash run_metaservice.sh
-
-# 2) P0 / P1 / D0 / D1 容器内启动 Standalone LocalService（每机 100 GiB，共 400 GiB）
-bash run_local_standalone.sh
-
-# 3) P0 / P1 (DP2xTP8) 与 D0 / D1 (DP8xTP2) 容器内启动 vLLM 推理服务
-bash server.sh
-
-# 4) P0 容器内启动 load_balance_proxy_server_example.py（端口 18020）
-bash proxy.sh
-```
-
-## 4. Exp 2：MindIE-Motor + MemCache 池化（`configs/motor_memcache/`）
-
-```bash
-cp configs/motor_memcache/mmc-local-inprocess.conf \
+# 2) 部署 MindIE-Motor（切换 configs/motor_memcache 或 configs/motor_memcache_kv_affinity）
+export CONFIG_DIR="/path/to/configs/motor_memcache_kv_affinity"
+cp "$CONFIG_DIR/mmc-local-inprocess.conf" \
    examples/deployer/startup/roles/kv_store_backends/memcache/mmc-local-inprocess.conf
-
-python3 examples/deployer/deploy.py \
-  --config_dir configs/motor_memcache \
-  --skip-check --nostep
+python3 examples/deployer/deploy.py --config_dir "$CONFIG_DIR" --skip-check --nostep
 ```
 
-## 5. Exp 3：MindIE-Motor + MemCache 池化 + 纯 HBM KV 亲和（`configs/motor_memcache_kv_affinity/`，严格单变量）
+## 4. 一键运行 900s 压测并自动打包全部排查日志与结果（`scripts/run_exp_and_collect.sh`）
 
 ```bash
-cp configs/motor_memcache_kv_affinity/mmc-local-inprocess.conf \
-   examples/deployer/startup/roles/kv_store_backends/memcache/mmc-local-inprocess.conf
+# A. 运行 MindIE-Motor（套 1 或套 2，自动采集 K8s 全 Pod 日志、ZMQ、kv-conductor /workers、/metrics 增量与 AISBench 产物）
+EXP_NAME="exp3_motor_kv_affinity" \
+DEPLOY_MODE="motor" \
+K8S_NS="mindie-motor" \
+TARGET_URL="http://<NODE_IP>:31015" \
+P0_METRICS_URL="http://<P0_POD_IP>:10000" \
+P1_METRICS_URL="http://<P1_POD_IP>:10000" \
+METASERVICE_URL="http://<KV_STORE_POD_IP>:50090/metrics" \
+MODEL_DIR="/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8" \
+CONFIG_DIR="/path/to/configs/motor_memcache_kv_affinity" \
+  bash ~/exp_bench_offline/dsv41_agentx_offline_bundle_*/scripts/run_exp_and_collect.sh
 
-python3 examples/deployer/deploy.py \
-  --config_dir configs/motor_memcache_kv_affinity \
-  --skip-check --nostep
-
-# 发压前必检：ZMQ 5557/5558/6557/6558 + kv-conductor /workers 双 DP 注册
-NS="mindie-motor"
-for POD in $(kubectl -n "$NS" get pods -o name | grep prefill); do
-  kubectl -n "$NS" exec "$POD" -- netstat -tlnp 2>/dev/null | grep -E "555|655|10000" || true
-done
-COND_POD=$(kubectl -n "$NS" get pods -o name | grep kv-conductor | head -n 1)
-kubectl -n "$NS" exec "$COND_POD" -- curl -sS http://127.0.0.1:13333/workers | python3 -m json.tool
+# B. 运行原生 Docker 直拉基线
+EXP_NAME="exp1_direct_memcache" \
+DEPLOY_MODE="direct" \
+TARGET_URL="http://<P0_IP>:18020" \
+P0_METRICS_URL="http://<P0_IP>:7100" \
+P1_METRICS_URL="http://<P1_IP>:7100" \
+METASERVICE_URL="http://<P0_IP>:7000/metrics" \
+DIRECT_LOG_DIR="/data01/dsv41_flash_test_p2d2-v1" \
+MODEL_DIR="/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8" \
+  bash ~/exp_bench_offline/dsv41_agentx_offline_bundle_*/scripts/run_exp_and_collect.sh
 ```
 
-## 6. 三组完全一致的 900s AgentX 256K 正式压测与 `/metrics` 增量采集命令
-
-```bash
-unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY
-
-# 1) 先发 2 条短请求预热 Triton 算子，再采集 Prefill P0/P1 /metrics t0 基线：
-python3 sample_prefill_cache_hit.py snap metrics_t0.json \
-  "http://<P0_IP>:<P0_PORT>" "http://<P1_IP>:<P1_PORT>"
-
-# 2) 启动 900s AgentX 256K 正式压测（c=32；Exp 1 指向 <P0_IP>:18020，Exp 2/3 指向 Coordinator 推理入口）：
-~/exp_bench/venv-aisbench/bin/ais_bench --mode agentx_raw \
-  --agentx-python ~/exp_bench/venv-agentx/bin/python \
-  --agentx-env HF_HUB_OFFLINE=1 \
-  --agentx-env NO_PROXY='*' \
-  --agentx-env AGENTX_PROCESS_TIMEOUT=7200 \
-  --agentx-extra-arg "--url http://<TARGET_IP>:<TARGET_PORT> --endpoint /v1/chat/completions --model dsv41 --concurrency 32 --custom-dataset-type weka_trace --input-file /data01/bench/data/cc-traces-weka-062126-256k-json --tokenizer /data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8 --benchmark-duration 900.0 --unsafe-override" \
-  --work-dir "./aisbench_out"
-
-# 3) 压测结束后计算真实 Prefill 侧 HBM / MemCache 命中率增量：
-python3 sample_prefill_cache_hit.py diff metrics_t0.json \
-  "http://<P0_IP>:<P0_PORT>" "http://<P1_IP>:<P1_PORT>"
-```
+执行完成后会在当前目录自动生成单个排查证据包 **`exp_evidence_<EXP_NAME>_<TIMESTAMP>.tar.gz`**，内含 `aisbench_out/`、`aisbench_console.log`、`metrics_delta.txt`、`p0/p1_metrics_t0/t1.txt`、`metaservice_metrics_t0/t1.txt`、`preflight/`（ZMQ + `kv-conductor /workers` + `smoke_test.json` + `rbg_spec.yaml`）、`k8s_logs/`（全部 7/8 Pod 全容器完整日志）、`configs_used/` 与 `host_check/`，直接回传该压缩包即可一次性完成排障定位。

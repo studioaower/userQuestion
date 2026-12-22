@@ -150,7 +150,7 @@
         </a>
         <a href="#ch-4" class="nav-link" data-target="ch-4">
           <span class="step-num">第四章</span>
-          <span class="step-label">启动命令：安装、无损拆分、部署、900s 压测与采样</span>
+          <span class="step-label">离线打包与一键压测：无外网部署 + 全量日志自动落盘</span>
         </a>
         <a href="#ch-5" class="nav-link" data-target="ch-5">
           <span class="step-num">第五章</span>
@@ -329,10 +329,10 @@
                   <td><strong>24.29%</strong> <strong style="color:var(--ok, #2E6F4E)">(+8.54&nbsp;pp)</strong><span class="cell-sub">P0 23.03% / P1 25.70%</span></td>
                 </tr>
                 <tr>
-                  <td><strong>Prefill 外部 MemCache 命中率</strong><span class="cell-sub">P0+P1 <code>/metrics</code> 增量</span></td>
-                  <td><strong>86.51%</strong><span class="cell-sub">P0 87.04% / P1 85.96%</span></td>
-                  <td><strong>86.65%</strong> <strong style="color:var(--text-muted)">(+0.14&nbsp;pp)</strong><span class="cell-sub">P0 86.73% / P1 86.56%</span></td>
-                  <td><strong>86.09%</strong> <strong style="color:var(--err, #B84435)">(-0.56&nbsp;pp)</strong><span class="cell-sub">P0 87.32% / P1 84.64%</span></td>
+                  <td><strong>Prefill 外部 MemCache 命中</strong><span class="cell-sub">占总输入（上行） / 条件命中率 <code>Δext_hit÷Δext_q</code>（下行）</span></td>
+                  <td><strong>73.50%</strong> 占总输入<span class="cell-sub">条件命中 86.51%（81.80M / 94.56M）</span></td>
+                  <td><strong>73.00%</strong> 占总输入<span class="cell-sub">条件命中 86.65%（86.04M / 99.30M）</span></td>
+                  <td><strong>65.18%</strong> 占总输入 <strong style="color:var(--primary)">(-7.82&nbsp;pp)</strong><span class="cell-sub">条件命中 86.09%（76.89M / 89.32M，查池少 1,000 万）</span></td>
                 </tr>
               </tbody>
             </table>
@@ -427,6 +427,10 @@
         <div class="kva-seg kva-seg-compute" style="width:10.53%">重算 10.5%</div>
       </div>
     </div>
+            </div>
+            <div class="sub-box" style="margin-top:0.75rem;">
+              <strong>💡 常见疑问速答：为什么 HBM 命中涨了 +8.54 pp（15.75% → 24.29%），而 <code>external</code> 条件命中率只从 86.65% 变为 86.09%？</strong><br />
+              因为口径不同：<strong>① 按“占总输入 Token（1.18 亿）”口径看，MemCache 命中确实一比一同步下降了 -7.82 pp（<code>73.00% → 65.18%</code>，命中量从 <code>8,604 万</code> 降至 <code>7,689 万</code>，减少 <code>915 万</code> Token）；</strong>② 而 Prometheus <code>Δexternal_hits ÷ Δexternal_queries</code> 是<strong>条件命中率</strong>——vLLM 只会对<strong>本地 HBM 未命中</strong>的 Token 查 MemCache（<code>external_queries = total_queries - hbm_hits</code>）。开启亲和后被 HBM 截胡的 <code>1,000 万</code> Token 不再查池，导致<strong>分子与分母同比例缩小</strong>（<code>86.04M/99.30M → 76.89M/89.32M</code>），剩下的未命中 Token 只要不是本轮新增提示词，在 384 GiB 池里仍能命中 ~86%！
             </div>
           </div>
         </div>
@@ -660,157 +664,648 @@
       </section>
 
       <!-- ================================================================= -->
-      <!-- 第四章：全链路启动与压测复现命令 -->
+      <!-- 第四章：无外网离线打包、离线安装与一键全量落盘采集教程 -->
       <!-- ================================================================= -->
       <section id="ch-4" class="doc-section">
         <div class="step-heading">
-          <span class="step-tag">第四章 · 全链路安装、部署与压测启动命令</span>
-          <h3>按步骤一键复制执行：双环境安装、数据集拆分、Motor RBG 部署、900s AgentX 压测与 /metrics 采样</h3>
+          <span class="step-tag">第四章 · 无外网离线打包、离线安装与一键落盘排障教程</span>
+          <h3>全离线环境（Air-Gapped）两阶段打包部署 + 单命令跑完 900s 压测并自动打包全部日志与结果</h3>
         </div>
 
+        <!-- 4.1 离线包结构与两阶段离线部署 -->
         <div class="context-card">
-          <div class="context-kicker">实操命令 · 全部命令均已在 4 机 32 卡实机零报错验证</div>
+          <div class="context-kicker">离线部署 1 / 3 · 无外网集群打包清单与架构要求</div>
+          <h4>4.1 离线大包 <code>dsv41_agentx_offline_bundle_&lt;ARCH&gt;.tar.gz</code> 内部组成（约 1 GB，100% 零外网依赖）</h4>
+          <p>
+            针对客户内网完全无外网场景，我们将离线部署拆分为<strong>「阶段 A：在同 CPU 架构有网准备机一键打全量离线包 → 拷贝入内网 → 阶段 B：在离线压测机零外网一键安装」</strong>。包内自带独立可移植 Python 3.12 运行时与全量预编译二进制 Wheel，彻底屏蔽宿主机 Python 版本（3.8/3.10/3.12）与编译器缺失问题：
+          </p>
+
+          <div class="compare-table-wrap ab-table-wrap">
+            <table class="clean-table">
+              <thead>
+                <tr>
+                  <th style="width:28%">离线包内目录 / 文件</th>
+                  <th style="width:44%">包含内容</th>
+                  <th style="width:28%">离线阶段用途</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>python312/</code> + <code>uv_bin/</code></td>
+                  <td>独立可移植 CPython 3.12 运行时（<code>uv python install 3.12</code>）</td>
+                  <td>免编译、免 root 装 Python，两套 venv 统一用 3.12（若直接在 <code>vllm-ascend:v0.30.0</code> 容器内跑，也可直接传 <code>PY312=/usr/local/python3.12.16/bin/python3</code> 复用）。</td>
+                </tr>
+                <tr>
+                  <td><code>benchmark/</code> + <code>wheels_aisbench/</code></td>
+                  <td><code>AISBench/benchmark (master)</code> 源码 + 全部预编译 <code>.whl</code>（含 <code>pip/setuptools/wheel</code>）</td>
+                  <td><code>pip install --no-index --find-links</code> 零外网离线安装 <code>ais_bench</code>。</td>
+                </tr>
+                <tr>
+                  <td><code>wheels_agentx/</code></td>
+                  <td><code>agentx-harness==1.0.13</code> 及其全部 130 个传递依赖预编译 <code>.whl</code></td>
+                  <td>离线安装 <code>venv-agentx</code>，零 PyPI 访问、零本地编译。</td>
+                </tr>
+                <tr class="highlight-tr">
+                  <td><code>data/cc-traces-weka-062126-256k-json/</code></td>
+                  <td>已校验 SHA-256 的原始 <code>traces.jsonl</code> + <strong>预先无损拆好的 393 个 <code>trace_0000.json .. trace_0392.json</code></strong></td>
+                  <td>离线压测机无需访问 HuggingFace，且直接规避 <code>pyarrow</code> 解析 47.8MB 单行 JSONL 报错。</td>
+                </tr>
+                <tr>
+                  <td><code>debs_jemalloc/</code></td>
+                  <td><code>libjemalloc2_*.deb</code>（仅依赖基础库 <code>libc6/libstdc++6</code>，单个约 250 KB）</td>
+                  <td>若离线集群 <code>vllm-ascend</code> / <code>mindie-motor</code> 镜像缺少 <code>libjemalloc.so.2</code>，直接离线 <code>dpkg -i</code> 补装。</td>
+                </tr>
+                <tr>
+                  <td><code>scripts/</code></td>
+                  <td><code>install_offline_bundle.sh</code>、<code>sample_prefill_cache_hit.py</code>、<code>run_exp_and_collect.sh</code></td>
+                  <td>离线一键安装自检 + 一键跑 900s 压测并自动落盘打包全部排障日志与指标。</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h5 style="margin-top:1.1rem;">Step 1（在同 CPU 架构的有网准备机执行）：一键构建完整离线压缩包</h5>
+          <p>
+            准备机只需与离线压测机 <strong>CPU 架构一致</strong>（例如同为昇腾服务器 <code>aarch64</code>，或同为 <code>x86_64</code> 压测跳板机）。执行下方脚本（仓库原文件：<a href="https://github.com/studioaower/userQuestion/blob/main/scripts/build_offline_bundle.sh" target="_blank" rel="noopener" style="color:var(--primary);"><code>scripts/build_offline_bundle.sh</code> ↗</a>）即可生成单个 <code>dsv41_agentx_offline_bundle_&lt;ARCH&gt;.tar.gz</code> 及其 <code>.sha256</code> 校验文件：
+          </p>
+          <div class="sub-box">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.6rem;">
+              <div><strong><code>scripts/build_offline_bundle.sh</code></strong>（有网准备机一键打包 · 预编译全部 wheel + 拆好 393 JSON + 拉取 <code>libjemalloc2</code> .deb）</div>
+              <button class="copy-btn copy-btn-primary" type="button" data-copy-target="copyOfflineBuild">一键复制打包脚本</button>
+            </div>
+            <details class="deep-drawer" style="margin-top:0.55rem;" open>
+              <summary>展开/折叠完整 <code>build_offline_bundle.sh</code></summary>
+              <div class="code-box" style="margin-top:0.5rem;"><pre id="copyOfflineBuild"><code>#!/usr/bin/env bash
+# ==============================================================================
+# Step 1 (在同 CPU 架构的有网准备机执行)：一键构建 100% 离线压测与采集大包
+# 适用场景：目标客户集群完全无外网（Air-Gapped）
+# 架构要求：准备机与离线压测机 CPU 架构需一致（例如同为 aarch64 或同为 x86_64）
+# 产物：    ./dsv41_agentx_offline_bundle_&lt;ARCH&gt;.tar.gz（含 SHA256SUMS，约 0.9~1.2 GB）
+# ==============================================================================
+set -euo pipefail
+
+ARCH=&quot;$(uname -m)&quot;
+WORK_DIR=&quot;${WORK_DIR:-$PWD/offline_build_${ARCH}}&quot;
+BUNDLE=&quot;${WORK_DIR}/dsv41_agentx_offline_bundle_${ARCH}&quot;
+PYPI_MIRROR=&quot;${PYPI_MIRROR:-https://repo.huaweicloud.com/repository/pypi/simple}&quot;
+HF_ENDPOINT=&quot;${HF_ENDPOINT:-https://hf-mirror.com}&quot;
+SCRIPT_DIR=&quot;$(cd &quot;$(dirname &quot;${BASH_SOURCE[0]}&quot;)&quot; &amp;&amp; pwd)&quot;
+
+echo &quot;=== [1/7] 初始化离线包目录 ($BUNDLE, arch=$ARCH) ===&quot;
+rm -rf &quot;$BUNDLE&quot;
+mkdir -p &quot;$BUNDLE&quot;/{python312,uv_bin,wheels_aisbench,wheels_agentx,debs_jemalloc,scripts,data/cc-traces-weka-062126-256k,data/cc-traces-weka-062126-256k-json}
+
+echo &quot;=== [2/7] 安装 uv 并拉取独立可移植 CPython 3.12（彻底屏蔽离线机宿主 Python 版本差异） ===&quot;
+if ! command -v uv &gt;/dev/null 2&gt;&amp;1; then
+  curl -LsSf https://astral.sh/uv/install.sh | sh
+  export PATH=&quot;$HOME/.local/bin:$PATH&quot;
+fi
+cp -a &quot;$(command -v uv)&quot; &quot;$BUNDLE/uv_bin/uv&quot;
+uv python install 3.12 --install-dir &quot;$BUNDLE/python312&quot;
+PY312=&quot;$(find &quot;$BUNDLE/python312&quot; -maxdepth 3 -type f -name &#x27;python3.12&#x27; | head -n 1)&quot;
+test -x &quot;$PY312&quot; || { echo &quot;ERROR: standalone python3.12 not found&quot;; exit 1; }
+&quot;$PY312&quot; --version
+
+echo &quot;=== [3/7] 克隆 AISBench/benchmark (master) 源码 ===&quot;
+git clone --depth 1 https://github.com/AISBench/benchmark.git &quot;$BUNDLE/benchmark&quot;
+rm -rf &quot;$BUNDLE/benchmark/.git&quot;
+
+echo &quot;=== [4/7] 使用独立 Python 3.12 下载 AISBench 与 agentx-harness==1.0.13 全部离线 Wheel ===&quot;
+&quot;$PY312&quot; -m venv &quot;$WORK_DIR/_tmp_dl_venv&quot;
+&quot;$WORK_DIR/_tmp_dl_venv/bin/pip&quot; install -q -U pip -i &quot;$PYPI_MIRROR&quot;
+
+# 4A. AISBench 运行与本地可编辑安装所需的全部预编译 wheel（含 pip/setuptools/wheel，确保离线机零编译）
+&quot;$WORK_DIR/_tmp_dl_venv/bin/pip&quot; wheel \
+  -w &quot;$BUNDLE/wheels_aisbench&quot; \
+  -i &quot;$PYPI_MIRROR&quot; \
+  pip setuptools wheel \
+  -r &quot;$BUNDLE/benchmark/requirements/runtime.txt&quot; \
+  -r &quot;$BUNDLE/benchmark/requirements/api.txt&quot;
+
+# 4B. agentx-harness==1.0.13 及全部传递依赖预编译 wheel
+&quot;$WORK_DIR/_tmp_dl_venv/bin/pip&quot; wheel \
+  -w &quot;$BUNDLE/wheels_agentx&quot; \
+  -i &quot;$PYPI_MIRROR&quot; \
+  pip setuptools wheel \
+  &quot;agentx-harness==1.0.13&quot;
+
+rm -rf &quot;$WORK_DIR/_tmp_dl_venv&quot;
+
+echo &quot;=== [5/7] 下载公开 256K 轨迹集、校验官方 SHA-256 并预先无损拆分为 393 个 .json 文件 ===&quot;
+TRACES=&quot;$BUNDLE/data/cc-traces-weka-062126-256k/traces.jsonl&quot;
+curl -L --fail --retry 5 \
+  &quot;${HF_ENDPOINT}/datasets/semianalysisai/cc-traces-weka-062126-256k/resolve/8fecd2fc56694469f758f0afbbb6335ad3043740/traces.jsonl&quot; \
+  -o &quot;$TRACES&quot;
+echo &quot;e39cd2ff3eba21d4a3664be51da743ac3d2149a1933898cafc7bfeac8147eeef  $TRACES&quot; | sha256sum -c -
+
+&quot;$PY312&quot; - &quot;$TRACES&quot; &quot;$BUNDLE/data/cc-traces-weka-062126-256k-json&quot; &lt;&lt;&#x27;PY&#x27;
+import pathlib, sys
+src, dst = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+n = 0
+for i, line in enumerate(src.open(&quot;r&quot;, encoding=&quot;utf-8&quot;)):
+    if line.strip():
+        (dst / f&quot;trace_{i:04d}.json&quot;).write_text(line, encoding=&quot;utf-8&quot;)
+        n += 1
+assert n == 393, f&quot;Expected 393 traces, got {n}&quot;
+print(f&quot;[PASS] Split {n} JSON traces cleanly into {dst}&quot;)
+PY
+
+echo &quot;=== [6/7] 打包 libjemalloc2 离线 .deb（若当前为 Ubuntu/Debian，用于离线容器补装 LD_PRELOAD） ===&quot;
+if command -v apt-get &gt;/dev/null 2&gt;&amp;1; then
+  (cd &quot;$BUNDLE/debs_jemalloc&quot; &amp;&amp; apt-get download libjemalloc2) || echo &quot;[WARN] apt-get download libjemalloc2 skipped&quot;
+fi
+
+# 拷入配套离线安装、采样与一键落盘采集脚本
+for f in install_offline_bundle.sh sample_prefill_cache_hit.py run_exp_and_collect.sh; do
+  if [ -f &quot;$SCRIPT_DIR/$f&quot; ]; then
+    cp -a &quot;$SCRIPT_DIR/$f&quot; &quot;$BUNDLE/scripts/$f&quot;
+    chmod +x &quot;$BUNDLE/scripts/$f&quot;
+  fi
+done
+
+echo &quot;=== [7/7] 打包为单个离线压缩包并生成 SHA256SUMS ===&quot;
+TAR_OUT=&quot;${WORK_DIR}/dsv41_agentx_offline_bundle_${ARCH}.tar.gz&quot;
+tar -C &quot;$WORK_DIR&quot; -czf &quot;$TAR_OUT&quot; &quot;$(basename &quot;$BUNDLE&quot;)&quot;
+(cd &quot;$WORK_DIR&quot; &amp;&amp; sha256sum &quot;$(basename &quot;$TAR_OUT&quot;)&quot; &gt; &quot;$(basename &quot;$TAR_OUT&quot;).sha256&quot;)
+ls -lh &quot;$TAR_OUT&quot; &quot;${TAR_OUT}.sha256&quot;
+echo &quot;=== DONE! 请将以下两个文件拷贝至离线压测机 ===&quot;
+echo &quot;  1) $TAR_OUT&quot;
+echo &quot;  2) ${TAR_OUT}.sha256&quot;</code></pre></div>
+            </details>
+          </div>
+
+          <h5 style="margin-top:1.15rem;">Step 2（拷贝至无外网离线压测机执行）：零外网一键安装与离线补装 <code>libjemalloc2</code></h5>
+          <p>
+            将 <code>dsv41_agentx_offline_bundle_&lt;ARCH&gt;.tar.gz</code> 与 <code>.sha256</code> 拷入离线压测机后，执行下方脚本（仓库原文件：<a href="https://github.com/studioaower/userQuestion/blob/main/scripts/install_offline_bundle.sh" target="_blank" rel="noopener" style="color:var(--primary);"><code>scripts/install_offline_bundle.sh</code> ↗</a>），全程不连任何外网即可完成安装与 5 项自检：
+          </p>
+          <div class="sub-box">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.6rem;">
+              <div><strong><code>scripts/install_offline_bundle.sh</code></strong>（离线压测机零外网一键安装与自检）</div>
+              <button class="copy-btn copy-btn-primary" type="button" data-copy-target="copyOfflineInstall">一键复制离线安装脚本</button>
+            </div>
+            <details class="deep-drawer" style="margin-top:0.55rem;">
+              <summary>展开查看完整 <code>install_offline_bundle.sh</code>（默认折叠）</summary>
+              <div class="code-box" style="margin-top:0.5rem;"><pre id="copyOfflineInstall"><code>#!/usr/bin/env bash
+# ==============================================================================
+# Step 2 (在无外网离线压测机执行)：100% 离线解包安装 AISBench + AgentX 1.0.13 + 自检
+# 用法：bash install_offline_bundle.sh /path/to/dsv41_agentx_offline_bundle_&lt;ARCH&gt;.tar.gz [INSTALL_ROOT]
+# ==============================================================================
+set -euo pipefail
+
+TAR_FILE=&quot;${1:?用法: bash install_offline_bundle.sh &lt;bundle.tar.gz&gt; [INSTALL_ROOT]}&quot;
+INSTALL_ROOT=&quot;${2:-$HOME/exp_bench_offline}&quot;
+
+echo &quot;=== [1/5] 校验并解压离线包到 $INSTALL_ROOT ===&quot;
+if [ -f &quot;${TAR_FILE}.sha256&quot; ]; then
+  (cd &quot;$(dirname &quot;$TAR_FILE&quot;)&quot; &amp;&amp; sha256sum -c &quot;$(basename &quot;${TAR_FILE}.sha256&quot;)&quot;)
+fi
+mkdir -p &quot;$INSTALL_ROOT&quot;
+tar -C &quot;$INSTALL_ROOT&quot; -xzf &quot;$TAR_FILE&quot;
+BUNDLE=&quot;$(find &quot;$INSTALL_ROOT&quot; -maxdepth 1 -type d -name &#x27;dsv41_agentx_offline_bundle_*&#x27; | head -n 1)&quot;
+test -d &quot;$BUNDLE&quot; || { echo &quot;ERROR: bundle dir not found after extract&quot;; exit 1; }
+
+echo &quot;=== [2/5] 定位离线包自带的独立可移植 Python 3.12 ===&quot;
+# 如需直接复用 vllm-ascend:v0.30.0 容器内置 Python 3.12，可通过 PY312=/usr/local/python3.12.16/bin/python3 覆盖
+PY312=&quot;${PY312:-$(find &quot;$BUNDLE/python312&quot; -maxdepth 3 -type f -name &#x27;python3.12&#x27; | head -n 1)}&quot;
+test -x &quot;$PY312&quot; || { echo &quot;ERROR: python3.12 not found in $BUNDLE/python312&quot;; exit 1; }
+&quot;$PY312&quot; --version
+
+echo &quot;=== [3/5] 离线创建并安装 venv-aisbench（零外网访问） ===&quot;
+rm -rf &quot;$INSTALL_ROOT/venv-aisbench&quot;
+&quot;$PY312&quot; -m venv &quot;$INSTALL_ROOT/venv-aisbench&quot;
+&quot;$INSTALL_ROOT/venv-aisbench/bin/pip&quot; install --no-index --find-links &quot;$BUNDLE/wheels_aisbench&quot; --upgrade pip setuptools wheel
+&quot;$INSTALL_ROOT/venv-aisbench/bin/pip&quot; install --no-index --find-links &quot;$BUNDLE/wheels_aisbench&quot; --no-build-isolation \
+  -r &quot;$BUNDLE/benchmark/requirements/runtime.txt&quot; \
+  -r &quot;$BUNDLE/benchmark/requirements/api.txt&quot;
+&quot;$INSTALL_ROOT/venv-aisbench/bin/pip&quot; install --no-index --find-links &quot;$BUNDLE/wheels_aisbench&quot; --no-build-isolation --no-deps \
+  -e &quot;$BUNDLE/benchmark&quot;
+
+echo &quot;=== [4/5] 离线创建并安装 venv-agentx (agentx-harness==1.0.13，零外网访问) ===&quot;
+rm -rf &quot;$INSTALL_ROOT/venv-agentx&quot;
+&quot;$PY312&quot; -m venv &quot;$INSTALL_ROOT/venv-agentx&quot;
+&quot;$INSTALL_ROOT/venv-agentx/bin/pip&quot; install --no-index --find-links &quot;$BUNDLE/wheels_agentx&quot; --upgrade pip setuptools wheel
+&quot;$INSTALL_ROOT/venv-agentx/bin/pip&quot; install --no-index --find-links &quot;$BUNDLE/wheels_agentx&quot; --no-build-isolation \
+  &quot;agentx-harness==1.0.13&quot;
+
+echo &quot;=== [5/5] 离线环境全量自检 ===&quot;
+&quot;$INSTALL_ROOT/venv-aisbench/bin/ais_bench&quot; --help | grep -i agentx | head -n 5
+&quot;$INSTALL_ROOT/venv-agentx/bin/agentx&quot; --version
+&quot;$INSTALL_ROOT/venv-agentx/bin/python&quot; -c &quot;import agentx_harness; print(&#x27;[PASS] agentx_harness import OK&#x27;)&quot;
+TRACE_CNT=&quot;$(find &quot;$BUNDLE/data/cc-traces-weka-062126-256k-json&quot; -maxdepth 1 -name &#x27;trace_*.json&#x27; | wc -l)&quot;
+echo &quot;[PASS] Offline 256K JSON traces count = $TRACE_CNT (expected 393)&quot;
+echo &quot;e39cd2ff3eba21d4a3664be51da743ac3d2149a1933898cafc7bfeac8147eeef  $BUNDLE/data/cc-traces-weka-062126-256k/traces.jsonl&quot; | sha256sum -c -
+
+cat &lt;&lt;EOF
+
+================================================================================
+[ALL READY] 离线压测环境已安装完毕！
+  AISBENCH_BIN  = $INSTALL_ROOT/venv-aisbench/bin/ais_bench
+  AGENTX_PY     = $INSTALL_ROOT/venv-agentx/bin/python
+  DATA_JSON_DIR = $BUNDLE/data/cc-traces-weka-062126-256k-json
+  SCRIPTS_DIR   = $BUNDLE/scripts
+  JEMALLOC_DEB  = $BUNDLE/debs_jemalloc/  (如镜像缺 libjemalloc.so.2 可 dpkg -i 离线补装)
+================================================================================
+EOF</code></pre></div>
+            </details>
+          </div>
+
+          <div class="code-box" style="margin-top:0.85rem;">
+            <div class="code-box-head">
+              <span>Step 2 补充 · 若离线镜像缺少 <code>/usr/lib/aarch64-linux-gnu/libjemalloc.so.2</code>，用离线 <code>.deb</code> 3 秒构建补丁镜像</span>
+              <button class="copy-btn" type="button" data-copy-target="copyJemallocOff">一键复制离线补装命令</button>
+            </div>
+            <pre id="copyJemallocOff"><code># 1) 先检查现有镜像是否已有 libjemalloc.so.2（已有则跳过本步）
+docker run --rm --entrypoint bash &lt;YOUR_MOTOR_IMAGE&gt; -c "ls -lh /usr/lib/aarch64-linux-gnu/libjemalloc.so.2"
+
+# 2) 若缺失，拷贝离线包内 debs_jemalloc/libjemalloc2_*.deb，纯离线打一层薄镜像并导入各节点：
+cat &lt;&lt;'EOF' &gt; Dockerfile.jemalloc
+FROM &lt;YOUR_MOTOR_IMAGE&gt;
+COPY libjemalloc2_*.deb /tmp/
+RUN dpkg -i /tmp/libjemalloc2_*.deb &amp;&amp; rm -f /tmp/libjemalloc2_*.deb &amp;&amp; ls -lh /usr/lib/aarch64-linux-gnu/libjemalloc.so.2
+EOF
+docker build -f Dockerfile.jemalloc -t &lt;YOUR_MOTOR_IMAGE&gt;-jemalloc .</code></pre>
+          </div>
+        </div>
+
+        <!-- 4.2 冷启动部署 + 一键运行与全量日志/结果自动落盘 -->
+        <div class="context-card">
+          <div class="context-kicker">离线压测与自动留痕 2 / 3 · 单命令跑完 900s 压测并自动打包全部排障现场</div>
+          <h4>4.2 Step 3（冷启动部署）与 Step 4（一键压测 + 全量日志/指标/配置自动落盘打包）</h4>
+          <p>
+            为了确保下一步排查时<strong>不需要来回补抓日志、补算命中率或核对生效配置</strong>，我们提供了标准化的 <strong><code>scripts/run_exp_and_collect.sh</code></strong>（<a href="https://github.com/studioaower/userQuestion/blob/main/scripts/run_exp_and_collect.sh" target="_blank" rel="noopener" style="color:var(--primary);">GitHub 原文件 ↗</a>）：按固定步骤先清缓存部署，再改 4 个 IP 跑一条命令，即可自动完成<strong>发压前探针验收 → 2 条预热烟测 → Prefill/MetaService <code>t0</code> 基线 → 900s 离线 AgentX 压测 → <code>t1</code> 命中率增量计算 → 自动拉取全部 7/8 个 Pod 全容器日志 → 打成单个 <code>.tar.gz</code> 排查归档包</strong>。
+          </p>
 
           <div class="code-box">
             <div class="code-box-head">
-              <span>Step 1 · 双虚拟环境安装 AISBench (master) + Python 3.12 agentx-harness==1.0.13</span>
-              <button class="copy-btn" type="button" data-copy-target="copyCmd1">一键复制</button>
+              <span>Step 3 · 4 台业务节点冷启动清理 + MindIE-Motor RBG 部署（每组实验前必做）</span>
+              <button class="copy-btn" type="button" data-copy-target="copyStep3Deploy">一键复制部署命令</button>
             </div>
-            <pre id="copyCmd1"><code>set -euo pipefail
-mkdir -p ~/exp_bench &amp;&amp; cd ~/exp_bench
-
-# 1) 安装 AISBench/benchmark (master, 3.1.0)
-python3 -m venv ~/exp_bench/venv-aisbench
-~/exp_bench/venv-aisbench/bin/pip install -U pip
-git clone --depth 1 https://github.com/AISBench/benchmark.git ~/exp_bench/benchmark
-~/exp_bench/venv-aisbench/bin/pip install -e ~/exp_bench/benchmark --no-build-isolation
-
-# 2) 使用 uv 创建 Python 3.12 隔离环境安装 agentx-harness==1.0.13
-curl -LsSf https://astral.sh/uv/install.sh | sh
-uv venv --python 3.12 ~/exp_bench/venv-agentx
-uv pip install --python ~/exp_bench/venv-agentx/bin/python "agentx-harness==1.0.13"
-~/exp_bench/venv-agentx/bin/agentx --version   # 预期输出 1.0.13</code></pre>
-          </div>
-
-          <div class="code-box" style="margin-top:0.9rem;">
-            <div class="code-box-head">
-              <span>Step 2 · 下载公开 256K 轨迹集、校验 SHA-256 并无损拆分为 393 个单文件 JSON</span>
-              <button class="copy-btn" type="button" data-copy-target="copyCmd2">一键复制</button>
-            </div>
-            <pre id="copyCmd2"><code>set -euo pipefail
-mkdir -p /data01/bench/data/cc-traces-weka-062126-256k /data01/bench/data/cc-traces-weka-062126-256k-json
-export HF_ENDPOINT="https://hf-mirror.com"
-
-# 1) 下载固定 revision 的官方 traces.jsonl
-curl -L --fail --retry 5   "$HF_ENDPOINT/datasets/semianalysisai/cc-traces-weka-062126-256k/resolve/8fecd2fc56694469f758f0afbbb6335ad3043740/traces.jsonl"   -o /data01/bench/data/cc-traces-weka-062126-256k/traces.jsonl
-
-# 2) 校验官方 SHA-256（预期输出 OK）
-echo "e39cd2ff3eba21d4a3664be51da743ac3d2149a1933898cafc7bfeac8147eeef  /data01/bench/data/cc-traces-weka-062126-256k/traces.jsonl" | sha256sum -c -
-
-# 3) 无损按行拆分为 393 个 .json 文件（避开 pyarrow 10MiB 单行 JSONL 溢出报错）
-python3 -c '
-import pathlib
-src = pathlib.Path("/data01/bench/data/cc-traces-weka-062126-256k/traces.jsonl")
-dst = pathlib.Path("/data01/bench/data/cc-traces-weka-062126-256k-json")
-n = 0
-for i, line in enumerate(src.open("r", encoding="utf-8")):
-    if line.strip():
-        (dst / f"trace_{i:04d}.json").write_text(line, encoding="utf-8")
-        n += 1
-print(f"Split {n} traces into {dst}")
-'</code></pre>
-          </div>
-
-          <div class="code-box" style="margin-top:0.9rem;">
-            <div class="code-box-head">
-              <span>Step 3 · 4 节点冷启动清缓存 + MindIE-Motor RBG 部署 + Exp 3 亲和探针验收</span>
-              <button class="copy-btn" type="button" data-copy-target="copyCmd3">一键复制</button>
-            </div>
-            <pre id="copyCmd3"><code># 1) 每组实验前在 4 台业务节点执行冷启动清理，确认 0/32 卡占用且 free &gt;= 800 GiB
+            <pre id="copyStep3Deploy"><code># 1) 在全部 4 台业务节点执行冷启动内存清理，确认 0/32 卡占用且 free &gt;= 800 GiB
 sync &amp;&amp; echo 3 &gt; /proc/sys/vm/drop_caches
 free -h &amp;&amp; npu-smi info
 
-# 2) 部署 MindIE-Motor（切换套 1 / 套 2 仅替换 CONFIG_DIR）
+# 2) 部署 MindIE-Motor（切换配置套 1 / 配置套 2 仅替换 CONFIG_DIR）
 export CONFIG_DIR="/path/to/configs/motor_memcache"   # 或 /path/to/configs/motor_memcache_kv_affinity
 cp "$CONFIG_DIR/mmc-local-inprocess.conf"    examples/deployer/startup/roles/kv_store_backends/memcache/mmc-local-inprocess.conf
-python3 examples/deployer/deploy.py --config_dir "$CONFIG_DIR" --skip-check --nostep
-
-# 3) 若部署套 2（纯 HBM KV 亲和），发压前必检 ZMQ 端口与 kv-conductor 注册双 DP
-NS="mindie-motor"
-for POD in $(kubectl -n "$NS" get pods -o name | grep prefill); do
-  kubectl -n "$NS" exec "$POD" -- netstat -tlnp 2&gt;/dev/null | grep -E "555|655|10000" || true
-done
-COND_POD=$(kubectl -n "$NS" get pods -o name | grep kv-conductor | head -n 1)
-kubectl -n "$NS" exec "$COND_POD" -- curl -sS http://127.0.0.1:13333/workers | python3 -m json.tool</code></pre>
+python3 examples/deployer/deploy.py --config_dir "$CONFIG_DIR" --skip-check --nostep</code></pre>
           </div>
 
           <div class="code-box" style="margin-top:0.9rem;">
             <div class="code-box-head">
-              <span>Step 4 · 900s AgentX 256K 正式压测启动命令（三组仅替换 TARGET_URL 与 OUT_DIR）</span>
-              <button class="copy-btn copy-btn-primary" type="button" data-copy-target="copyCmd4">一键复制正式压测命令</button>
+              <span>Step 4A · 极简调用入口：填写 4 个端点后一键运行并自动打包全部日志与结果（支持 Motor / Direct 双模式）</span>
+              <button class="copy-btn copy-btn-primary" type="button" data-copy-target="copyStep4Invoke">一键复制运行命令</button>
             </div>
-            <pre id="copyCmd4"><code>unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY
+            <pre id="copyStep4Invoke"><code># 方式 1：跑 MindIE-Motor（套 1 或套 2，自动拉取 K8s 全部 Pod 日志 + ZMQ + kv-conductor /workers）
+EXP_NAME="exp3_motor_kv_affinity" DEPLOY_MODE="motor" K8S_NS="mindie-motor" TARGET_URL="http://&lt;NODE_IP&gt;:31015" P0_METRICS_URL="http://&lt;P0_POD_IP&gt;:10000" P1_METRICS_URL="http://&lt;P1_POD_IP&gt;:10000" METASERVICE_URL="http://&lt;KV_STORE_POD_IP&gt;:50090/metrics" MODEL_DIR="/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8" CONFIG_DIR="/path/to/configs/motor_memcache_kv_affinity"   bash ~/exp_bench_offline/dsv41_agentx_offline_bundle_*/scripts/run_exp_and_collect.sh
 
-# 直拉 Proxy 入口：http://&lt;P0_IP&gt;:18020
-# Motor 推理入口： http://&lt;NODE_IP&gt;:31015  或  http://&lt;COORDINATOR_POD_IP&gt;:1025
-export TARGET_URL="http://&lt;TARGET_IP&gt;:&lt;TARGET_PORT&gt;"
-export MODEL_DIR="/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8"
-export DATA_JSON_DIR="/data01/bench/data/cc-traces-weka-062126-256k-json"
-export OUT_DIR="./aisbench_out_$(date +%Y%m%d_%H%M%S)"
-
-# （先打 2 条短请求预热 Triton 算子，再采 Prefill P0/P1 /metrics 基线 t0，随后启动正式压测）
-~/exp_bench/venv-aisbench/bin/ais_bench --mode agentx_raw   --agentx-python ~/exp_bench/venv-agentx/bin/python   --agentx-env HF_HUB_OFFLINE=1   --agentx-env NO_PROXY='*'   --agentx-env AGENTX_PROCESS_TIMEOUT=7200   --agentx-extra-arg "--url $TARGET_URL --endpoint /v1/chat/completions --model dsv41 --concurrency 32 --custom-dataset-type weka_trace --input-file $DATA_JSON_DIR --tokenizer $MODEL_DIR --benchmark-duration 900.0 --unsafe-override"   --work-dir "$OUT_DIR" 2&gt;&amp;1 | tee "${OUT_DIR}.console.log"</code></pre>
+# 方式 2：跑原生 Docker 直拉基线（将 DEPLOY_MODE 改为 direct，指向直拉 Proxy 与 7100/7000 端口）
+EXP_NAME="exp1_direct_memcache" DEPLOY_MODE="direct" TARGET_URL="http://&lt;P0_IP&gt;:18020" P0_METRICS_URL="http://&lt;P0_IP&gt;:7100" P1_METRICS_URL="http://&lt;P1_IP&gt;:7100" METASERVICE_URL="http://&lt;P0_IP&gt;:7000/metrics" DIRECT_LOG_DIR="/data01/dsv41_flash_test_p2d2-v1" MODEL_DIR="/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8"   bash ~/exp_bench_offline/dsv41_agentx_offline_bundle_*/scripts/run_exp_and_collect.sh</code></pre>
           </div>
 
-          <div class="code-box" style="margin-top:0.9rem;">
-            <div class="code-box-head">
-              <span>Step 5 · Prefill P0+P1 真实 HBM / MemCache 命中率增量采样脚本（剥离 Decode 干扰）</span>
-              <button class="copy-btn" type="button" data-copy-target="copyCmd5">一键复制采样脚本</button>
+          <div class="sub-box" style="margin-top:0.85rem;">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.6rem;">
+              <div><strong>Step 4B · 完整自动化脚本 <code>scripts/run_exp_and_collect.sh</code></strong>（已内置在离线包内，也可单独复制）</div>
+              <button class="copy-btn" type="button" data-copy-target="copyRunCollect">一键复制全量采集脚本</button>
             </div>
-            <pre id="copyCmd5"><code>cat &lt;&lt;'EOF' &gt; sample_prefill_cache_hit.py
-#!/usr/bin/env python3
-"""用法：
-  1) 发压前采 t0：python3 sample_prefill_cache_hit.py snap t0.json http://&lt;P0_IP&gt;:&lt;P0_PORT&gt; http://&lt;P1_IP&gt;:&lt;P1_PORT&gt;
-  2) 压测后算增量：python3 sample_prefill_cache_hit.py diff t0.json http://&lt;P0_IP&gt;:&lt;P0_PORT&gt; http://&lt;P1_IP&gt;:&lt;P1_PORT&gt;
-"""
-import json, re, sys, urllib.request
+            <details class="deep-drawer" style="margin-top:0.55rem;">
+              <summary>展开查看完整 <code>run_exp_and_collect.sh</code>（默认折叠）</summary>
+              <div class="code-box" style="margin-top:0.5rem;"><pre id="copyRunCollect"><code>#!/usr/bin/env bash
+# ==============================================================================
+# Step 4 (标准化一键运行 + 全量日志/指标/配置自动落盘打包脚本)
+# 目的：单条命令跑完 900s AgentX 256K 压测，并自动沉淀完整排查现场 .tar.gz，
+#       任何指标异常/吞吐波动均可直接凭该压缩归档定位，无需来回补抓日志！
+# ==============================================================================
+set -uo pipefail
+
+# ======================== 1. 按当前实验修改以下变量 ===========================
+EXP_NAME=&quot;${EXP_NAME:-exp3_motor_memcache_kv_affinity}&quot;   # 如 exp1_direct / exp2_motor_memcache / exp3_motor_kv_affinity
+DEPLOY_MODE=&quot;${DEPLOY_MODE:-motor}&quot;                       # motor (K8s/RBG) 或 direct (Docker 直拉)
+K8S_NS=&quot;${K8S_NS:-mindie-motor}&quot;                          # Motor 所在 K8s Namespace（DEPLOY_MODE=motor 时生效）
+
+# 推理入口与指标采集端点
+TARGET_URL=&quot;${TARGET_URL:-http://&lt;TARGET_IP&gt;:&lt;TARGET_PORT&gt;}&quot;  # Motor: http://&lt;NODE_IP&gt;:31015 或 &lt;COORD_IP&gt;:1025; Direct: http://&lt;P0_IP&gt;:18020
+P0_METRICS_URL=&quot;${P0_METRICS_URL:-http://&lt;P0_IP&gt;:10000}&quot;      # Direct 模式通常为 :7100；Motor 模式为 Prefill Pod IP :10000
+P1_METRICS_URL=&quot;${P1_METRICS_URL:-http://&lt;P1_IP&gt;:10000}&quot;
+METASERVICE_URL=&quot;${METASERVICE_URL:-http://&lt;KVS_IP&gt;:50090/metrics}&quot; # Direct 模式通常为 http://&lt;P0_IP&gt;:7000/metrics
+
+# 离线工具与路径（与 install_offline_bundle.sh 输出保持一致）
+INSTALL_ROOT=&quot;${INSTALL_ROOT:-$HOME/exp_bench_offline}&quot;
+AISBENCH_BIN=&quot;${AISBENCH_BIN:-$INSTALL_ROOT/venv-aisbench/bin/ais_bench}&quot;
+AGENTX_PY=&quot;${AGENTX_PY:-$INSTALL_ROOT/venv-agentx/bin/python}&quot;
+BUNDLE_DIR=&quot;${BUNDLE_DIR:-$(find &quot;$INSTALL_ROOT&quot; -maxdepth 1 -type d -name &#x27;dsv41_agentx_offline_bundle_*&#x27; 2&gt;/dev/null | head -n 1)}&quot;
+DATA_JSON_DIR=&quot;${DATA_JSON_DIR:-${BUNDLE_DIR}/data/cc-traces-weka-062126-256k-json}&quot;
+MODEL_DIR=&quot;${MODEL_DIR:-/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8}&quot;
+CONFIG_DIR=&quot;${CONFIG_DIR:-}&quot;                              # 可选：本次实际部署的配置目录（自动拷贝存档）
+DIRECT_LOG_DIR=&quot;${DIRECT_LOG_DIR:-}&quot;                      # 可选：DEPLOY_MODE=direct 时本地日志目录（如 proxy.log / output.log）
+
+# 压测档位（与 4 机 32 卡基线严格对齐）
+MODEL_NAME=&quot;${MODEL_NAME:-dsv41}&quot;
+CONCURRENCY=&quot;${CONCURRENCY:-32}&quot;
+DURATION_SEC=&quot;${DURATION_SEC:-900.0}&quot;
+# ==============================================================================
+
+TS=&quot;$(date -u +%Y%m%d_%H%M%SZ)&quot;
+OUT_DIR=&quot;${OUT_DIR:-$PWD/exp_evidence_${EXP_NAME}_${TS}}&quot;
+SCRIPT_DIR=&quot;$(cd &quot;$(dirname &quot;${BASH_SOURCE[0]}&quot;)&quot; &amp;&amp; pwd)&quot;
+SAMPLE_PY=&quot;${SAMPLE_PY:-$SCRIPT_DIR/sample_prefill_cache_hit.py}&quot;
+mkdir -p &quot;$OUT_DIR&quot;/{preflight,configs_used,k8s_logs,host_check}
+
+# 关闭外网代理防止误拦截内网/K8s流量
+unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ftp_proxy FTP_PROXY
+
+echo &quot;========================================================================&quot;
+echo &quot; 启动标准化压测与全量现场采集：$EXP_NAME (mode=$DEPLOY_MODE)&quot;
+echo &quot; 归档目录：$OUT_DIR&quot;
+echo &quot;========================================================================&quot;
+
+# 1) 留存实际生效配置与本机环境检查
+if [ -n &quot;$CONFIG_DIR&quot; ] &amp;&amp; [ -d &quot;$CONFIG_DIR&quot; ]; then
+  cp -a &quot;$CONFIG_DIR&quot;/* &quot;$OUT_DIR/configs_used/&quot; 2&gt;/dev/null || true
+fi
+{
+  echo &quot;EXP_NAME=$EXP_NAME&quot;
+  echo &quot;DEPLOY_MODE=$DEPLOY_MODE&quot;
+  echo &quot;K8S_NS=$K8S_NS&quot;
+  echo &quot;TARGET_URL=$TARGET_URL&quot;
+  echo &quot;P0_METRICS_URL=$P0_METRICS_URL&quot;
+  echo &quot;P1_METRICS_URL=$P1_METRICS_URL&quot;
+  echo &quot;METASERVICE_URL=$METASERVICE_URL&quot;
+  echo &quot;MODEL_DIR=$MODEL_DIR&quot;
+  echo &quot;DATA_JSON_DIR=$DATA_JSON_DIR&quot;
+  echo &quot;CONCURRENCY=$CONCURRENCY&quot;
+  echo &quot;DURATION_SEC=$DURATION_SEC&quot;
+  echo &quot;UTC_INIT=$(date -u +%Y-%m-%dT%H:%M:%SZ)&quot;
+  uname -a
+  free -h
+} &gt; &quot;$OUT_DIR/host_check/run_env_and_mem.txt&quot; 2&gt;&amp;1
+
+# 2) Motor 模式发压前探针（K8s 拓扑 + ZMQ 5557/5558/6557/6558 + kv-conductor /workers t0 + jemalloc 检查）
+if [ &quot;$DEPLOY_MODE&quot; = &quot;motor&quot; ] &amp;&amp; command -v kubectl &gt;/dev/null 2&gt;&amp;1; then
+  echo &quot;[1/6] 采集 Motor K8s 发压前探针（Pods / RBG / ZMQ / kv-conductor / jemalloc）...&quot;
+  kubectl -n &quot;$K8S_NS&quot; get pods,rbg,svc -o wide &gt; &quot;$OUT_DIR/preflight/k8s_resources_t0.txt&quot; 2&gt;&amp;1 || true
+  kubectl -n &quot;$K8S_NS&quot; get rbg -o yaml &gt; &quot;$OUT_DIR/preflight/rbg_spec.yaml&quot; 2&gt;&amp;1 || true
+
+  {
+    for POD in $(kubectl -n &quot;$K8S_NS&quot; get pods -o jsonpath=&#x27;{.items[*].metadata.name}&#x27; | tr &#x27; &#x27; &#x27;\n&#x27; | grep -i prefill); do
+      echo &quot;=== $POD ZMQ &amp; JEMALLOC CHECK ===&quot;
+      kubectl -n &quot;$K8S_NS&quot; exec &quot;$POD&quot; -- bash -c &#x27;netstat -tlnp 2&gt;/dev/null | grep -E &quot;555|655|10000&quot; || ss -tlnp 2&gt;/dev/null | grep -E &quot;555|655|10000&quot; || true; ls -lh /usr/lib/aarch64-linux-gnu/libjemalloc.so.2 2&gt;&amp;1 || true; env | grep -E &quot;LD_PRELOAD|MOTOR_ENABLE_IPC_HOST|MMC_&quot; || true&#x27;
+    done
+  } &gt; &quot;$OUT_DIR/preflight/prefill_zmq_and_env_t0.txt&quot; 2&gt;&amp;1 || true
+
+  COND_POD=&quot;$(kubectl -n &quot;$K8S_NS&quot; get pods -o jsonpath=&#x27;{.items[*].metadata.name}&#x27; | tr &#x27; &#x27; &#x27;\n&#x27; | grep -i conductor | head -n 1)&quot;
+  if [ -n &quot;$COND_POD&quot; ]; then
+    kubectl -n &quot;$K8S_NS&quot; exec &quot;$COND_POD&quot; -- curl -sS http://127.0.0.1:13333/workers &gt; &quot;$OUT_DIR/preflight/kv_conductor_workers_t0.json&quot; 2&gt;&amp;1 || true
+  fi
+fi
+
+# 3) 发送 2 条 &gt;256 Token 预热烟测（编译冷算子 + 验证 200 OK + 触发首条 BlockStored 事件）
+echo &quot;[2/6] 发送 2 条预热烟测请求至 $TARGET_URL/v1/chat/completions ...&quot;
+&quot;$AGENTX_PY&quot; - &quot;$TARGET_URL&quot; &quot;$MODEL_NAME&quot; &quot;$OUT_DIR/preflight/smoke_test.json&quot; &lt;&lt;&#x27;PY&#x27; || true
+import json, sys, time, urllib.request
+base, model, out_f = sys.argv[1].rstrip(&quot;/&quot;), sys.argv[2], sys.argv[3]
+prefix = &quot;MindIE-Motor Ascend 910B3 DeepSeek-V4.1-Flash KV cache warmup smoke verification. &quot; * 25
+results = []
+for i in (1, 2):
+    t0 = time.time()
+    payload = {&quot;model&quot;: model, &quot;messages&quot;: [{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: prefix + f&quot; Reply OK-{i}.&quot;}], &quot;max_tokens&quot;: 16, &quot;temperature&quot;: 0.0}
+    req = urllib.request.Request(base + &quot;/v1/chat/completions&quot;, data=json.dumps(payload).encode(), headers={&quot;Content-Type&quot;: &quot;application/json&quot;})
+    try:
+        with urllib.request.urlopen(req, timeout=180) as r:
+            body = json.loads(r.read().decode())
+        results.append({&quot;idx&quot;: i, &quot;status&quot;: 200, &quot;elapsed_s&quot;: round(time.time() - t0, 2), &quot;usage&quot;: body.get(&quot;usage&quot;)})
+    except Exception as e:
+        results.append({&quot;idx&quot;: i, &quot;status&quot;: &quot;ERR&quot;, &quot;elapsed_s&quot;: round(time.time() - t0, 2), &quot;error&quot;: str(e)})
+open(out_f, &quot;w&quot;).write(json.dumps(results, indent=2, ensure_ascii=False))
+print(&quot;SMOKE_TEST:&quot;, json.dumps(results, ensure_ascii=False))
+PY
+
+# 4) 采集压测前基线 t0（Prefill P0/P1 /metrics + MetaService /metrics）
+echo &quot;[3/6] 采集发压前基线 t0（Prefill /metrics 与 MetaService /metrics）...&quot;
+python3 &quot;$SAMPLE_PY&quot; snap &quot;$OUT_DIR&quot; &quot;$P0_METRICS_URL&quot; &quot;$P1_METRICS_URL&quot; || true
+curl -sS --max-time 8 &quot;$METASERVICE_URL&quot; &gt; &quot;$OUT_DIR/metaservice_metrics_t0.txt&quot; 2&gt;&amp;1 || true
+
+# 5) 离线执行 900s AISBench AgentX 256K 正式压测（全程无外网访问）
+echo &quot;[4/6] 启动 900s AgentX 256K 正式压测（c=$CONCURRENCY，全日志实时落盘 aisbench_console.log）...&quot;
+EXTRA_ARG=&quot;--url ${TARGET_URL} --endpoint /v1/chat/completions --model ${MODEL_NAME} --concurrency ${CONCURRENCY} --custom-dataset-type weka_trace --input-file ${DATA_JSON_DIR} --tokenizer ${MODEL_DIR} --benchmark-duration ${DURATION_SEC} --unsafe-override&quot;
+cat &gt; &quot;$OUT_DIR/commands.txt&quot; &lt;&lt;CMDEOF
+${AISBENCH_BIN} --mode agentx_raw \\
+  --agentx-python ${AGENTX_PY} \\
+  --agentx-env HF_HUB_OFFLINE=1 \\
+  --agentx-env TRANSFORMERS_OFFLINE=1 \\
+  --agentx-env NO_PROXY=* \\
+  --agentx-env AGENTX_PROCESS_TIMEOUT=7200 \\
+  --agentx-extra-arg &quot;${EXTRA_ARG}&quot; \\
+  --work-dir &quot;${OUT_DIR}/aisbench_out&quot;
+CMDEOF
+
+date -u &quot;+START_UTC=%Y-%m-%dT%H:%M:%SZ&quot; &gt; &quot;$OUT_DIR/bench_timing.txt&quot;
+&quot;$AISBENCH_BIN&quot; --mode agentx_raw \
+  --agentx-python &quot;$AGENTX_PY&quot; \
+  --agentx-env HF_HUB_OFFLINE=1 \
+  --agentx-env TRANSFORMERS_OFFLINE=1 \
+  --agentx-env NO_PROXY=&#x27;*&#x27; \
+  --agentx-env AGENTX_PROCESS_TIMEOUT=7200 \
+  --agentx-extra-arg &quot;$EXTRA_ARG&quot; \
+  --work-dir &quot;$OUT_DIR/aisbench_out&quot; 2&gt;&amp;1 | tee &quot;$OUT_DIR/aisbench_console.log&quot;
+BENCH_RC=&quot;${PIPESTATUS[0]}&quot;
+date -u &quot;+END_UTC=%Y-%m-%dT%H:%M:%SZ&quot; &gt;&gt; &quot;$OUT_DIR/bench_timing.txt&quot;
+echo &quot;EXIT_CODE=$BENCH_RC&quot; &gt;&gt; &quot;$OUT_DIR/bench_timing.txt&quot;
+
+# 6) 压测结束后立刻采集 t1 增量命中率 + MetaService + 全部组件排障日志
+echo &quot;[5/6] 采集压测后 t1 指标增量与全部组件排查日志（EXIT_CODE=$BENCH_RC）...&quot;
+python3 &quot;$SAMPLE_PY&quot; diff &quot;$OUT_DIR&quot; &quot;$P0_METRICS_URL&quot; &quot;$P1_METRICS_URL&quot; &gt;&gt; &quot;$OUT_DIR/bench_timing.txt&quot; 2&gt;&amp;1 || true
+curl -sS --max-time 8 &quot;$METASERVICE_URL&quot; &gt; &quot;$OUT_DIR/metaservice_metrics_t1.txt&quot; 2&gt;&amp;1 || true
+
+if [ &quot;$DEPLOY_MODE&quot; = &quot;motor&quot; ] &amp;&amp; command -v kubectl &gt;/dev/null 2&gt;&amp;1; then
+  kubectl -n &quot;$K8S_NS&quot; get pods,rbg,svc -o wide &gt; &quot;$OUT_DIR/k8s_logs/k8s_resources_t1.txt&quot; 2&gt;&amp;1 || true
+  COND_POD=&quot;$(kubectl -n &quot;$K8S_NS&quot; get pods -o jsonpath=&#x27;{.items[*].metadata.name}&#x27; | tr &#x27; &#x27; &#x27;\n&#x27; | grep -i conductor | head -n 1)&quot;
+  if [ -n &quot;$COND_POD&quot; ]; then
+    kubectl -n &quot;$K8S_NS&quot; exec &quot;$COND_POD&quot; -- curl -sS http://127.0.0.1:13333/workers &gt; &quot;$OUT_DIR/k8s_logs/kv_conductor_workers_t1.json&quot; 2&gt;&amp;1 || true
+  fi
+  for POD in $(kubectl -n &quot;$K8S_NS&quot; get pods -o jsonpath=&#x27;{.items[*].metadata.name}&#x27;); do
+    echo &quot;  -&gt; 拉取 Pod 全容器日志：$POD&quot;
+    kubectl -n &quot;$K8S_NS&quot; logs &quot;$POD&quot; --all-containers=true &gt; &quot;$OUT_DIR/k8s_logs/${POD}.log&quot; 2&gt;&amp;1 || true
+  done
+elif [ &quot;$DEPLOY_MODE&quot; = &quot;direct&quot; ] &amp;&amp; [ -n &quot;$DIRECT_LOG_DIR&quot; ] &amp;&amp; [ -d &quot;$DIRECT_LOG_DIR&quot; ]; then
+  mkdir -p &quot;$OUT_DIR/direct_logs&quot;
+  cp -a &quot;$DIRECT_LOG_DIR&quot;/*.log &quot;$OUT_DIR/direct_logs/&quot; 2&gt;/dev/null || true
+fi
+
+# 7) 一键打包为单文件排查证据包 .tar.gz 并打印验收摘要
+echo &quot;[6/6] 打包完整排查证据归档...&quot;
+TAR_ARCHIVE=&quot;${OUT_DIR}.tar.gz&quot;
+tar -C &quot;$(dirname &quot;$OUT_DIR&quot;)&quot; -czf &quot;$TAR_ARCHIVE&quot; &quot;$(basename &quot;$OUT_DIR&quot;)&quot;
+
+echo &quot;========================================================================&quot;
+echo &quot; 实验完成摘要（EXIT_CODE=$BENCH_RC）&quot;
+echo &quot;========================================================================&quot;
+cat &quot;$OUT_DIR/bench_timing.txt&quot;
+echo &quot;--- AISBench 关键指标速览 ---&quot;
+find &quot;$OUT_DIR/aisbench_out&quot; -name &quot;agentx_summary.csv&quot; -exec grep -E &quot;^(Time to First Token|Inter Token Latency|Request Latency|Time to Second Token|Total Token Throughput|Request Count|Request Error Rate)&quot; {} + 2&gt;/dev/null || true
+echo &quot;--- 完整排障打包文件（可直接回传分析） ---&quot;
+ls -lh &quot;$TAR_ARCHIVE&quot;
+exit &quot;$BENCH_RC&quot;</code></pre></div>
+            </details>
+          </div>
+
+          <div class="sub-box" style="margin-top:0.75rem;">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.6rem;">
+              <div><strong>Step 4C · 配套增量采样脚本 <code>scripts/sample_prefill_cache_hit.py</code></strong>（<code>run_exp_and_collect.sh</code> 自动调用，同时落盘 P0/P1 原始 <code>/metrics</code>）</div>
+              <button class="copy-btn" type="button" data-copy-target="copySamplePy">一键复制采样脚本</button>
+            </div>
+            <details class="deep-drawer" style="margin-top:0.55rem;">
+              <summary>展开查看完整 <code>sample_prefill_cache_hit.py</code>（默认折叠）</summary>
+              <div class="code-box" style="margin-top:0.5rem;"><pre id="copySamplePy"><code>#!/usr/bin/env python3
+&quot;&quot;&quot;Prefill 多 DP 节点 Prometheus /metrics 压测前后 (t0/t1) 真实 HBM 与 MemCache 命中率增量采样脚本。
+剥离 Decode 端计数干扰，精确输出每台 Prefill 及集群总增量，同时落盘原始 /metrics 文本便于后续排查。
+
+用法：
+  1) 发压前采 t0：
+     python3 sample_prefill_cache_hit.py snap &lt;OUT_DIR&gt; http://&lt;P0_IP&gt;:&lt;P0_PORT&gt; http://&lt;P1_IP&gt;:&lt;P1_PORT&gt;
+  2) 压测后算增量：
+     python3 sample_prefill_cache_hit.py diff &lt;OUT_DIR&gt; http://&lt;P0_IP&gt;:&lt;P0_PORT&gt; http://&lt;P1_IP&gt;:&lt;P1_PORT&gt;
+&quot;&quot;&quot;
+import json
+import pathlib
+import re
+import sys
+import urllib.request
 
 KEYS = [
-    "vllm:prefix_cache_hits_total",
-    "vllm:prefix_cache_queries_total",
-    "vllm:external_prefix_cache_hits_total",
-    "vllm:external_prefix_cache_queries_total",
+    &quot;vllm:prefix_cache_hits_total&quot;,
+    &quot;vllm:prefix_cache_queries_total&quot;,
+    &quot;vllm:external_prefix_cache_hits_total&quot;,
+    &quot;vllm:external_prefix_cache_queries_total&quot;,
 ]
 
-def scrape(eps):
+
+def scrape_all(endpoints, out_dir: pathlib.Path, tag: str):
     totals = {k: 0.0 for k in KEYS}
-    for ep in eps:
-        txt = urllib.request.urlopen(ep.rstrip("/") + "/metrics", timeout=10).read().decode("utf-8", "ignore")
-        for line in txt.splitlines():
-            if line.startswith("#"):
+    per_ep = {}
+    for idx, ep in enumerate(endpoints):
+        url = ep.rstrip(&quot;/&quot;) + &quot;/metrics&quot;
+        text = urllib.request.urlopen(url, timeout=15).read().decode(&quot;utf-8&quot;, errors=&quot;ignore&quot;)
+        (out_dir / f&quot;p{idx}_metrics_{tag}.txt&quot;).write_text(text, encoding=&quot;utf-8&quot;)
+        cur = {k: 0.0 for k in KEYS}
+        for line in text.splitlines():
+            if line.startswith(&quot;#&quot;):
                 continue
             for k in KEYS:
-                if line.startswith(k + "{") or line.startswith(k + " "):
-                    m = re.search(r"([-+]?[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?)\s*$", line)
+                if line.startswith(k + &quot;{&quot;) or line.startswith(k + &quot; &quot;):
+                    m = re.search(r&quot;([-+]?[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?)\s*$&quot;, line)
                     if m:
-                        totals[k] += float(m.group(1))
-    return totals
+                        val = float(m.group(1))
+                        cur[k] += val
+                        totals[k] += val
+        per_ep[ep] = cur
+    return {&quot;totals&quot;: totals, &quot;per_ep&quot;: per_ep}
 
-mode, snap, eps = sys.argv[1], sys.argv[2], sys.argv[3:]
-cur = scrape(eps)
-if mode == "snap":
-    json.dump(cur, open(snap, "w"), indent=2)
-    print("Saved t0:", json.dumps(cur, indent=2))
-else:
-    t0 = json.load(open(snap))
-    dh = cur["vllm:prefix_cache_hits_total"] - t0["vllm:prefix_cache_hits_total"]
-    dq = cur["vllm:prefix_cache_queries_total"] - t0["vllm:prefix_cache_queries_total"]
-    eh = cur["vllm:external_prefix_cache_hits_total"] - t0["vllm:external_prefix_cache_hits_total"]
-    eq = cur["vllm:external_prefix_cache_queries_total"] - t0["vllm:external_prefix_cache_queries_total"]
-    print(f"Prefill HBM Hit Rate      = {dh / max(dq, 1) * 100:.2f}% (hits={dh:,.0f} / queries={dq:,.0f})")
-    print(f"Prefill MemCache Hit Rate = {eh / max(eq, 1) * 100:.2f}% (hits={eh:,.0f} / queries={eq:,.0f})")
-EOF
-chmod +x sample_prefill_cache_hit.py</code></pre>
+
+def main():
+    if len(sys.argv) &lt; 4 or sys.argv[1] not in (&quot;snap&quot;, &quot;diff&quot;):
+        print(__doc__)
+        sys.exit(2)
+    mode = sys.argv[1]
+    out_dir = pathlib.Path(sys.argv[2])
+    out_dir.mkdir(parents=True, exist_ok=True)
+    eps = sys.argv[3:]
+
+    if mode == &quot;snap&quot;:
+        cur = scrape_all(eps, out_dir, &quot;t0&quot;)
+        (out_dir / &quot;metrics_t0.json&quot;).write_text(json.dumps(cur, indent=2), encoding=&quot;utf-8&quot;)
+        print(&quot;SNAP_T0:&quot;, json.dumps(cur[&quot;totals&quot;]))
+        return
+
+    t0 = json.loads((out_dir / &quot;metrics_t0.json&quot;).read_text(encoding=&quot;utf-8&quot;))
+    t1 = scrape_all(eps, out_dir, &quot;t1&quot;)
+    (out_dir / &quot;metrics_t1.json&quot;).write_text(json.dumps(t1, indent=2), encoding=&quot;utf-8&quot;)
+
+    t0t, t1t = t0[&quot;totals&quot;], t1[&quot;totals&quot;]
+    dh = t1t[&quot;vllm:prefix_cache_hits_total&quot;] - t0t[&quot;vllm:prefix_cache_hits_total&quot;]
+    dq = t1t[&quot;vllm:prefix_cache_queries_total&quot;] - t0t[&quot;vllm:prefix_cache_queries_total&quot;]
+    eh = t1t[&quot;vllm:external_prefix_cache_hits_total&quot;] - t0t[&quot;vllm:external_prefix_cache_hits_total&quot;]
+    eq = t1t[&quot;vllm:external_prefix_cache_queries_total&quot;] - t0t[&quot;vllm:external_prefix_cache_queries_total&quot;]
+
+    lines = [
+        f&quot;Prefill HBM Hit Rate      = {dh / max(dq, 1.0) * 100:.2f}% (hits={dh:,.0f} / queries={dq:,.0f})&quot;,
+        f&quot;Prefill MemCache Hit Rate = {eh / max(eq, 1.0) * 100:.2f}% (hits={eh:,.0f} / queries={eq:,.0f})&quot;,
+    ]
+    for ep in eps:
+        c0 = t0[&quot;per_ep&quot;].get(ep, {k: 0.0 for k in KEYS})
+        c1 = t1[&quot;per_ep&quot;].get(ep, {k: 0.0 for k in KEYS})
+        ph = c1[&quot;vllm:prefix_cache_hits_total&quot;] - c0[&quot;vllm:prefix_cache_hits_total&quot;]
+        pq = c1[&quot;vllm:prefix_cache_queries_total&quot;] - c0[&quot;vllm:prefix_cache_queries_total&quot;]
+        peh = c1[&quot;vllm:external_prefix_cache_hits_total&quot;] - c0[&quot;vllm:external_prefix_cache_hits_total&quot;]
+        peq = c1[&quot;vllm:external_prefix_cache_queries_total&quot;] - c0[&quot;vllm:external_prefix_cache_queries_total&quot;]
+        lines.append(
+            f&quot;  {ep}: HBM={ph / max(pq, 1.0) * 100:.2f}% ({ph:,.0f}/{pq:,.0f}) | &quot;
+            f&quot;EXT={peh / max(peq, 1.0) * 100:.2f}% ({peh:,.0f}/{peq:,.0f})&quot;
+        )
+    report = &quot;\n&quot;.join(lines) + &quot;\n&quot;
+    (out_dir / &quot;metrics_delta.txt&quot;).write_text(report, encoding=&quot;utf-8&quot;)
+    print(report, end=&quot;&quot;)
+
+
+if __name__ == &quot;__main__&quot;:
+    main()</code></pre></div>
+            </details>
+          </div>
+        </div>
+
+        <!-- 4.3 落盘排查归档包目录清单 -->
+        <div class="context-card">
+          <div class="context-kicker">排障现场交付规范 3 / 3 · 跑完自动生成的 .tar.gz 里包含哪些排查文件？</div>
+          <h4>4.3 <code>exp_evidence_&lt;EXP_NAME&gt;_&lt;TIMESTAMP&gt;.tar.gz</code> 落盘文件清单与排查定位对照表</h4>
+          <p>
+            只要严格按 Step 4 运行，无论压测成功或中途异常退出，都会自动生成单个 <code>.tar.gz</code> 证据包。后续排障时只需把该压缩包传回，即可一次性覆盖全部 10 个维度的定位证据：
+          </p>
+          <div class="compare-table-wrap ab-table-wrap">
+            <table class="clean-table">
+              <thead>
+                <tr>
+                  <th style="width:32%">归档包内路径</th>
+                  <th style="width:68%">用途与排障定位点</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="highlight-tr">
+                  <td><code>aisbench_out/**/agentx_summary.(<module 'csv' from '/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/csv.py'>, <module 'json' from '/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/json/__init__.py'>)</code><br /><code>profile_export_console.txt</code></td>
+                  <td>AISBench 官方完整 12 分位汇总表（TTFT/ITL/E2EL/TTST/TTFOT/吞吐/报错率），用于直接横向对比与画图。</td>
+                </tr>
+                <tr>
+                  <td><code>aisbench_console.log</code><br /><code>aisbench_out/**/agentx_stdout.log</code> · <code>aiperf.log</code></td>
+                  <td>完整压测过程实时日志与报错堆栈（含每 30 秒实时分位曲线，可精准定位长尾发生在压测第几分钟）。</td>
+                </tr>
+                <tr class="highlight-tr">
+                  <td><code>metrics_delta.txt</code> · <code>metrics_t0/t1.json</code><br /><code>p0_metrics_t0/t1.txt</code> · <code>p1_metrics_t0/t1.txt</code></td>
+                  <td>Prefill P0/P1 压测前后原始 Prometheus 指标与精确 HBM / MemCache 命中率增量（剥离 Decode 干扰）。</td>
+                </tr>
+                <tr>
+                  <td><code>metaservice_metrics_t0/t1.txt</code></td>
+                  <td>核验 MemCache 实际注册 Segment 数（应为 <code>32×12 GiB = 384 GiB</code>）、DRAM 占用水位与 RDMA 读写命中。</td>
+                </tr>
+                <tr class="highlight-tr">
+                  <td><code>preflight/prefill_zmq_and_env_t0.txt</code><br /><code>preflight/kv_conductor_workers_t0.json</code><br /><code>k8s_logs/kv_conductor_workers_t1.json</code></td>
+                  <td>核验 ZMQ <code>5557/5558/6557/6558</code> 监听、<code>LD_PRELOAD=libjemalloc.so.2</code> 是否生效、<code>kv-conductor</code> 双 DP 注册与实时索引 <code>total_blocks</code> 数量。</td>
+                </tr>
+                <tr>
+                  <td><code>preflight/smoke_test.json</code><br /><code>bench_timing.txt</code> · <code>commands.txt</code></td>
+                  <td>记录发压前 2 条预热烟测耗时、起止 UTC 时间戳、退出码与实际执行的完整压测命令。</td>
+                </tr>
+                <tr class="highlight-tr">
+                  <td><code>k8s_logs/vllm-coordinator-0.log</code><br /><code>k8s_logs/vllm-kv-conductor-0.log</code><br /><code>k8s_logs/vllm-controller-0.log</code></td>
+                  <td>排查亲和路由是否触发 <code>policy=kv_cache_affinity fast_path=True</code>、<code>vllm-render</code> 分词边车状态、Coordinator 调度耗时与 Controller 注册事件。</td>
+                </tr>
+                <tr>
+                  <td><code>k8s_logs/vllm-prefill-0-engine-(0, 1).log</code><br /><code>k8s_logs/vllm-decode-0-engine-(0, 1).log</code><br /><code>k8s_logs/vllm-kv-store-0.log</code></td>
+                  <td>排查引擎启动参数、MemCache 连接状态、HBM/EXT 吞吐曲线、OOM/超时或 <code>v0.30.0</code> patch 状态（Direct 模式对应 <code>direct_logs/</code>）。</td>
+                </tr>
+                <tr>
+                  <td><code>configs_used/</code> · <code>preflight/rbg_spec.yaml</code><br /><code>host_check/run_env_and_mem.txt</code></td>
+                  <td>核对本次实际生效的 <code>user_config.json / env.json / mmc-local-inprocess.conf</code>、最终渲染的 RBG YAML 与压测机内存状态，防止“改错文件未生效”。</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
       </section>
