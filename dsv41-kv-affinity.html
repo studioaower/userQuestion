@@ -170,6 +170,10 @@
           <span class="step-num">第八章</span>
           <span class="step-label">三脚本实操手册：先体检补缺，再依次跑实验一 / 二 / 三</span>
         </a>
+        <a href="#ch-8" class="nav-link" data-target="ch-8">
+          <span class="step-num">第九章</span>
+          <span class="step-label">288 MB 极简离线压测镜像：挂权重 + curl 信息即测</span>
+        </a>
       </nav>
 
       <div class="sidebar-bottom">
@@ -2928,6 +2932,220 @@ TTFT Avg / P50 / P95 较实验二全面下降且反超实验一
           <p style="margin-top:0.65rem;font-size:0.86rem;color:var(--text-secondary);">
             <strong>排查建议：</strong>只要跑的是首选 <code>run_exp_and_collect.sh</code>，无论压测成功或异常中断都会自动生成上述 <code>.tar.gz</code>；遇到任何指标偏差或报错，直接把对应实验的 <code>.tar.gz</code> 发回即可一站定位，无需来回补抓日志。
           </p>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- 第九章：288 MB 极简离线压测镜像（挂权重 + curl 信息即测，自动收日志） -->
+      <!-- ================================================================= -->
+      <section id="ch-8" class="doc-section">
+        <div class="step-heading">
+          <span class="step-tag">第九章 · 288 MB 极简离线压测专用镜像（开箱即用 · 零宿主机污染）</span>
+          <h3>不想折腾 Python / venv 依赖？直接用 <code>dsv41-agentx-bench:v1</code> 镜像：只挂权重路径 + 传模型 curl 信息即可开测并自动落盘日志</h3>
+        </div>
+
+        <!-- 9.0 镜像概览与导入自检 -->
+        <div class="context-card">
+          <div class="context-kicker">一步到位方案 · 仅 288 MB（linux/arm64）· 内置 agentx-harness==1.0.13 + 256K 轨迹集 + kubectl</div>
+          <h4>9.0 镜像内容、口径一致性说明与导入自检（仅做 1 次）</h4>
+
+          <div class="sop-roadmap-box">
+            <strong>为什么镜像只要 288 MB 且与我们三组实测 100% 同口径？</strong>
+            <ol style="margin:0.35rem 0 0;padding-left:1.35rem;">
+              <li><strong>零冗余体积：</strong>查阅实测产物 <code>execution_plan.redacted.json</code> 可知，<code>ais_bench --mode agentx_raw</code> 底层直接调用 <code>python -m agentx_cli profile ...</code>。镜像去掉了 5+ GB 无用 CUDA/PyTorch/AISBench 外壳，保留<strong>完全一致的 <code>agentx-harness==1.0.13</code> + Python 3.12</strong>；</li>
+              <li><strong>数据与工具全内置：</strong>内置已校验官方 SHA-256 的 <strong>256K 公开轨迹集（393 条，gzip 仅占 18 MB）</strong>，启动后 3 秒自动拆好 393 个 <code>.json</code>；同时内置 <code>sample_prefill_cache_hit.py</code> 与静态 <code>kubectl</code>；</li>
+              <li><strong>零宿主机污染、日志直落宿主机：</strong>跑在独立压测机上不碰推理主节点、不装任何宿主机 Python 依赖；跑完所有日志与结果自动打成单个 <code>exp_evidence_*.tar.gz</code> 落在挂载的 <code>./out/</code> 目录，<strong>不用进容器掏文件</strong>。</li>
+            </ol>
+          </div>
+
+          <div class="sop-meta-strip">
+            <div class="sop-meta-tile is-ok">
+              <div class="sop-meta-k">导出包体量（aarch64）</div>
+              <div class="sop-meta-v">288 MB (.tar.gz)</div>
+            </div>
+            <div class="sop-meta-tile is-ok">
+              <div class="sop-meta-k">核心压测引擎</div>
+              <div class="sop-meta-v">agentx-harness 1.0.13</div>
+            </div>
+            <div class="sop-meta-tile is-ok">
+              <div class="sop-meta-k">内置 256K 数据集</div>
+              <div class="sop-meta-v">393 traces · SHA256 OK</div>
+            </div>
+            <div class="sop-meta-tile is-ok">
+              <div class="sop-meta-k">可选 K8s 全日志采集</div>
+              <div class="sop-meta-v">内置 kubectl v1.28.15</div>
+            </div>
+          </div>
+
+          <div class="code-box" style="margin-top:0.85rem;">
+            <div class="code-box-head">
+              <span>Step 1 · 校验 SHA-256、导入镜像并执行完全断网离线自检（仅做 1 次）</span>
+              <button class="copy-btn copy-btn-primary" type="button" data-copy-target="copyCh9Load">一键复制导入自检命令</button>
+            </div>
+            <pre id="copyCh9Load"><code># 1) 校验压缩包完整性（SHA-256: 35d6c1bb2e14b4dd621f100208614ba2af2f026debaeebc38abfba2043b8360d）
+sha256sum -c dsv41-agentx-bench-v1-aarch64.tar.gz.sha256
+
+# 2) 导入镜像
+docker load -i dsv41-agentx-bench-v1-aarch64.tar.gz
+
+# 3) 离线自检（完全断网 --network none 即可验证内置工具与 256K 数据集哈希）
+docker run --rm --network none dsv41-agentx-bench:v1 check</code></pre>
+          </div>
+
+          <details class="deep-drawer" style="margin-top:0.5rem;">
+            <summary>✅ 离线自检预期输出长啥样？点开对照</summary>
+            <div class="code-box" style="margin-top:0.5rem;"><pre><code>=== 极简压测镜像离线自检 (dsv41-agentx-bench:v1) ===
+Arch: aarch64
+AgentX Harness: agentx-harness==1.0.13 | Python 3.12.16
+kubectl: Client Version: v1.28.15
+Dataset SHA-256: OK (e39cd2ff3eba21d4a3664be51da743ac3d2149a1933898cafc7bfeac8147eeef)
+[INFO] 尚未挂载 /model（正式运行时加 -v /权重或tokenizer路径:/model:ro）
+=== [ALL READY] 镜像自检通过，可离线开跑 ===</code></pre></div>
+          </details>
+        </div>
+
+        <!-- 9.1 最简开跑 -->
+        <div class="context-card">
+          <div class="context-kicker">最简用法 · 只需 2 样输入（权重/tokenizer 路径 + 模型 curl 信息）</div>
+          <h4>9.1 最简开跑：挂载权重路径 + 传入 <code>TARGET_URL</code> / <code>MODEL_NAME</code> 即可直接出全套性能报告</h4>
+          <div class="sub-box" style="border-left:4px solid var(--primary);margin-bottom:0.65rem;">
+            <strong>💡 说明：</strong>挂载到 <code>/model:ro</code> 的权重目录<strong>仅用于离线读取 <code>config.json</code> 和 <code>tokenizer*</code> 分词器</strong>，不会加载模型权重到显存。如果独立压测机未挂载 700 GB 模型盘，只需把模型目录下的 <code>config.json</code> 和 <code>tokenizer*</code> 几个小文件（几 MB）拷到压测机挂载即可。
+          </div>
+
+          <div class="code-box">
+            <div class="code-box-head">
+              <span>最简 <code>docker run</code> · 自动拆数据 + 烟测 + 900s 压测 + 自动落盘 <code>./out/exp_evidence_*.tar.gz</code></span>
+              <button class="copy-btn copy-btn-primary" type="button" data-copy-target="copyCh9Min">一键复制最简开跑命令</button>
+            </div>
+            <pre id="copyCh9Min"><code>mkdir -p "$PWD/out"
+
+docker run --rm --network host   -v /你的权重或tokenizer路径:/model:ro   -v "$PWD/out:/work"   -e EXP_NAME="exp2_motor_memcache"   -e TARGET_URL="http://&lt;服务IP&gt;:&lt;端口&gt;"   -e MODEL_NAME="dsv41"   dsv41-agentx-bench:v1</code></pre>
+          </div>
+          <p style="margin-top:0.55rem;font-size:0.86rem;color:var(--text-secondary);">
+            跑完后直接在宿主机 <code>$PWD/out/</code> 拿到单个压缩包 <code>exp_evidence_&lt;EXP_NAME&gt;_&lt;时间戳&gt;.tar.gz</code>，内含 <code>agentx_summary.csv</code>（全 12 分位）、<code>agentx_console.log</code>、<code>agentx_raw/</code>（<code>aiperf.log</code> / <code>profile_export_aiperf.&#123;csv,json&#125;</code> / <code>profile_export.jsonl</code> / 时间切片）、<code>preflight/smoke_test.json</code> 与 <code>command.txt</code>。
+          </p>
+        </div>
+
+        <!-- 9.2 全量留痕与二次定位取日志 -->
+        <div class="context-card">
+          <div class="context-kicker">二次定位取日志 · 按压测机网络权限选对应方式，确保实测收益异常时能一次性查清根因</div>
+          <h4>9.2 全量日志与 HBM / MemCache 命中率采集（覆盖实验一 / 二 / 三）</h4>
+
+          <h5 style="margin-top:0.4rem;">方式 A（最推荐 · 压测机可挂载 kubeconfig，适用实验二 / 实验三）</h5>
+          <p style="font-size:0.88rem;color:var(--text-secondary);margin:0.2rem 0 0.55rem;">
+            在最简命令基础上只多加两行（挂载只读 <code>~/.kube/config</code> + 指定 <code>K8S_NS</code>），容器会自动完成：<strong>Prefill P0/P1 <code>t0</code>/<code>t1</code> 命中率增量 + MetaService 384 GiB 校验 + ZMQ <code>5557/6557</code> &amp; <code>libjemalloc.so.2</code> 探针 + <code>kv-conductor /workers</code> + 全部 7–8 个 Pod 全容器日志</strong>，一站打进同一个 <code>.tar.gz</code>。
+          </p>
+          <div class="code-box">
+            <div class="code-box-head">
+              <span>方式 A · 挂载 kubeconfig 一键收齐压测 + <code>/metrics</code> + 全量 7–8 Pod 日志（实验二 / 三）</span>
+              <button class="copy-btn copy-btn-primary" type="button" data-copy-target="copyCh9ModeA">一键复制方式 A 命令</button>
+            </div>
+            <pre id="copyCh9ModeA"><code>mkdir -p "$PWD/out"
+
+docker run --rm --network host   -v /你的权重或tokenizer路径:/model:ro   -v "$PWD/out:/work"   -v ~/.kube/config:/root/.kube/config:ro   -e EXP_NAME="exp3_motor_memcache_kv_affinity"   -e K8S_NS="&lt;Motor所在Namespace，如 mindie-motor&gt;"   -e TARGET_URL="http://&lt;K8s节点IP&gt;:&lt;Coordinator的NodePort&gt;"   -e MODEL_NAME="dsv41"   dsv41-agentx-bench:v1</code></pre>
+          </div>
+
+          <h5 style="margin-top:1.05rem;">方式 B（不通 K8s API 但能访问 Prefill <code>/metrics</code>，适用实验一 Docker 直拉或独立压测机）</h5>
+          <div class="code-box">
+            <div class="code-box-head">
+              <span>方式 B · 显式传入 P0/P1 <code>/metrics</code> 与 MetaService 地址（实验一直拉基线示例）</span>
+              <button class="copy-btn" type="button" data-copy-target="copyCh9ModeB">一键复制方式 B 命令</button>
+            </div>
+            <pre id="copyCh9ModeB"><code>mkdir -p "$PWD/out"
+
+docker run --rm --network host   -v /你的权重或tokenizer路径:/model:ro   -v "$PWD/out:/work"   -e EXP_NAME="exp1_direct_memcache"   -e DEPLOY_MODE="direct"   -e TARGET_URL="http://&lt;P0_IP&gt;:18020"   -e P0_METRICS_URL="http://&lt;P0_IP&gt;:7100"   -e P1_METRICS_URL="http://&lt;P1_IP&gt;:7100"   -e METASERVICE_URL="http://&lt;P0_IP&gt;:7000/metrics"   -e MODEL_NAME="dsv41"   dsv41-agentx-bench:v1</code></pre>
+          </div>
+
+          <h5 style="margin-top:1.05rem;">方式 C（压测机完全隔离、无 kubeconfig 时：压测结束后在 K8s 主节点补收 1 次 Pod 日志用于二次定位）</h5>
+          <details class="deep-drawer" style="margin-top:0.45rem;">
+            <summary>展开复制：K8s 主节点 1 条补收日志命令（生成 <code>k8s_logs_supp.tar.gz</code>，与压测机 <code>./out/exp_evidence_*.tar.gz</code> 一起发回即可）</summary>
+            <div class="code-box" style="margin-top:0.5rem;">
+              <div class="code-box-head">
+                <span>K8s 主节点补收全量 Pod 日志 + <code>rbg.yaml</code> + <code>kv-conductor /workers</code></span>
+                <button class="copy-btn" type="button" data-copy-target="copyCh9ModeC">一键复制补收日志命令</button>
+              </div>
+              <pre id="copyCh9ModeC"><code>K8S_NS=$(kubectl get pods -A | grep -iE 'prefill|coordinator' | head -n 1 | awk '{print $1}')
+mkdir -p ./k8s_logs_supp
+kubectl -n "$K8S_NS" get pods,rbg,svc -o wide &gt; ./k8s_logs_supp/resources.txt
+kubectl -n "$K8S_NS" get rbg -o yaml &gt; ./k8s_logs_supp/rbg.yaml 2&gt;&amp;1 || true
+for p in $(kubectl -n "$K8S_NS" get pods -o jsonpath='{.items[*].metadata.name}'); do
+  kubectl -n "$K8S_NS" logs "$p" --all-containers=true &gt; "./k8s_logs_supp/${p}.log" 2&gt;&amp;1 || true
+done
+COND=$(kubectl -n "$K8S_NS" get pods -o jsonpath='{.items[*].metadata.name}' | tr ' ' '
+' | grep -i conductor | head -n 1 || true)
+[ -n "$COND" ] &amp;&amp; kubectl -n "$K8S_NS" exec "$COND" -- curl -sS http://127.0.0.1:13333/workers &gt; ./k8s_logs_supp/kv_conductor_workers.json 2&gt;&amp;1 || true
+tar -czf k8s_logs_supp.tar.gz ./k8s_logs_supp
+ls -lh k8s_logs_supp.tar.gz</code></pre>
+            </div>
+          </details>
+        </div>
+
+        <!-- 9.3 常用开关与端到端实测预期输出 -->
+        <div class="context-card">
+          <div class="context-kicker">常用参数速查与预期输出对照 · 正式 900s 前可先用 30s 小档位试跑验证链路</div>
+          <h4>9.3 镜像常用环境变量开关与端到端验收示例</h4>
+          <div class="compare-table-wrap ab-table-wrap">
+            <table class="clean-table">
+              <thead>
+                <tr>
+                  <th style="width:28%">环境变量 / 子命令</th>
+                  <th style="width:24%">默认值</th>
+                  <th style="width:48%">用途说明</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>CONCURRENCY</code> / <code>DURATION_SEC</code></td>
+                  <td><code>32</code> / <code>900.0</code></td>
+                  <td>默认严格对齐 4 机 32 卡基线；首次试跑可先设 <code>-e CONCURRENCY=4 -e DURATION_SEC=30</code> 快速验通。</td>
+                </tr>
+                <tr>
+                  <td><code>BARE_MODE=1</code></td>
+                  <td><code>0</code>（关闭）</td>
+                  <td>降级开关：跳过预热烟测、<code>/metrics</code> 与 K8s 采集，直接裸跑 <code>agentx_cli profile</code> 并打包结果。</td>
+                </tr>
+                <tr>
+                  <td><code>SKIP_SMOKE=1</code></td>
+                  <td><code>0</code>（关闭）</td>
+                  <td>跳过压测前 2 条预热烟测请求（当服务已预热完成或仅需直接发压时使用）。</td>
+                </tr>
+                <tr>
+                  <td><code>-v /外部393目录:/data:ro</code></td>
+                  <td>使用内置 256K 集</td>
+                  <td>如希望替换镜像内置数据集，直接挂载含 393 个 <code>.json</code> 的目录到 <code>/data:ro</code> 即可自动覆盖。</td>
+                </tr>
+                <tr>
+                  <td><code>check</code> / <code>bash</code></td>
+                  <td><code>run</code>（默认压测）</td>
+                  <td><code>docker run --rm dsv41-agentx-bench:v1 check</code> 做离线自检；传 <code>bash</code> 进入容器交互排查。</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <details class="deep-drawer" style="margin-top:0.65rem;">
+            <summary>✅ 容器端到端实测预期输出长啥样？点开对照（真实 DeepSeek-V4.1 分词器离线验证实录）</summary>
+            <div class="code-box" style="margin-top:0.5rem;"><pre><code>[Dataset] 正在将镜像内置 256K 轨迹集无损解压拆分为 393 个 .json（约 3 秒）...
+[Dataset] 就绪：已无损拆出 393 条轨迹至 /tmp/cc-traces-weka-062126-256k-json
+[1/4] 发送 2 条预热烟测请求至 http://&lt;TARGET_IP&gt;:&lt;PORT&gt;/v1/chat/completions ...
+SMOKE_TEST: [&#123;"idx": 1, "status": 200, ...&#125;, &#123;"idx": 2, "status": 200, ...&#125;]
+[2/4] 采集发压前 Prefill /metrics 基线 t0 ...
+[3/4] 启动 900.0s AgentX 256K 正式压测（c=32）...
+[4/4] 采集压测后 Prefill /metrics 增量 t1 ...
+========================================================================
+ 实验完成摘要（EXIT_CODE=0）
+========================================================================
+Prefill HBM Hit Rate (HBM/Total)             = 24.29% (...)
+Prefill MemCache Conditional (EXT/EXT_Q)     = 86.09% (...)
+Prefill MemCache Share of Total (EXT/Total)  = 65.18% (...)
+Combined HBM + MemCache Coverage             = 89.47%
+--- 关键性能指标速览 (agentx_summary.csv) ---
+Time to First Token (ms), ...
+Inter Token Latency (ms), ...
+Total Token Throughput (tokens/sec), ...
+--- 结果已打包落盘（宿主机挂载目录可直接拿到） ---
+-rw-r--r-- 1 root root ... /work/exp_evidence_&lt;EXP_NAME&gt;_&lt;时间戳&gt;.tar.gz</code></pre></div>
+          </details>
         </div>
       </section>
 
