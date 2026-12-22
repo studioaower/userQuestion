@@ -22,9 +22,9 @@
         <span>MindIE-Motor 实战排障与源码剖析手册库</span>
       </a>
       <div class="site-nav-links">
+        <a href="dsv41-kv-affinity.html" class="site-nav-pill">4机32卡实测交付页（全新）</a>
         <a href="index.html" class="site-nav-pill current">案例总览</a>
         <a href="motor-deploy.html" class="site-nav-pill">基础必修 · Motor 部署全链路</a>
-        <a href="kv-affinity.html" class="site-nav-pill">案例 01 · HBM KV 亲和无收益</a>
         <a href="aom-metrics.html" class="site-nav-pill">案例 02 · AOM 监控重复 HELP</a>
       </div>
     </div>
@@ -46,6 +46,41 @@
     </header>
 
     <section class="portal-grid" aria-label="排障案例列表">
+      <!-- 最新主推：4机32卡 DeepSeek-V4.1-Flash 全新纯净交付页 -->
+      <article class="case-card case-card-featured" style="border-top: 4px solid #2E6F4E;">
+        <div class="featured-card-grid">
+          <div>
+            <div class="case-meta-row">
+              <span class="case-index-badge">最新交付 · 全新独立页面（零历史冗余）</span>
+              <span class="case-date">4 机 32 卡 800I A2 (910B3) · Exp 1/2 已落盘 · Exp 3 实测中</span>
+            </div>
+            <h3>DeepSeek-V4.1-Flash 4 机 32 卡 1:1 复刻：原生直拉 vs MindIE-Motor + MemCache vs 纯 HBM KV 亲和实测与配置交付</h3>
+            <div class="case-env-pills">
+              <span class="env-pill">DeepSeek-V4.1-Flash-1017-w8a8</span>
+              <span class="env-pill">4 机 32 卡 800I A2 (910B3)</span>
+              <span class="env-pill">仅 2 套严格单变量配置</span>
+              <span class="env-pill">AISBench AgentX 256K (c=32, 900s)</span>
+            </div>
+            <p class="case-summary" style="margin-bottom: 0;">
+              全新极简纯净页面，仅保留本次 4 机 32 卡 1:1 复刻实测的全部核心内容：三组实测对比表与四张可视化柱图（每张均配"主要看什么 + 一句话总结"）、软硬件与模型引擎参数对齐表、两套严格单变量配置默认折叠一键复制，以及完整可复跑的 <code>AISBench --mode agentx_raw</code> 公开 256K 安装与启动命令。
+            </p>
+          </div>
+          <div class="featured-card-right">
+            <div class="featured-card-right-title">已落盘实测亮点（Exp 2 vs Exp 1 零劣化反超）</div>
+            <ul class="case-highlights">
+              <li><strong>总吞吐反超 +10.9%：</strong>MindIE-Motor + MemCache 达到 <code>82,906 tok/s</code>（直拉 <code>74,764 tok/s</code>），900s 多完成 62 条长对话请求（970 vs 908，0 报错）。</li>
+              <li><strong>ITL 下降 -17.8% · E2EL 下降 -8.5%：</strong>4-Worker Coordinator 消除单进程 Proxy 转发瓶颈，单用户生成速率提升 <strong>+21.2%</strong>（27.21 vs 22.45 tok/s/user）。</li>
+              <li><strong>严格单变量两套配置：</strong><code>configs/motor_memcache/</code> 与 <code>configs/motor_memcache_kv_affinity/</code> 仅 4 项 KV 亲和 Diff，所有其余参数与文件 100% 字节一致。</li>
+              <li><strong>纯 HBM KV 亲和（Exp 3）：</strong>正在同一 4 机 32 卡集群跑 900s 同规格 AgentX 压测，完成后自动回填并开放全部 <code>results/</code> 原始产物与脱敏日志。</li>
+            </ul>
+          </div>
+        </div>
+        <div class="case-card-footer">
+          <span class="case-chapters-count">全新纯净页面 · 无历史冗余 · 配置一键复制 · 含 AgentX 256K 完整命令</span>
+          <a href="dsv41-kv-affinity.html" class="case-enter-btn">进入 4 机 32 卡实测交付页 →</a>
+        </div>
+      </article>
+
       <!-- 基础必修篇：跨全宽精选基础卡片 -->
       <article class="case-card case-card-featured">
         <div class="featured-card-grid">
