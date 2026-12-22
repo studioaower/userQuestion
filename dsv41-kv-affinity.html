@@ -1677,7 +1677,7 @@ if __name__ == &quot;__main__&quot;:
               <tbody>
                 <tr>
                   <td><code>env.json</code></td>
-                  <td colspan="2"><strong>100% 字节级一致</strong>（含 <code>MOTOR_ENABLE_IPC_HOST=1</code> 与 P/D 双端 <code>LD_PRELOAD=/usr/local/Ascend/cann/aarch64-linux/lib64/libjemalloc.so</code>，官方 <code>3.2.0</code> 镜像 CANN 原生内置 <code>jemalloc 5.3.0</code>，免重打镜像直接生效）</td>
+                  <td colspan="2"><strong>100% 字节级一致</strong>（含 <code>MOTOR_ENABLE_IPC_HOST=1</code> 与 P/D 双端 <code>LD_PRELOAD=/usr/lib/aarch64-linux-gnu/libjemalloc.so.2</code>）</td>
                 </tr>
                 <tr>
                   <td><code>mmc-local-inprocess.conf</code></td>
@@ -1738,7 +1738,7 @@ if __name__ == &quot;__main__&quot;:
     &quot;PYTHONHASHSEED&quot;: 0,
     &quot;HCCL_BUFFSIZE&quot;: 1024,
     &quot;HCCL_OP_EXPANSION_MODE&quot;: &quot;AIV&quot;,
-    &quot;LD_PRELOAD&quot;: &quot;/usr/local/Ascend/cann/aarch64-linux/lib64/libjemalloc.so&quot;
+    &quot;LD_PRELOAD&quot;: &quot;/usr/lib/aarch64-linux-gnu/libjemalloc.so.2&quot;
   },
   &quot;motor_engine_decode_env&quot;: {
     &quot;HCCL_CONNECT_TIMEOUT&quot;: 1200,
@@ -1748,7 +1748,7 @@ if __name__ == &quot;__main__&quot;:
     &quot;VLLM_ENGINE_READY_TIMEOUT_S&quot;: 360000,
     &quot;PYTHONHASHSEED&quot;: 0,
     &quot;HCCL_BUFFSIZE&quot;: 1800,
-    &quot;LD_PRELOAD&quot;: &quot;/usr/local/Ascend/cann/aarch64-linux/lib64/libjemalloc.so&quot;
+    &quot;LD_PRELOAD&quot;: &quot;/usr/lib/aarch64-linux-gnu/libjemalloc.so.2&quot;
   },
   &quot;motor_kv_cache_store_env&quot;: {}
 }</code></pre></div>
