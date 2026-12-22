@@ -12,10 +12,29 @@ DEPLOY_MODE="${DEPLOY_MODE:-motor}"                       # motor (K8s/RBG) 或 
 K8S_NS="${K8S_NS:-mindie-motor}"                          # Motor 所在 K8s Namespace（DEPLOY_MODE=motor 时生效）
 
 # 推理入口与指标采集端点
-TARGET_URL="${TARGET_URL:-http://<TARGET_IP>:<TARGET_PORT>}"  # Motor: http://<NODE_IP>:31015 或 <COORD_IP>:1025; Direct: http://<P0_IP>:18020
-P0_METRICS_URL="${P0_METRICS_URL:-http://<P0_IP>:10000}"      # Direct 模式通常为 :7100；Motor 模式为 Prefill Pod IP :10000
-P1_METRICS_URL="${P1_METRICS_URL:-http://<P1_IP>:10000}"
-METASERVICE_URL="${METASERVICE_URL:-http://<KVS_IP>:50090/metrics}" # Direct 模式通常为 http://<P0_IP>:7000/metrics
+# K8s 模式下留空会自动通过 kubectl -n $K8S_NS 发现 Coordinator / Prefill P0,P1 / KV-Store Pod IP；
+# 如在无 kubectl 的独立压测机上运行，显式传入对应 URL 即可。
+TARGET_URL="${TARGET_URL:-}"
+P0_METRICS_URL="${P0_METRICS_URL:-}"
+P1_METRICS_URL="${P1_METRICS_URL:-}"
+METASERVICE_URL="${METASERVICE_URL:-}"
+
+if [ "$DEPLOY_MODE" = "motor" ] && command -v kubectl >/dev/null 2>&1; then
+  if [ -z "$TARGET_URL" ]; then
+    COORD_IP="$(kubectl -n "$K8S_NS" get pods -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.podIP}{"\n"}{end}' | grep -i coordinator | head -n 1 | awk '{print $2}')"
+    [ -n "$COORD_IP" ] && TARGET_URL="http://${COORD_IP}:1025"
+  fi
+  if [ -z "$P0_METRICS_URL" ] || [ -z "$P1_METRICS_URL" ]; then
+    PREFILL_IPS=($(kubectl -n "$K8S_NS" get pods -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.podIP}{"\n"}{end}' | grep -i prefill | sort | awk '{print $2}'))
+    [ -z "$P0_METRICS_URL" ] && [ "${#PREFILL_IPS[@]}" -ge 1 ] && P0_METRICS_URL="http://${PREFILL_IPS[0]}:10000"
+    [ -z "$P1_METRICS_URL" ] && [ "${#PREFILL_IPS[@]}" -ge 2 ] && P1_METRICS_URL="http://${PREFILL_IPS[1]}:10000"
+  fi
+  if [ -z "$METASERVICE_URL" ]; then
+    KVS_IP="$(kubectl -n "$K8S_NS" get pods -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.podIP}{"\n"}{end}' | grep -i kv-store | head -n 1 | awk '{print $2}')"
+    [ -n "$KVS_IP" ] && METASERVICE_URL="http://${KVS_IP}:50090/metrics"
+  fi
+fi
+: "${TARGET_URL:?请设置 TARGET_URL（或在可访问 K8s 的节点上运行以自动发现 Coordinator IP）}"
 
 # 离线工具与路径（与 install_offline_bundle.sh 输出保持一致）
 INSTALL_ROOT="${INSTALL_ROOT:-$HOME/exp_bench_offline}"

@@ -835,73 +835,124 @@
       </section>
 
       <!-- ================================================================= -->
-      <!-- 第五章：无外网离线打包、离线安装与一键全量落盘采集教程 -->
+      <!-- 第五章：K8s 环境无外网离线打包教程与一键落盘排障脚本 -->
       <!-- ================================================================= -->
       <section id="ch-4" class="doc-section">
         <div class="step-heading">
-          <span class="step-tag">第五章 · 无外网离线打包教程与一键落盘排障脚本</span>
-          <h3>如何自行制作轻量离线包（零外网安装）+ 单命令跑完 900s 压测并自动留存全部日志与结果</h3>
+          <span class="step-tag">第五章 · K8s 离线环境复测指南（含每步意图、可跳过判断与预期输出）</span>
+          <h3>面向已有 K8s + Motor 环境的精简操作路径：哪些直接跳过、怎么做离线包、如何一键跑完并自动落盘全部日志</h3>
         </div>
 
-        <!-- 5.1 离线包结构与两阶段离线部署 -->
+        <!-- 5.0 速查：已有环境哪些直接跳过？ -->
         <div class="context-card">
-          <div class="context-kicker">离线教程 1 / 3 · 保持仓库轻量，按步骤在同架构有网机 5 分钟自制完整离线包</div>
-          <h4>5.1 离线大包 <code>dsv41_agentx_offline_bundle_&lt;ARCH&gt;.tar.gz</code> 构成清单（仅放打包脚本，不塞大文件进 Git）</h4>
-          <p>
-            为保持 GitHub 仓库轻量（几 MB 秒级克隆），仓库仅提供极简自动化脚本而不内置 GB 级二进制 Wheel 和数据集。无外网集群按<strong>「阶段 A：同 CPU 架构有网机一键打包 → 拷入内网 → 阶段 B：离线压测机零外网一键安装」</strong>即可 100% 离线跑通：
-          </p>
-
-          <div class="compare-table-wrap ab-table-wrap">
+          <div class="context-kicker">动手前 15 秒先看这里 · 客户已有直拉 &amp; K8s Motor 环境，哪些步骤可以直接跳过？</div>
+          <h4>5.0 复测路径总览：不用从零搭集群，按现状只做缺的那几步</h4>
+          <div class="sop-roadmap-box">
+            <strong>一句话看清全貌：</strong>你们的 <strong>4 机 32 卡 K8s 集群、RBG/Volcano、727.8 GiB 模型权重、<code>vllm-ascend:v0.30.0</code> / <code>mindie-motor</code> 基础镜像</strong>均已就绪，<strong>全部直接复用、无需重装</strong>！下面 4 步每一项都标明了<strong>意图</strong>与<strong>跳过条件</strong>：
+          </div>
+          <div class="compare-table-wrap ab-table-wrap" style="margin-top:0.75rem;">
             <table class="clean-table">
               <thead>
                 <tr>
-                  <th style="width:28%">离线包内目录 / 文件</th>
-                  <th style="width:44%">包含内容</th>
-                  <th style="width:28%">离线阶段用途</th>
+                  <th style="width:16%">步骤</th>
+                  <th style="width:34%">这一步的意图（为什么要做？）</th>
+                  <th style="width:32%">什么情况可以直接跳过？</th>
+                  <th style="width:18%">执行位置 / 频次</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
-                  <td><code>python312/</code> + <code>uv_bin/</code></td>
-                  <td>独立可移植 CPython 3.12 运行时（<code>uv python install 3.12</code>）</td>
-                  <td>免编译、免 root 装 Python，两套 venv 统一用 3.12（若直接在 <code>vllm-ascend:v0.30.0</code> 容器内跑，也可直接传 <code>PY312=/usr/local/python3.12.16/bin/python3</code> 复用）。</td>
+                  <td><strong>Step 1<br />打离线包</strong></td>
+                  <td>把内网缺的<strong>新版 AgentX 压测栈（<code>agentx-harness==1.0.13</code> + <code>AISBench</code>）+ 公开 256K 数据集 + <code>libjemalloc2</code></strong> 打包成 1 个 <code>.tar.gz</code>。</td>
+                  <td>如果内网压测机<strong>已经装好</strong> <code>agentx==1.0.13</code> 且已有 <code>cc-traces-weka-062126-256k</code> 数据集，<strong>整步跳过</strong>。</td>
+                  <td>有网准备机<br /><strong>只做 1 次</strong></td>
                 </tr>
                 <tr>
-                  <td><code>benchmark/</code> + <code>wheels_aisbench/</code></td>
-                  <td><code>AISBench/benchmark (master)</code> 源码 + 全部预编译 <code>.whl</code>（含 <code>pip/setuptools/wheel</code>）</td>
-                  <td><code>pip install --no-index --find-links</code> 零外网离线安装 <code>ais_bench</code>。</td>
-                </tr>
-                <tr>
-                  <td><code>wheels_agentx/</code></td>
-                  <td><code>agentx-harness==1.0.13</code> 及其全部 130 个传递依赖预编译 <code>.whl</code></td>
-                  <td>离线安装 <code>venv-agentx</code>，零 PyPI 访问、零本地编译。</td>
+                  <td><strong>Step 2<br />离线安装</strong></td>
+                  <td>把离线包拷进内网压测机离线解包安装；并检查 Motor 镜像是否缺 <code>libjemalloc.so.2</code>（缺才离线补一层）。</td>
+                  <td>压测机已装好 <code>agentx</code> 则跳过安装；Motor 镜像里<strong>已有</strong> <code>libjemalloc.so.2</code> 则跳过打补丁镜像。</td>
+                  <td>离线压测机 / K8s 节点<br /><strong>只做 1 次</strong></td>
                 </tr>
                 <tr class="highlight-tr">
-                  <td><code>data/cc-traces-weka-062126-256k-json/</code></td>
-                  <td>已校验 SHA-256 的原始 <code>traces.jsonl</code> + <strong>预先无损拆好的 393 个 <code>trace_0000.json .. trace_0392.json</code></strong></td>
-                  <td>离线压测机无需访问 HuggingFace，且直接规避 <code>pyarrow</code> 解析 47.8MB 单行 JSONL 报错。</td>
+                  <td><strong>Step 3<br />清缓存 + K8s 重拉</strong></td>
+                  <td>清掉上一轮残留的宿主缓存避免串味，换上我们交付的<strong>配置套 1 / 套 2</strong> 用你们现有的 K8s <code>deploy.py</code> 重拉服务。</td>
+                  <td><strong>每切换一组配置必做</strong>（不可跳过；权重与集群不动，只替换 3 个配置文件并重拉 RBG）。</td>
+                  <td>K8s Master + 4 节点<br /><strong>每组实验 1 次</strong></td>
                 </tr>
-                <tr>
-                  <td><code>debs_jemalloc/</code></td>
-                  <td><code>libjemalloc2_*.deb</code>（仅依赖基础库 <code>libc6/libstdc++6</code>，单个约 250 KB）</td>
-                  <td>若离线集群 <code>vllm-ascend</code> / <code>mindie-motor</code> 镜像缺少 <code>libjemalloc.so.2</code>，直接离线 <code>dpkg -i</code> 补装。</td>
-                </tr>
-                <tr>
-                  <td><code>scripts/</code></td>
-                  <td><code>install_offline_bundle.sh</code>、<code>sample_prefill_cache_hit.py</code>、<code>run_exp_and_collect.sh</code></td>
-                  <td>离线一键安装自检 + 一键跑 900s 压测并自动落盘打包全部排障日志与指标。</td>
+                <tr class="highlight-tr">
+                  <td><strong>Step 4<br />一键压测并收日志</strong></td>
+                  <td>单条命令跑完 900s AgentX 压测，并<strong>自动采集 ZMQ / <code>kv-conductor</code> / Prefill <code>/metrics</code> 增量 / K8s 全部 7–8 Pod 日志</strong>，打包成 1 个 <code>.tar.gz</code> 方便排查。</td>
+                  <td><strong>每组实验必做</strong>（跑完只需把生成的单个 <code>.tar.gz</code> 发回，无需再手动抓日志或核对参数）。</td>
+                  <td>能调 <code>kubectl</code> 的压测机<br /><strong>每组实验 1 次</strong></td>
                 </tr>
               </tbody>
             </table>
           </div>
+        </div>
 
-          <h5 style="margin-top:1.1rem;">Step 1（在同 CPU 架构的有网准备机执行）：一键构建完整离线压缩包</h5>
+        <!-- 5.1 离线包结构与两阶段离线部署 -->
+        <div class="context-card">
+          <div class="context-kicker">一次性准备（已具备压测环境可整节跳过）· 仅教怎么打离线包，不往 Git 塞大文件</div>
+          <h4>5.1 Step 1（有网机自制离线包）与 Step 2（内网离线安装 + 检查 <code>libjemalloc2</code>）</h4>
           <p>
-            准备机只需与离线压测机 <strong>CPU 架构一致</strong>（例如同为昇腾服务器 <code>aarch64</code>，或同为 <code>x86_64</code> 压测跳板机）。执行下方脚本（仓库原文件：<a href="https://github.com/studioaower/userQuestion/blob/main/scripts/build_offline_bundle.sh" target="_blank" rel="noopener" style="color:var(--primary);"><code>scripts/build_offline_bundle.sh</code> ↗</a>）即可生成单个 <code>dsv41_agentx_offline_bundle_&lt;ARCH&gt;.tar.gz</code> 及其 <code>.sha256</code> 校验文件：
+            你们之前容器里的 <code>ais_bench</code> 多用于 GSM8K / GPQA，一般不含 <code>agentx-harness==1.0.13</code> 与公开 256K 多轮数据集。为保持仓库轻量，仓库不附带 GB 级二进制，只需在任意一台<strong>同 CPU 架构（如 <code>aarch64</code>）的有网机</strong>跑一次 Step 1，即可生成单个可拷入内网的离线包：
           </p>
+
+          <details class="deep-drawer" style="margin-bottom:0.85rem;">
+            <summary>展开查看：生成的离线包 <code>dsv41_agentx_offline_bundle_&lt;ARCH&gt;.tar.gz</code> 里面包含哪 6 样东西？（默认折叠）</summary>
+            <div class="compare-table-wrap ab-table-wrap" style="margin-top:0.55rem;">
+              <table class="clean-table">
+                <thead>
+                  <tr>
+                    <th style="width:28%">离线包内目录 / 文件</th>
+                    <th style="width:44%">包含内容</th>
+                    <th style="width:28%">离线阶段用途</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>python312/</code> + <code>uv_bin/</code></td>
+                    <td>独立可移植 CPython 3.12 运行时（<code>uv python install 3.12</code>）</td>
+                    <td>免编译、免 root 装 Python（若在 <code>vllm-ascend:v0.30.0</code> 容器内跑，也可直接传 <code>PY312=/usr/local/python3.12.16/bin/python3</code> 复用）。</td>
+                  </tr>
+                  <tr>
+                    <td><code>benchmark/</code> + <code>wheels_aisbench/</code></td>
+                    <td><code>AISBench/benchmark (master)</code> 源码 + 全部预编译 <code>.whl</code></td>
+                    <td><code>--no-index --find-links</code> 零外网安装 <code>ais_bench</code>。</td>
+                  </tr>
+                  <tr>
+                    <td><code>wheels_agentx/</code></td>
+                    <td><code>agentx-harness==1.0.13</code> 及全部 130 个预编译 <code>.whl</code></td>
+                    <td>零外网、零编译安装 <code>venv-agentx</code>。</td>
+                  </tr>
+                  <tr class="highlight-tr">
+                    <td><code>data/cc-traces-weka-062126-256k-json/</code></td>
+                    <td>已校验 SHA-256 的 <code>traces.jsonl</code> + <strong>预先无损拆好的 393 个 <code>.json</code></strong></td>
+                    <td>离线直接回放，且自动避开 <code>pyarrow</code> 解析 47.8MB 单行 JSONL 报错。</td>
+                  </tr>
+                  <tr>
+                    <td><code>debs_jemalloc/</code></td>
+                    <td><code>libjemalloc2_*.deb</code>（仅 ~250 KB，无额外非基础依赖）</td>
+                    <td>仅当 K8s Motor 镜像缺少 <code>libjemalloc.so.2</code> 时离线补装。</td>
+                  </tr>
+                  <tr>
+                    <td><code>scripts/</code></td>
+                    <td><code>install_offline_bundle.sh</code>、<code>sample_prefill_cache_hit.py</code>、<code>run_exp_and_collect.sh</code></td>
+                    <td>离线安装自检 + 一键跑 900s 压测并自动打包 K8s 全量日志与结果。</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </details>
+
+          <h5 style="margin-top:0.9rem;">Step 1（有网准备机 · 仅做一次）：一键打出离线大包</h5>
+          <div class="sub-box" style="border-left:4px solid var(--primary);margin-bottom:0.65rem;">
+            <strong>🎯 这一步的意图：</strong>在能连外网的同架构机器上，把 AgentX 压测所需的 Python 3.12、预编译 Wheel、256K 轨迹集（拆好 393 文件）和 <code>libjemalloc2</code> 一次性打包成单个 <code>.tar.gz</code>，方便摆渡进无外网内网。<br />
+            <strong>⏭️ 何时可跳过：</strong>若内网压测机已经装好 <code>agentx==1.0.13</code> + <code>ais_bench --mode agentx_raw</code> + 256K 数据集，<strong>整步跳过</strong>。
+          </div>
           <div class="sub-box">
             <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.6rem;">
-              <div><strong><code>scripts/build_offline_bundle.sh</code></strong>（有网准备机一键打包 · 预编译全部 wheel + 拆好 393 JSON + 拉取 <code>libjemalloc2</code> .deb）</div>
+              <div><strong><code>scripts/build_offline_bundle.sh</code></strong> · <a href="https://github.com/studioaower/userQuestion/blob/main/scripts/build_offline_bundle.sh" target="_blank" rel="noopener" style="color:var(--primary);">GitHub 原文件 ↗</a></div>
               <button class="copy-btn copy-btn-primary" type="button" data-copy-target="copyOfflineBuild">一键复制打包脚本</button>
             </div>
             <details class="deep-drawer" style="margin-top:0.55rem;">
@@ -1018,13 +1069,14 @@ Python 3.12.16
             </details>
           </div>
 
-          <h5 style="margin-top:1.15rem;">Step 2（拷贝至无外网离线压测机执行）：零外网一键安装与离线补装 <code>libjemalloc2</code></h5>
-          <p>
-            将 <code>dsv41_agentx_offline_bundle_&lt;ARCH&gt;.tar.gz</code> 与 <code>.sha256</code> 拷入离线压测机后，执行下方脚本（仓库原文件：<a href="https://github.com/studioaower/userQuestion/blob/main/scripts/install_offline_bundle.sh" target="_blank" rel="noopener" style="color:var(--primary);"><code>scripts/install_offline_bundle.sh</code> ↗</a>），全程不连任何外网即可完成安装与 5 项自检：
-          </p>
+          <h5 style="margin-top:1.15rem;">Step 2（内网离线压测机 · 仅做一次）：离线解包安装 + 检查 Motor 镜像是否有 <code>libjemalloc2</code></h5>
+          <div class="sub-box" style="border-left:4px solid var(--primary);margin-bottom:0.65rem;">
+            <strong>🎯 这一步的意图：</strong>① 在完全断网的内网压测机上零外网装好 <code>ais_bench</code> 与 <code>agentx==1.0.13</code>；② 顺手 1 秒确认现有 K8s Motor 镜像里有没有 <code>libjemalloc.so.2</code>（没有才用包内 `.deb` 离线补一层，确保 <code>env.json</code> 的 <code>LD_PRELOAD</code> 真正生效）。<br />
+            <strong>⏭️ 何时可跳过：</strong>若压测机已有环境可跳过安装脚本；若执行 <code>ls /usr/lib/aarch64-linux-gnu/libjemalloc.so.2</code> 已有该文件，<strong>直接跳过下方补丁镜像命令</strong>。
+          </div>
           <div class="sub-box">
             <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.6rem;">
-              <div><strong><code>scripts/install_offline_bundle.sh</code></strong>（离线压测机零外网一键安装与自检）</div>
+              <div><strong><code>scripts/install_offline_bundle.sh</code></strong> · <a href="https://github.com/studioaower/userQuestion/blob/main/scripts/install_offline_bundle.sh" target="_blank" rel="noopener" style="color:var(--primary);">GitHub 原文件 ↗</a></div>
               <button class="copy-btn copy-btn-primary" type="button" data-copy-target="copyOfflineInstall">一键复制离线安装脚本</button>
             </div>
             <details class="deep-drawer" style="margin-top:0.55rem;">
@@ -1106,48 +1158,54 @@ Python 3.12.16
             </details>
           </div>
 
-          <div class="code-box" style="margin-top:0.85rem;">
-            <div class="code-box-head">
-              <span>Step 2 补充 · 若离线镜像缺少 <code>/usr/lib/aarch64-linux-gnu/libjemalloc.so.2</code>，用离线 <code>.deb</code> 3 秒构建补丁镜像</span>
-              <button class="copy-btn" type="button" data-copy-target="copyJemallocOff">一键复制离线补装命令</button>
-            </div>
-            <pre id="copyJemallocOff"><code># 1) 先检查现有镜像是否已有 libjemalloc.so.2（已有则跳过本步）
+          <details class="deep-drawer" style="margin-top:0.65rem;">
+            <summary>可选步骤：先查 K8s Motor 镜像是否已有 <code>libjemalloc.so.2</code>（已有则直接跳过；缺失时展开看 3 秒离线补装命令）</summary>
+            <div class="code-box" style="margin-top:0.55rem;">
+              <div class="code-box-head">
+                <span>离线检查 &amp; 补装 <code>libjemalloc.so.2</code>（仅当镜像缺失时执行）</span>
+                <button class="copy-btn" type="button" data-copy-target="copyJemallocOff">一键复制</button>
+              </div>
+              <pre id="copyJemallocOff"><code># 1) 在任意节点检查现有 Motor 镜像是否已有 libjemalloc.so.2（能列出文件就直接跳过第 2 步！）
 docker run --rm --entrypoint bash &lt;YOUR_MOTOR_IMAGE&gt; -c "ls -lh /usr/lib/aarch64-linux-gnu/libjemalloc.so.2"
 
-# 2) 若缺失，拷贝离线包内 debs_jemalloc/libjemalloc2_*.deb，纯离线打一层薄镜像并导入各节点：
+# 2) 若提示 No such file，用离线包内 debs_jemalloc/libjemalloc2_*.deb 纯离线补一层薄镜像：
 cat &lt;&lt;'EOF' &gt; Dockerfile.jemalloc
 FROM &lt;YOUR_MOTOR_IMAGE&gt;
 COPY libjemalloc2_*.deb /tmp/
 RUN dpkg -i /tmp/libjemalloc2_*.deb &amp;&amp; rm -f /tmp/libjemalloc2_*.deb &amp;&amp; ls -lh /usr/lib/aarch64-linux-gnu/libjemalloc.so.2
 EOF
 docker build -f Dockerfile.jemalloc -t &lt;YOUR_MOTOR_IMAGE&gt;-jemalloc .</code></pre>
-          </div>
+            </div>
+          </details>
         </div>
 
-        <!-- 5.2 冷启动部署 + 一键运行与全量日志/结果自动落盘 -->
+        <!-- 5.2 K8s 冷启动部署 + 一键运行与全量日志/结果自动落盘 -->
         <div class="context-card">
-          <div class="context-kicker">离线压测与自动留痕 2 / 3 · 单命令跑完 900s 压测并自动打包全部排障现场</div>
-          <h4>5.2 Step 3（冷启动部署）与 Step 4（一键压测 + 全量日志/指标/配置自动落盘打包）</h4>
-          <p>
-            为了确保下一步排查时<strong>不需要来回补抓日志、补算命中率或核对生效配置</strong>，我们提供了标准化的 <strong><code>scripts/run_exp_and_collect.sh</code></strong>（<a href="https://github.com/studioaower/userQuestion/blob/main/scripts/run_exp_and_collect.sh" target="_blank" rel="noopener" style="color:var(--primary);">GitHub 原文件 ↗</a>）：按固定步骤先清缓存部署，再改 4 个 IP 跑一条命令，即可自动完成<strong>发压前探针验收 → 2 条预热烟测 → Prefill/MetaService <code>t0</code> 基线 → 900s 离线 AgentX 压测 → <code>t1</code> 命中率增量计算 → 自动拉取全部 7/8 个 Pod 全容器日志 → 打成单个 <code>.tar.gz</code> 排查归档包</strong>。
-          </p>
+          <div class="context-kicker">每组实验必做（K8s 主线）· 替换 3 个配置重拉 RBG + 一条命令自动跑完并收齐全部日志</div>
+          <h4>5.2 Step 3（清缓存 + K8s 重拉 RBG）与 Step 4（一键压测 + K8s 全量日志自动打包）</h4>
+
+          <h5>Step 3（每组实验前必做）：4 节点清缓存 + 替换配置并用 K8s <code>deploy.py</code> 重拉 RBG</h5>
+          <div class="sub-box" style="border-left:4px solid var(--primary);margin-bottom:0.65rem;">
+            <strong>🎯 这一步的意图：</strong>清除上一轮实验残留在宿主内存和 MemCache 里的旧缓存（保证冷启动零串味），然后把第六章的 3 个配置文件（<code>user_config.json / env.json / mmc-local-inprocess.conf</code>）部署到你们现有的 K8s 集群中（只需按实际环境改镜像名和权重路径两行）。<br />
+            <strong>⏭️ 何时可跳过：</strong>若你们刚刚已经用完全相同的第六章配置在干净冷启动状态下把 K8s Pod 拉到了全 <code>Running</code> 且尚未发过压，可直接跳到 Step 4。
+          </div>
 
           <div class="code-box">
             <div class="code-box-head">
-              <span>Step 3 · 4 台业务节点冷启动清理 + MindIE-Motor RBG 部署（每组实验前必做）</span>
+              <span>Step 3 · 4 台 K8s 计算节点清缓存 + 替换配置重拉 MindIE-Motor RBG</span>
               <button class="copy-btn" type="button" data-copy-target="copyStep3Deploy">一键复制部署命令</button>
             </div>
-            <pre id="copyStep3Deploy"><code># 1) 在全部 4 台业务节点执行冷启动内存清理，确认 0/32 卡占用且 free &gt;= 800 GiB
+            <pre id="copyStep3Deploy"><code># 1) 删除旧部署后，在全部 4 台 A2 计算节点执行冷启动内存清理，确认 0/32 卡空闲且 free &gt;= 800 GiB
 sync &amp;&amp; echo 3 &gt; /proc/sys/vm/drop_caches
 free -h &amp;&amp; npu-smi info
 
-# 2) 部署 MindIE-Motor（切换配置套 1 / 配置套 2 仅替换 CONFIG_DIR）
-export CONFIG_DIR="/path/to/configs/motor_memcache"   # 或 /path/to/configs/motor_memcache_kv_affinity
+# 2) 用第六章的配置套 1（motor_memcache）或配置套 2（motor_memcache_kv_affinity）部署 K8s RBG
+export CONFIG_DIR="/path/to/configs/motor_memcache_kv_affinity"
 cp "$CONFIG_DIR/mmc-local-inprocess.conf"    examples/deployer/startup/roles/kv_store_backends/memcache/mmc-local-inprocess.conf
 python3 examples/deployer/deploy.py --config_dir "$CONFIG_DIR" --skip-check --nostep</code></pre>
           </div>
           <details class="deep-drawer" style="margin-top:0.5rem;">
-            <summary>✅ 预期输出长啥样？点开对照（确认 Step 3 部署、ZMQ、kv-conductor 与 384 GiB 池全正常）</summary>
+            <summary>✅ 预期输出长啥样？点开对照（确认 Step 3 K8s Pod、2/2 边车、ZMQ、kv-conductor 与 384 GiB 池全正常）</summary>
             <div class="code-box" style="margin-top:0.5rem;"><pre><code># 1) kubectl -n mindie-motor get pods -o wide（套 1 共 7 Pod；套 2 共 8 Pod，注意 coordinator 为 2/2 含 vllm-render 边车！）
 NAME                          READY   STATUS    RESTARTS
 vllm-controller-0             1/1     Running   0
@@ -1166,21 +1224,28 @@ vllm-decode-0-engine-1        1/1     Running   0
             <p style="margin:0.45rem 0 0;font-size:0.84rem;color:var(--text-secondary);"><strong>异常速查：</strong>① 若 <code>vllm-coordinator-0</code> 显示 <code>1/1</code> 而非 <code>2/2</code>，说明实际未加载套 2 亲和配置；② 若 MetaService <code>dram</code> 为 <code>0</code> 或 <code>800GB/机</code>，检查 <code>mmc-local-inprocess.conf</code> 是否覆盖到 <code>startup/roles/kv_store_backends/memcache/</code>；③ 若 Volcano PodGroup 一直 <code>Inqueue</code>，检查节点污点或将 <code>rbg_config.gang_scheduling</code> 设为 <code>false</code>。</p>
           </details>
 
-          <div class="code-box" style="margin-top:0.9rem;">
-            <div class="code-box-head">
-              <span>Step 4A · 极简调用入口：填写 4 个端点后一键运行并自动打包全部日志与结果（支持 Motor / Direct 双模式）</span>
-              <button class="copy-btn copy-btn-primary" type="button" data-copy-target="copyStep4Invoke">一键复制运行命令</button>
-            </div>
-            <pre id="copyStep4Invoke"><code># 方式 1：跑 MindIE-Motor（套 1 或套 2，自动拉取 K8s 全部 Pod 日志 + ZMQ + kv-conductor /workers）
-EXP_NAME="exp3_motor_kv_affinity" DEPLOY_MODE="motor" K8S_NS="mindie-motor" TARGET_URL="http://&lt;NODE_IP&gt;:31015" P0_METRICS_URL="http://&lt;P0_POD_IP&gt;:10000" P1_METRICS_URL="http://&lt;P1_POD_IP&gt;:10000" METASERVICE_URL="http://&lt;KV_STORE_POD_IP&gt;:50090/metrics" MODEL_DIR="/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8" CONFIG_DIR="/path/to/configs/motor_memcache_kv_affinity"   bash ~/exp_bench_offline/dsv41_agentx_offline_bundle_*/scripts/run_exp_and_collect.sh
-
-# 方式 2：跑原生 Docker 直拉基线（将 DEPLOY_MODE 改为 direct，指向直拉 Proxy 与 7100/7000 端口）
-EXP_NAME="exp1_direct_memcache" DEPLOY_MODE="direct" TARGET_URL="http://&lt;P0_IP&gt;:18020" P0_METRICS_URL="http://&lt;P0_IP&gt;:7100" P1_METRICS_URL="http://&lt;P1_IP&gt;:7100" METASERVICE_URL="http://&lt;P0_IP&gt;:7000/metrics" DIRECT_LOG_DIR="/data01/dsv41_flash_test_p2d2-v1" MODEL_DIR="/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8"   bash ~/exp_bench_offline/dsv41_agentx_offline_bundle_*/scripts/run_exp_and_collect.sh</code></pre>
+          <h5 style="margin-top:1.15rem;">Step 4（每组实验必做）：一条命令跑完 900s 压测并自动打包 K8s 全量排障日志与结果</h5>
+          <div class="sub-box" style="border-left:4px solid var(--primary);margin-bottom:0.65rem;">
+            <strong>🎯 这一步的意图：</strong>替代手工敲压测、手工算 <code>/metrics</code>、手工逐个 <code>kubectl logs</code> 抓 8 个 Pod 日志——脚本会<strong>自动通过 <code>kubectl</code> 发现 Coordinator / P0 / P1 / KV-Store 的 Pod IP</strong>，按顺序完成「发压前探针检查 → 2 条预热烟测 → <code>t0</code> 采样 → 900s 离线压测 → <code>t1</code> 命中率增量 → 自动抓全命名空间全部 Pod 日志 → 打成单个 <code>.tar.gz</code>」。<br />
+            <strong>⏭️ 何时可跳过：</strong>不可跳过（这是出最终对比数据与留存排查日志的核心一步）；若在<strong>没有 <code>kubectl</code> 的独立压测机</strong>上跑，只需额外传入 <code>TARGET_URL / P0_METRICS_URL / P1_METRICS_URL / METASERVICE_URL</code> 即可。
           </div>
+
+          <div class="code-box" style="margin-top:0.6rem;">
+            <div class="code-box-head">
+              <span>Step 4A · K8s 极简运行命令（自动发现 Pod IP，一键跑完并打包 <code>exp_evidence_*.tar.gz</code>）</span>
+              <button class="copy-btn copy-btn-primary" type="button" data-copy-target="copyStep4Invoke">一键复制 K8s 运行命令</button>
+            </div>
+            <pre id="copyStep4Invoke"><code># 在可运行 kubectl 的节点上（自动发现 Coordinator / Prefill P0,P1 / KV-Store Pod IP，无需手填 IP！）
+EXP_NAME="exp3_motor_kv_affinity" DEPLOY_MODE="motor" K8S_NS="mindie-motor" MODEL_DIR="/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8" CONFIG_DIR="/path/to/configs/motor_memcache_kv_affinity"   bash ~/exp_bench_offline/dsv41_agentx_offline_bundle_*/scripts/run_exp_and_collect.sh
+
+# （如果压测机上没有 kubectl，只需额外多传 4 个 URL：
+#   TARGET_URL="http://&lt;NODE_IP&gt;:31015" P0_METRICS_URL="http://&lt;P0_POD_IP&gt;:10000" #   P1_METRICS_URL="http://&lt;P1_POD_IP&gt;:10000" METASERVICE_URL="http://&lt;KV_STORE_POD_IP&gt;:50090/metrics"）</code></pre>
+          </div>
+
           <details class="deep-drawer" style="margin-top:0.5rem;">
             <summary>✅ 预期输出长啥样？点开对照（确认 Step 4 烟测、900s 压测、命中率与自动打包全成功）</summary>
             <div class="code-box" style="margin-top:0.5rem;"><pre><code>[1/6] 采集 Motor K8s 发压前探针（Pods / RBG / ZMQ / kv-conductor / jemalloc）...
-[2/6] 发送 2 条预热烟测请求至 http://&lt;NODE_IP&gt;:31015/v1/chat/completions ...
+[2/6] 发送 2 条预热烟测请求至 http://&lt;COORD_IP&gt;:1025/v1/chat/completions ...
 SMOKE_TEST: [{"idx": 1, "status": 200, "elapsed_s": 67.05, ...}, {"idx": 2, "status": 200, "elapsed_s": 1.46, ...}]
 [3/6] 采集发压前基线 t0（Prefill /metrics 与 MetaService /metrics）...
 SNAP_T0: {"vllm:prefix_cache_hits_total": ...}
@@ -1204,7 +1269,12 @@ Request Count,969.00
 Request Error Rate (%),0.00
 --- 完整排障打包文件（可直接回传分析） ---
 -rw-r--r-- 1 root root 18M ... exp_evidence_exp3_motor_kv_affinity_20261222_061759Z.tar.gz</code></pre></div>
-            <p style="margin:0.45rem 0 0;font-size:0.84rem;color:var(--text-secondary);"><strong>异常速查：</strong>① 烟测第 1 条约 60–70s 属首次冷编译 Triton 正常耗时，若报 <code>503/Connection refused</code> 说明模型仍在加载；② 若 <code>Prefill HBM Hit Rate = 0.00%</code>，核对 <code>P0_METRICS_URL / P1_METRICS_URL</code> 端口（Motor 为 <code>:10000</code>，直拉为 <code>:7100</code>）；③ 若压测中途出现任何报错，直接把最后生成的 <code>exp_evidence_*.tar.gz</code> 传回即可一次性定位。</p>
+            <p style="margin:0.45rem 0 0;font-size:0.84rem;color:var(--text-secondary);"><strong>异常速查：</strong>① 烟测第 1 条约 60–70s 属首次冷编译 Triton 正常耗时，若报 <code>503/Connection refused</code> 说明模型仍在加载；② 若 <code>Prefill HBM Hit Rate = 0.00%</code>，核对 Prefill Pod 端口是否为 <code>:10000</code>；③ 若压测中途出现任何报错或指标与预期不符，直接把最后生成的 <code>exp_evidence_*.tar.gz</code> 传回即可一次性定位。</p>
+          </details>
+
+          <details class="deep-drawer" style="margin-top:0.5rem;">
+            <summary>备选参考：若需要同口径复测「原生 Docker 直拉」基线，点开查看调用参数（默认折叠）</summary>
+            <div class="code-box" style="margin-top:0.5rem;"><pre><code>EXP_NAME="exp1_direct_memcache" DEPLOY_MODE="direct" TARGET_URL="http://&lt;P0_IP&gt;:18020" P0_METRICS_URL="http://&lt;P0_IP&gt;:7100" P1_METRICS_URL="http://&lt;P1_IP&gt;:7100" METASERVICE_URL="http://&lt;P0_IP&gt;:7000/metrics" DIRECT_LOG_DIR="/data01/dsv41_flash_test_p2d2-v1" MODEL_DIR="/data01/huawei_tmp/DeepSeek-V4.1-Flash-1017-w8a8"   bash ~/exp_bench_offline/dsv41_agentx_offline_bundle_*/scripts/run_exp_and_collect.sh</code></pre></div>
           </details>
 
           <div class="sub-box" style="margin-top:0.85rem;">
@@ -1228,10 +1298,29 @@ DEPLOY_MODE=&quot;${DEPLOY_MODE:-motor}&quot;                       # motor (K8s
 K8S_NS=&quot;${K8S_NS:-mindie-motor}&quot;                          # Motor 所在 K8s Namespace（DEPLOY_MODE=motor 时生效）
 
 # 推理入口与指标采集端点
-TARGET_URL=&quot;${TARGET_URL:-http://&lt;TARGET_IP&gt;:&lt;TARGET_PORT&gt;}&quot;  # Motor: http://&lt;NODE_IP&gt;:31015 或 &lt;COORD_IP&gt;:1025; Direct: http://&lt;P0_IP&gt;:18020
-P0_METRICS_URL=&quot;${P0_METRICS_URL:-http://&lt;P0_IP&gt;:10000}&quot;      # Direct 模式通常为 :7100；Motor 模式为 Prefill Pod IP :10000
-P1_METRICS_URL=&quot;${P1_METRICS_URL:-http://&lt;P1_IP&gt;:10000}&quot;
-METASERVICE_URL=&quot;${METASERVICE_URL:-http://&lt;KVS_IP&gt;:50090/metrics}&quot; # Direct 模式通常为 http://&lt;P0_IP&gt;:7000/metrics
+# K8s 模式下留空会自动通过 kubectl -n $K8S_NS 发现 Coordinator / Prefill P0,P1 / KV-Store Pod IP；
+# 如在无 kubectl 的独立压测机上运行，显式传入对应 URL 即可。
+TARGET_URL=&quot;${TARGET_URL:-}&quot;
+P0_METRICS_URL=&quot;${P0_METRICS_URL:-}&quot;
+P1_METRICS_URL=&quot;${P1_METRICS_URL:-}&quot;
+METASERVICE_URL=&quot;${METASERVICE_URL:-}&quot;
+
+if [ &quot;$DEPLOY_MODE&quot; = &quot;motor&quot; ] &amp;&amp; command -v kubectl &gt;/dev/null 2&gt;&amp;1; then
+  if [ -z &quot;$TARGET_URL&quot; ]; then
+    COORD_IP=&quot;$(kubectl -n &quot;$K8S_NS&quot; get pods -o jsonpath=&#x27;{range .items[*]}{.metadata.name}{&quot;\t&quot;}{.status.podIP}{&quot;\n&quot;}{end}&#x27; | grep -i coordinator | head -n 1 | awk &#x27;{print $2}&#x27;)&quot;
+    [ -n &quot;$COORD_IP&quot; ] &amp;&amp; TARGET_URL=&quot;http://${COORD_IP}:1025&quot;
+  fi
+  if [ -z &quot;$P0_METRICS_URL&quot; ] || [ -z &quot;$P1_METRICS_URL&quot; ]; then
+    PREFILL_IPS=($(kubectl -n &quot;$K8S_NS&quot; get pods -o jsonpath=&#x27;{range .items[*]}{.metadata.name}{&quot;\t&quot;}{.status.podIP}{&quot;\n&quot;}{end}&#x27; | grep -i prefill | sort | awk &#x27;{print $2}&#x27;))
+    [ -z &quot;$P0_METRICS_URL&quot; ] &amp;&amp; [ &quot;${#PREFILL_IPS[@]}&quot; -ge 1 ] &amp;&amp; P0_METRICS_URL=&quot;http://${PREFILL_IPS[0]}:10000&quot;
+    [ -z &quot;$P1_METRICS_URL&quot; ] &amp;&amp; [ &quot;${#PREFILL_IPS[@]}&quot; -ge 2 ] &amp;&amp; P1_METRICS_URL=&quot;http://${PREFILL_IPS[1]}:10000&quot;
+  fi
+  if [ -z &quot;$METASERVICE_URL&quot; ]; then
+    KVS_IP=&quot;$(kubectl -n &quot;$K8S_NS&quot; get pods -o jsonpath=&#x27;{range .items[*]}{.metadata.name}{&quot;\t&quot;}{.status.podIP}{&quot;\n&quot;}{end}&#x27; | grep -i kv-store | head -n 1 | awk &#x27;{print $2}&#x27;)&quot;
+    [ -n &quot;$KVS_IP&quot; ] &amp;&amp; METASERVICE_URL=&quot;http://${KVS_IP}:50090/metrics&quot;
+  fi
+fi
+: &quot;${TARGET_URL:?请设置 TARGET_URL（或在可访问 K8s 的节点上运行以自动发现 Coordinator IP）}&quot;
 
 # 离线工具与路径（与 install_offline_bundle.sh 输出保持一致）
 INSTALL_ROOT=&quot;${INSTALL_ROOT:-$HOME/exp_bench_offline}&quot;
