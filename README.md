@@ -17,9 +17,15 @@
 
 - **全量原始 `ais_bench` 产物、离线脚本与脱敏日志**：[`results/`](./results/) · [`results/commands.md`](./results/commands.md) · [`scripts/`](./scripts/)（无外网离线打包 + 一键压测与全量日志自动落盘脚本）
 
-## 二、[`configs/`](./configs/) 两套严格单变量正式配置（面向 4 机 32 卡 800I A2）
+## 二、[`configs/`](./configs/) 正式配置交付包（面向 4 机 32 卡 800I A2）
 
-详细差异审计参见 [`configs/README.md`](./configs/README.md) 或在线折叠一键复制页：**https://studioaower.github.io/userQuestion/dsv41-kv-affinity.html#ch-5**
+- **全新官方 `3.2.0` 镜像四套配置（推荐 · 内置 `MF_HYBM_ENABLE_4K_PAGE=1`，2×2 覆盖实验二/三 × 无/有 `jemalloc`）**：在线折叠一键复制与 `WaitQpReady` / `halMemAlloc ret:6` 根因复盘见 **[第十章](https://studioaower.github.io/userQuestion/dsv41-kv-affinity.html#ch-9)**：
+  - [`configs/v320_exp2_no_jemalloc/`](./configs/v320_exp2_no_jemalloc/)（实验二 · 无 `jemalloc` · 官方 `3.2.0` 零改造推荐）
+  - [`configs/v320_exp2_with_jemalloc/`](./configs/v320_exp2_with_jemalloc/)（实验二 · 带 `jemalloc` 对照）
+  - [`configs/v320_exp3_kv_affinity_no_jemalloc/`](./configs/v320_exp3_kv_affinity_no_jemalloc/)（实验三 · 纯 HBM KV 亲和 · 无 `jemalloc` · 官方 `3.2.0` 零改造推荐）
+  - [`configs/v320_exp3_kv_affinity_with_jemalloc/`](./configs/v320_exp3_kv_affinity_with_jemalloc/)（实验三 · 纯 HBM KV 亲和 · 带 `jemalloc` 对照）
+
+- **初版实测两套基线配置**（详细差异审计参见 [`configs/README.md`](./configs/README.md) 或在线页面 **[第六章](https://studioaower.github.io/userQuestion/dsv41-kv-affinity.html#ch-5)**）：
 
 1. **[`configs/motor_memcache/`](./configs/motor_memcache/)** — **MindIE-Motor + MemCache 池化**（`load_balance`、`num_workers=4`、`MOTOR_ENABLE_IPC_HOST=1`、P/D 双端 `LD_PRELOAD=libjemalloc.so.2`、`inprocess dram.size=12GB`、`device_rdma`、`log_level=error`）
 2. **[`configs/motor_memcache_kv_affinity/`](./configs/motor_memcache_kv_affinity/)** — **MindIE-Motor + MemCache 池化 + 纯 HBM KV 亲和**（在套 1 基础上严格单变量新增 4 项 KV 亲和配置：`prefill_scheduler_type="kv_cache_affinity"`、`kv_affinity`、`kv-events-config`、`kv_conductor_config`，其余全部参数与文件 100% 字节一致）

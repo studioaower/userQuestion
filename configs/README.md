@@ -4,6 +4,19 @@
 
 > **修改前务必先备份原始配置**：`cp -a /path/to/config /path/to/config.bak.$(date +%Y%m%d_%H%M%S)`
 
+## 新增：官方 `3.2.0` 镜像四套全新配置（2×2 严格单变量：实验二/三 × 无/有 `jemalloc`，内置 `MF_HYBM_ENABLE_4K_PAGE=1`）
+
+针对官方 `swr.cn-south-1.myhuaweicloud.com/ascendhub/mindie-motor:3.2.0-vllm_ascend0.30.0-a2-ubuntu22.04-py3.12` 镜像（默认不含 `libjemalloc.so.2`），以下 4 套全新配置均在 Prefill & Decode `env.json` 内置 `"MF_HYBM_ENABLE_4K_PAGE": 1` 与 `"motor_kv_conductor_env": {}`，彻底解决宿主机 Page Cache 碎片化导致 Prefill `halMemAlloc ret:6` 及其连带触发的 Decode `RdmaTransportManager::WaitQpReady()` 段错误（在线一键复制见 **[第十章](https://studioaower.github.io/userQuestion/dsv41-kv-affinity.html#ch-9)**）：
+
+| 套号与目录 | 实验场景 | `jemalloc` (`LD_PRELOAD`) | `MF_HYBM_ENABLE_4K_PAGE` | 推荐用途 |
+|---|---|---|---|---|
+| **套 1 · [`v320_exp2_no_jemalloc/`](./v320_exp2_no_jemalloc/)** | 实验二：Motor + MemCache 池化（`load_balance`） | 无（零手动装库） | `1`（P/D 双端） | **推荐**：官方 `3.2.0` 镜像直接拉起实验二基线 |
+| **套 2 · [`v320_exp2_with_jemalloc/`](./v320_exp2_with_jemalloc/)** | 实验二：Motor + MemCache 池化（`load_balance`） | `/root/.cache/libjemalloc.so.2` | `1`（P/D 双端） | 实验二带 `jemalloc` 对照组（4 机宿主机 `/root/.cache/libjemalloc.so.2` 就位） |
+| **套 3 · [`v320_exp3_kv_affinity_no_jemalloc/`](./v320_exp3_kv_affinity_no_jemalloc/)** | 实验三：Motor + MemCache + 纯 HBM KV 亲和 | 无（零手动装库） | `1`（P/D 双端） | **推荐**：官方 `3.2.0` 镜像零改造直接拉起实验三 |
+| **套 4 · [`v320_exp3_kv_affinity_with_jemalloc/`](./v320_exp3_kv_affinity_with_jemalloc/)** | 实验三：Motor + MemCache + 纯 HBM KV 亲和 | `/root/.cache/libjemalloc.so.2` | `1`（P/D 双端） | 实验三带 `jemalloc` 对照组（4 机宿主机 `/root/.cache/libjemalloc.so.2` 就位） |
+
+> 历史基线两套配置仍原样保留如下（兼容既有章节链接）：
+
 ## 两套正式配置目录索引
 
 | 配置目录 | 正式方案名称 | 调度策略 | Prefill / Decode 引擎参数 | `env.json` & `mmc-local-inprocess.conf` | 核心用途 |
