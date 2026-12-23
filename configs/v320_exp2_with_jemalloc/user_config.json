@@ -16,7 +16,7 @@
     "rbg_config": {
       "name": "vllm",
       "logical_service_name": "vllm",
-      "gang_scheduling": true,
+      "gang_scheduling": false,
       "scheduler_name": "volcano",
       "restart_policy_by_role": {
         "prefill": "RecreateRoleInstanceOnPodRestart",

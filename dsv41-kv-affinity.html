@@ -3205,7 +3205,7 @@ Total Token Throughput (tokens/sec), ...
                   <td><strong>④ 4 节点混布（TTFT 劣化主因）</strong></td>
                   <td>4 节点下控制面（<code>coordinator</code> / <code>controller</code> / <code>kv-store</code> / <code>kv-conductor</code>）随机落在 Prefill 物理机，导致实验二 TTFT 比直拉慢 <code>+467 ms</code>、P99 涨 <code>+70%</code></td>
                   <td>
-                    Prefill 节点开启了 <code>enable_cpu_binding</code> 与 <code>206 GiB</code> Engram CPU offload，对主机 CPU 和内存带宽极度敏感。若集群无第 5 台独立控制面节点，<strong>必须在 <code>motor_deploy_config</code> 中通过 <code>node_selector</code> 将 2 台机器完全留给 Prefill 独占</strong>，把控制面 Pod 全部固定到 Decode 节点（或独立 CPU 节点）。下方 4 套新配置均已内置 <code>motor-role=prefill/decode</code> 隔离。
+                    Prefill 节点开启了 <code>enable_cpu_binding</code> 与 <code>206 GiB</code> Engram CPU offload，对主机 CPU 和内存带宽极度敏感。若集群无第 5 台独立控制面节点，<strong>必须在 <code>motor_deploy_config</code> 中通过 <code>node_selector</code> 将 2 台机器完全留给 Prefill 独占</strong>，把控制面 Pod 全部固定到 Decode 节点（或独立 CPU 节点）。下方 4 套新配置均已内置 <code>motor-role=prefill/decode</code> 隔离，并已实测关闭 <code>rbg_config.gang_scheduling=false</code>（避免 Ascend <code>volcano-npu</code> 插件将不同角色 <code>nodeSelector</code> 放入同一 PodGroup 导致卡死 <code>Inqueue</code>）。
                   </td>
                 </tr>
                 <tr class="highlight-tr">
@@ -3406,7 +3406,7 @@ ubsio.standalone.device_count = 1</code></pre></div>
     &quot;rbg_config&quot;: {
       &quot;name&quot;: &quot;vllm&quot;,
       &quot;logical_service_name&quot;: &quot;vllm&quot;,
-      &quot;gang_scheduling&quot;: true,
+      &quot;gang_scheduling&quot;: false,
       &quot;scheduler_name&quot;: &quot;volcano&quot;,
       &quot;restart_policy_by_role&quot;: {
         &quot;prefill&quot;: &quot;RecreateRoleInstanceOnPodRestart&quot;,
@@ -3672,7 +3672,7 @@ ubsio.standalone.device_count = 1</code></pre></div>
     &quot;rbg_config&quot;: {
       &quot;name&quot;: &quot;vllm&quot;,
       &quot;logical_service_name&quot;: &quot;vllm&quot;,
-      &quot;gang_scheduling&quot;: true,
+      &quot;gang_scheduling&quot;: false,
       &quot;scheduler_name&quot;: &quot;volcano&quot;,
       &quot;restart_policy_by_role&quot;: {
         &quot;prefill&quot;: &quot;RecreateRoleInstanceOnPodRestart&quot;,
@@ -3936,7 +3936,7 @@ ubsio.standalone.device_count = 1</code></pre></div>
     &quot;rbg_config&quot;: {
       &quot;name&quot;: &quot;vllm&quot;,
       &quot;logical_service_name&quot;: &quot;vllm&quot;,
-      &quot;gang_scheduling&quot;: true,
+      &quot;gang_scheduling&quot;: false,
       &quot;scheduler_name&quot;: &quot;volcano&quot;,
       &quot;restart_policy_by_role&quot;: {
         &quot;prefill&quot;: &quot;RecreateRoleInstanceOnPodRestart&quot;,
@@ -4230,7 +4230,7 @@ ubsio.standalone.device_count = 1</code></pre></div>
     &quot;rbg_config&quot;: {
       &quot;name&quot;: &quot;vllm&quot;,
       &quot;logical_service_name&quot;: &quot;vllm&quot;,
-      &quot;gang_scheduling&quot;: true,
+      &quot;gang_scheduling&quot;: false,
       &quot;scheduler_name&quot;: &quot;volcano&quot;,
       &quot;restart_policy_by_role&quot;: {
         &quot;prefill&quot;: &quot;RecreateRoleInstanceOnPodRestart&quot;,
