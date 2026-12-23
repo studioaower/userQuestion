@@ -3201,6 +3201,27 @@ Total Token Throughput (tokens/sec), ...
                     上游 <strong>MindIE-Motor <code>!1132</code></strong> 与 <strong>vLLM-Ascend <code>0.30.0 (#18553)</code></strong> 均已主动移除强制 <code>jemalloc</code> 预加载，官方 <code>3.2.0</code> 镜像不再内置系统 <code>libjemalloc2</code>；而 CANN 目录自带的 <code>libjemalloc.so</code> 为 CANN 内部工具定制编译，<strong>严禁</strong>用于 <code>LD_PRELOAD</code>。因此下面按 2×2 矩阵同时交付<strong>无 <code>jemalloc</code>（官方镜像零改造推荐）</strong>与<strong>带 <code>jemalloc</code>（Ubuntu 22.04 官方 <code>libjemalloc2</code> 对照）</strong>四套全新配置。
                   </td>
                 </tr>
+                <tr class="highlight-tr">
+                  <td><strong>④ 4 节点混布（TTFT 劣化主因）</strong></td>
+                  <td>4 节点下控制面（<code>coordinator</code> / <code>controller</code> / <code>kv-store</code> / <code>kv-conductor</code>）随机落在 Prefill 物理机，导致实验二 TTFT 比直拉慢 <code>+467 ms</code>、P99 涨 <code>+70%</code></td>
+                  <td>
+                    Prefill 节点开启了 <code>enable_cpu_binding</code> 与 <code>206 GiB</code> Engram CPU offload，对主机 CPU 和内存带宽极度敏感。若集群无第 5 台独立控制面节点，<strong>必须在 <code>motor_deploy_config</code> 中通过 <code>node_selector</code> 将 2 台机器完全留给 Prefill 独占</strong>，把控制面 Pod 全部固定到 Decode 节点（或独立 CPU 节点）。下方 4 套新配置均已内置 <code>motor-role=prefill/decode</code> 隔离。
+                  </td>
+                </tr>
+                <tr class="highlight-tr">
+                  <td><strong>⑤ 3.2.0 Render 形开实关（实验三主因）</strong></td>
+                  <td>新版 Deployer 自动拉起 <code>vllm-coordinator-0 (2/2)</code>，但 <code>3.2.0</code> 镜像内 Coordinator 实测解析为 <code>render_config.enable=False</code>，Render 空跑吃灰</td>
+                  <td>
+                    <code>3.2.0</code> 镜像内的 vLLM 底层已自带支持 <code>deepseek_v41</code> 的 52 MB <code>/vllm-workspace/vllm/vllm/vllm-rs</code>（实测 10 万 token 分词仅 <code>66.7 ms</code>），但镜像内 Motor 包（10 月 30 日构建）早于 <code>!1510</code>（自动启用 Render）与 <code>!1776</code>（默认 Rust Render）。当新版 Deployer 未向 ConfigMap 回写 <code>enable=true</code> 时，<code>3.2.0</code> Coordinator 静默退回进程内 Python 分词 + Prefill 重复分词。<strong>修复</strong>：在实验三 <code>user_config.json</code> 显式配置 <code>&quot;render_config&quot;: {&quot;enable&quot;: true, &quot;backend&quot;: &quot;rust&quot;, &quot;endpoint&quot;: {&quot;host&quot;: &quot;127.0.0.1&quot;, &quot;port&quot;: 8100}}</code>，并确保部署机 <code>render.py</code> 已含 <code>!1776</code>。
+                  </td>
+                </tr>
+                <tr>
+                  <td><strong>⑥ 高速 MemCache 排队反噬</strong></td>
+                  <td>实验三 HBM 命中率已涨 <code>+6.2 pp</code>、TTFT Min 变快 <code>57 ms</code>，但高并发 TTFT P50/P99 反涨 <code>+415 / +2,180 ms</code></td>
+                  <td>
+                    MemCache 实测跨机加载仅需 <code>~80 ms</code>，但 <code>kv_affinity</code> 默认 <code>overlap_credit=1.0</code> + <code>load_weight=0.3</code> 把跨机 MemCache 命中当成 0 命中（误以为空闲节点需重算全部 8 万 token），导致高并发下为省 80 ms 强行去忙节点后排队 1~2 秒。<strong>修复</strong>：下方实验三新配置已调优为 <code>overlap_credit=0.15, load_weight=1.5, hit_rate_threshold=0.2</code>（注意 2 个 Prefill 不可用默认 <code>load_gate_topn=2</code> 的 <code>load_gated</code>）。
+                  </td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -3245,14 +3266,14 @@ Total Token Throughput (tokens/sec), ...
                 <tr class="highlight-tr">
                   <td><strong>套 3（推荐）</strong></td>
                   <td><a href="https://github.com/studioaower/userQuestion/tree/main/configs/v320_exp3_kv_affinity_no_jemalloc" target="_blank" rel="noopener" style="color:var(--primary);"><code>v320_exp3_kv_affinity_no_jemalloc</code> ↗</a></td>
-                  <td>实验三：Motor + MemCache + 纯 HBM KV 亲和</td>
+                  <td>实验三：Motor + MemCache + KV 亲和（Rust Render + 防排队 + 4机隔离）</td>
                   <td><strong>无</strong>（零手动装库）<br /><code>MF_HYBM_ENABLE_4K_PAGE=1</code></td>
                   <td><strong>首选</strong>：官方 <code>3.2.0</code> 镜像零改造直接启动实验三（与套 1 严格 4 键 Diff）</td>
                 </tr>
                 <tr>
                   <td><strong>套 4（对照）</strong></td>
                   <td><a href="https://github.com/studioaower/userQuestion/tree/main/configs/v320_exp3_kv_affinity_with_jemalloc" target="_blank" rel="noopener" style="color:var(--primary);"><code>v320_exp3_kv_affinity_with_jemalloc</code> ↗</a></td>
-                  <td>实验三：Motor + MemCache + 纯 HBM KV 亲和</td>
+                  <td>实验三：Motor + MemCache + KV 亲和（Rust Render + 防排队 + 4机隔离）</td>
                   <td><code>/root/.cache/libjemalloc.so.2</code><br /><code>MF_HYBM_ENABLE_4K_PAGE=1</code></td>
                   <td>与套 2 做带 <code>jemalloc</code> 条件下的严格单变量 KV 亲和对照</td>
                 </tr>
@@ -3391,6 +3412,21 @@ ubsio.standalone.device_count = 1</code></pre></div>
         &quot;prefill&quot;: &quot;RecreateRoleInstanceOnPodRestart&quot;,
         &quot;decode&quot;: &quot;RecreateRoleInstanceOnPodRestart&quot;
       }
+    },
+    &quot;prefill_node_selector&quot;: {
+      &quot;motor-role&quot;: &quot;prefill&quot;
+    },
+    &quot;decode_node_selector&quot;: {
+      &quot;motor-role&quot;: &quot;decode&quot;
+    },
+    &quot;controller_node_selector&quot;: {
+      &quot;motor-role&quot;: &quot;decode&quot;
+    },
+    &quot;coordinator_node_selector&quot;: {
+      &quot;motor-role&quot;: &quot;decode&quot;
+    },
+    &quot;kv_pool_node_selector&quot;: {
+      &quot;motor-role&quot;: &quot;decode&quot;
     }
   },
   &quot;motor_controller_config&quot;: {},
@@ -3642,6 +3678,21 @@ ubsio.standalone.device_count = 1</code></pre></div>
         &quot;prefill&quot;: &quot;RecreateRoleInstanceOnPodRestart&quot;,
         &quot;decode&quot;: &quot;RecreateRoleInstanceOnPodRestart&quot;
       }
+    },
+    &quot;prefill_node_selector&quot;: {
+      &quot;motor-role&quot;: &quot;prefill&quot;
+    },
+    &quot;decode_node_selector&quot;: {
+      &quot;motor-role&quot;: &quot;decode&quot;
+    },
+    &quot;controller_node_selector&quot;: {
+      &quot;motor-role&quot;: &quot;decode&quot;
+    },
+    &quot;coordinator_node_selector&quot;: {
+      &quot;motor-role&quot;: &quot;decode&quot;
+    },
+    &quot;kv_pool_node_selector&quot;: {
+      &quot;motor-role&quot;: &quot;decode&quot;
     }
   },
   &quot;motor_controller_config&quot;: {},
@@ -3891,6 +3942,24 @@ ubsio.standalone.device_count = 1</code></pre></div>
         &quot;prefill&quot;: &quot;RecreateRoleInstanceOnPodRestart&quot;,
         &quot;decode&quot;: &quot;RecreateRoleInstanceOnPodRestart&quot;
       }
+    },
+    &quot;prefill_node_selector&quot;: {
+      &quot;motor-role&quot;: &quot;prefill&quot;
+    },
+    &quot;decode_node_selector&quot;: {
+      &quot;motor-role&quot;: &quot;decode&quot;
+    },
+    &quot;controller_node_selector&quot;: {
+      &quot;motor-role&quot;: &quot;decode&quot;
+    },
+    &quot;coordinator_node_selector&quot;: {
+      &quot;motor-role&quot;: &quot;decode&quot;
+    },
+    &quot;kv_pool_node_selector&quot;: {
+      &quot;motor-role&quot;: &quot;decode&quot;
+    },
+    &quot;kv_conductor_node_selector&quot;: {
+      &quot;motor-role&quot;: &quot;decode&quot;
     }
   },
   &quot;motor_controller_config&quot;: {},
@@ -3898,13 +3967,22 @@ ubsio.standalone.device_count = 1</code></pre></div>
     &quot;inference_workers_config&quot;: {
       &quot;num_workers&quot;: 4
     },
+    &quot;render_config&quot;: {
+      &quot;enable&quot;: true,
+      &quot;backend&quot;: &quot;rust&quot;,
+      &quot;endpoint&quot;: {
+        &quot;host&quot;: &quot;127.0.0.1&quot;,
+        &quot;port&quot;: 8100
+      }
+    },
     &quot;scheduler_config&quot;: {
       &quot;prefill_scheduler_type&quot;: &quot;kv_cache_affinity&quot;,
       &quot;decode_scheduler_type&quot;: &quot;load_balance&quot;,
       &quot;kv_affinity&quot;: {
         &quot;mode&quot;: &quot;unified&quot;,
-        &quot;load_weight&quot;: 0.3,
-        &quot;hit_rate_threshold&quot;: 0.05
+        &quot;overlap_credit&quot;: 0.15,
+        &quot;load_weight&quot;: 1.5,
+        &quot;hit_rate_threshold&quot;: 0.2
       }
     }
   },
@@ -4158,6 +4236,24 @@ ubsio.standalone.device_count = 1</code></pre></div>
         &quot;prefill&quot;: &quot;RecreateRoleInstanceOnPodRestart&quot;,
         &quot;decode&quot;: &quot;RecreateRoleInstanceOnPodRestart&quot;
       }
+    },
+    &quot;prefill_node_selector&quot;: {
+      &quot;motor-role&quot;: &quot;prefill&quot;
+    },
+    &quot;decode_node_selector&quot;: {
+      &quot;motor-role&quot;: &quot;decode&quot;
+    },
+    &quot;controller_node_selector&quot;: {
+      &quot;motor-role&quot;: &quot;decode&quot;
+    },
+    &quot;coordinator_node_selector&quot;: {
+      &quot;motor-role&quot;: &quot;decode&quot;
+    },
+    &quot;kv_pool_node_selector&quot;: {
+      &quot;motor-role&quot;: &quot;decode&quot;
+    },
+    &quot;kv_conductor_node_selector&quot;: {
+      &quot;motor-role&quot;: &quot;decode&quot;
     }
   },
   &quot;motor_controller_config&quot;: {},
@@ -4165,13 +4261,22 @@ ubsio.standalone.device_count = 1</code></pre></div>
     &quot;inference_workers_config&quot;: {
       &quot;num_workers&quot;: 4
     },
+    &quot;render_config&quot;: {
+      &quot;enable&quot;: true,
+      &quot;backend&quot;: &quot;rust&quot;,
+      &quot;endpoint&quot;: {
+        &quot;host&quot;: &quot;127.0.0.1&quot;,
+        &quot;port&quot;: 8100
+      }
+    },
     &quot;scheduler_config&quot;: {
       &quot;prefill_scheduler_type&quot;: &quot;kv_cache_affinity&quot;,
       &quot;decode_scheduler_type&quot;: &quot;load_balance&quot;,
       &quot;kv_affinity&quot;: {
         &quot;mode&quot;: &quot;unified&quot;,
-        &quot;load_weight&quot;: 0.3,
-        &quot;hit_rate_threshold&quot;: 0.05
+        &quot;overlap_credit&quot;: 0.15,
+        &quot;load_weight&quot;: 1.5,
+        &quot;hit_rate_threshold&quot;: 0.2
       }
     }
   },
@@ -4419,9 +4524,11 @@ for p in $(kubectl -n "$K8S_NS" get pods -o jsonpath='{.items[*].metadata.name}'
   '
 done
 
-echo "=== 5. 实验三专属：检查 kv-conductor /workers 注册（应看到 2 个 Prefill DP rank）==="
+echo "=== 5. 实验三专属：检查 kv-conductor /workers 注册 + Rust Render (vllm-rs) 生效 ==="
 COND=$(kubectl -n "$K8S_NS" get pods -o jsonpath='{.items[*].metadata.name}' | tr ' ' '\n' | grep -i conductor | head -n 1 || true)
-[ -n "$COND" ] &amp;&amp; kubectl -n "$K8S_NS" exec "$COND" -- curl -sS --max-time 5 http://127.0.0.1:13333/workers; echo ""</code></pre>
+[ -n "$COND" ] &amp;&amp; kubectl -n "$K8S_NS" exec "$COND" -- curl -sS --max-time 5 http://127.0.0.1:13333/workers; echo ""
+COORD=$(kubectl -n "$K8S_NS" get pods -o jsonpath='{.items[*].metadata.name}' | tr ' ' '\n' | grep -i coordinator | head -n 1 || true)
+[ -n "$COORD" ] &amp;&amp; kubectl -n "$K8S_NS" exec "$COORD" -c vllm-render -- bash -c 'ps -ef | grep vllm-rs | grep -v grep; curl -sf http://127.0.0.1:8100/health &amp;&amp; echo " RUST_RENDER_HEALTHY"' 2&gt;/dev/null || true</code></pre>
           </div>
         </div>
       </section>

@@ -1,8 +1,7 @@
-# 套 2：实验二 · MindIE-Motor + MemCache 池化（带 jemalloc 对照版）
+# 套 2：实验二 · MindIE-Motor + MemCache 池化（带 jemalloc（对照））
 
 - **适用镜像**：`swr.cn-south-1.myhuaweicloud.com/ascendhub/mindie-motor:3.2.0-vllm_ascend0.30.0-a2-ubuntu22.04-py3.12`
-- **与套 1 的唯一差异**：仅在 Prefill & Decode `env.json` 新增 `"LD_PRELOAD": "/root/.cache/libjemalloc.so.2"`（其余 `user_config.json`、`MF_HYBM_ENABLE_4K_PAGE=1`、`mmc-local-inprocess.conf` 100% 字节一致）。
-- **前置要求**：
-  - 默认路径 `/root/.cache/libjemalloc.so.2` 复用 RBG 默认挂载的宿主机 `/root/.cache`：请确保 4 台业务节点宿主机 `/root/.cache/libjemalloc.so.2` 均为 Ubuntu 22.04 官方 `libjemalloc2`（`arm64` 约 `423 KB`，权限 `chmod 755`）。
-  - 若改为在离线薄镜像内通过 `dpkg -i libjemalloc2_*.deb` 安装，请把 `LD_PRELOAD` 改为 `/usr/lib/aarch64-linux-gnu/libjemalloc.so.2`。
-  - **严禁**把 `LD_PRELOAD` 指向 CANN 内置的 `/usr/local/Ascend/.../libjemalloc.so`（与 vLLM/glibc 动态加载不兼容）。
+- **4 节点控制面隔离（必配）**：内置 `prefill_node_selector: {"motor-role": "prefill"}` 与 `decode/controller/coordinator/kv_pool_node_selector: {"motor-role": "decode"}`，确保 2 台 Prefill 节点绝对干净、不被控制面抢核与 Engram 内存带宽；若有第 5 台独立 CPU 节点，只需将 4 个控制面 selector 改为 `{"motor-role": "control"}`。
+- **打标命令（首次一次）**：`kubectl label node <P0> <P1> motor-role=prefill --overwrite && kubectl label node <D0> <D1> motor-role=decode --overwrite`
+- **调度策略**：`prefill_scheduler_type = "load_balance"`，`decode_scheduler_type = "load_balance"`，`num_workers = 4`。
+- **jemalloc 路径**：`LD_PRELOAD=/root/.cache/libjemalloc.so.2`（需提前在 4 台业务节点宿主机 `/root/.cache/` 放入 Ubuntu 22.04 官方 `arm64` `libjemalloc.so.2` 并 `chmod 755`）。

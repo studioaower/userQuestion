@@ -22,6 +22,21 @@
         "prefill": "RecreateRoleInstanceOnPodRestart",
         "decode": "RecreateRoleInstanceOnPodRestart"
       }
+    },
+    "prefill_node_selector": {
+      "motor-role": "prefill"
+    },
+    "decode_node_selector": {
+      "motor-role": "decode"
+    },
+    "controller_node_selector": {
+      "motor-role": "decode"
+    },
+    "coordinator_node_selector": {
+      "motor-role": "decode"
+    },
+    "kv_pool_node_selector": {
+      "motor-role": "decode"
     }
   },
   "motor_controller_config": {},

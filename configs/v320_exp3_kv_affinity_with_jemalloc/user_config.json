@@ -22,6 +22,24 @@
         "prefill": "RecreateRoleInstanceOnPodRestart",
         "decode": "RecreateRoleInstanceOnPodRestart"
       }
+    },
+    "prefill_node_selector": {
+      "motor-role": "prefill"
+    },
+    "decode_node_selector": {
+      "motor-role": "decode"
+    },
+    "controller_node_selector": {
+      "motor-role": "decode"
+    },
+    "coordinator_node_selector": {
+      "motor-role": "decode"
+    },
+    "kv_pool_node_selector": {
+      "motor-role": "decode"
+    },
+    "kv_conductor_node_selector": {
+      "motor-role": "decode"
     }
   },
   "motor_controller_config": {},
@@ -29,13 +47,22 @@
     "inference_workers_config": {
       "num_workers": 4
     },
+    "render_config": {
+      "enable": true,
+      "backend": "rust",
+      "endpoint": {
+        "host": "127.0.0.1",
+        "port": 8100
+      }
+    },
     "scheduler_config": {
       "prefill_scheduler_type": "kv_cache_affinity",
       "decode_scheduler_type": "load_balance",
       "kv_affinity": {
         "mode": "unified",
-        "load_weight": 0.3,
-        "hit_rate_threshold": 0.05
+        "overlap_credit": 0.15,
+        "load_weight": 1.5,
+        "hit_rate_threshold": 0.2
       }
     }
   },
