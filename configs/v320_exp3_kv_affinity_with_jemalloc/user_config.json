@@ -49,7 +49,7 @@
     },
     "render_config": {
       "enable": true,
-      "backend": "rust",
+      "backend": "python",
       "endpoint": {
         "host": "127.0.0.1",
         "port": 8100

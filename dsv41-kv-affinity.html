@@ -3209,10 +3209,13 @@ Total Token Throughput (tokens/sec), ...
                   </td>
                 </tr>
                 <tr class="highlight-tr">
-                  <td><strong>⑤ 3.2.0 Render 形开实关（实验三主因）</strong></td>
-                  <td>新版 Deployer 自动拉起 <code>vllm-coordinator-0 (2/2)</code>，但 <code>3.2.0</code> 镜像内 Coordinator 实测解析为 <code>render_config.enable=False</code>，Render 空跑吃灰</td>
+                  <td><strong>⑤ 3.2.0 Render 形开实关 &amp; Rust Render 400 兼容边界（实验三主因）</strong></td>
+                  <td>1) 未显式配置时，新版 Deployer 拉起 <code>vllm-coordinator-0 (2/2)</code> 但 <code>3.2.0</code> Coordinator 解析为 <code>enable=False</code>，256K 突发流量下进程内 Python 分词卡死事件循环达 <code>7.8s</code> 并触发 Prefill 熔断；<br />2) 强制开启 <code>backend=&quot;rust&quot;</code> 时，<code>3.2.0</code> 镜像内 <code>vllm-rs</code> 将未设采样参数序列化为 <code>null</code>，被同镜像 <code>vllm 0.30.0</code> <code>/inference/v1/generate</code> 100% 拒绝返回 <strong>HTTP 400</strong></td>
                   <td>
-                    <code>3.2.0</code> 镜像内的 vLLM 底层已自带支持 <code>deepseek_v41</code> 的 52 MB <code>/vllm-workspace/vllm/vllm/vllm-rs</code>（实测 10 万 token 分词仅 <code>66.7 ms</code>），但镜像内 Motor 包（10 月 30 日构建）早于 <code>!1510</code>（自动启用 Render）与 <code>!1776</code>（默认 Rust Render）。当新版 Deployer 未向 ConfigMap 回写 <code>enable=true</code> 时，<code>3.2.0</code> Coordinator 静默退回进程内 Python 分词 + Prefill 重复分词。<strong>修复</strong>：在实验三 <code>user_config.json</code> 显式配置 <code>&quot;render_config&quot;: {&quot;enable&quot;: true, &quot;backend&quot;: &quot;rust&quot;, &quot;endpoint&quot;: {&quot;host&quot;: &quot;127.0.0.1&quot;, &quot;port&quot;: 8100}}</code>，并确保部署机 <code>render.py</code> 已含 <code>!1776</code>。
+                    实测已完整厘清 <code>3.2.0-vllm_ascend0.30.0</code> 镜像上三种 Render 模式的真实表现：<br />
+                    • <strong>不配 <code>render_config</code></strong>：Render 空跑 0 请求，同步分词阻塞 Coordinator 事件循环触发 <code>CircuitBreaker</code> 熔断 Prefill 并降级压垮 Decode（见下方 Group A 实测）；<br />
+                    • <strong><code>backend: &quot;rust&quot;</code></strong>：<code>3.2.0</code> 内置 <code>vllm-rs</code> 输出 <code>&quot;top_p&quot;: null</code> 等空字段，与 <code>vllm 0.30.0</code> Pydantic 校验不兼容，<strong>100% 报 400</strong>（启用 Rust Render 需升级至 <code>MindIE-Motor &gt;= 3.3.0</code> / <code>master</code> 镜像）；<br />
+                    • <strong><code>backend: &quot;python&quot;</code>（3.2.0 唯一可用路径）</strong>：返回完整 <code>SamplingParams</code> 默认值，实测 <strong>944 请求 0.00% 报错、0 次熔断</strong>，<code>75.2%</code> 走 <code>token-only prefill</code>（剩余 ~25% 遇 <code>vllm 0.30.0</code> 单进程分词器 <code>Already borrowed</code> 并发锁自动降级本地分词，无业务报错）。<strong>修复</strong>：下方 <code>3.2.0</code> 实验三配置已实测校准为 <code>&quot;render_config&quot;: {&quot;enable&quot;: true, &quot;backend&quot;: &quot;python&quot;, &quot;endpoint&quot;: {&quot;host&quot;: &quot;127.0.0.1&quot;, &quot;port&quot;: 8100}}</code>。
                   </td>
                 </tr>
                 <tr>
@@ -3233,10 +3236,98 @@ Total Token Throughput (tokens/sec), ...
           </div>
         </div>
 
-        <!-- 10.2 四套全新配置总览矩阵 -->
+        <!-- 10.1.5 严格 4 机 32 卡 3.2.0 官方镜像三组实测对照 -->
+        <div class="context-card">
+          <div class="context-kicker">严格 4 机 32 卡（零第 5 控制面节点）· 官方 3.2.0 镜像 · 无 jemalloc · 900s AgentX 256K 实测</div>
+          <h4>10.2 官方 <code>3.2.0</code> 镜像严格 4 机 A/B/C 真机对照实测结果（800I A2 910B3）</h4>
+          <p class="plain-p">
+            为彻底消除早期 5 机（独立控制面）与 4 机现场的拓扑差异，我们在同一组 <strong>4 台 800I A2 (910B3) 物理机（32 卡，严格无第 5 台控制面节点）</strong>上，直接使用官方 <code>mindie-motor:3.2.0-vllm_ascend0.30.0-a2-ubuntu22.04-py3.12</code> 镜像（不装 <code>jemalloc</code>，仅配 <code>MF_HYBM_ENABLE_4K_PAGE=1</code>），完成三组严格单变量 900 秒 AgentX 256K（<code>c=32</code>）实测：
+          </p>
+          <div class="compare-table-wrap ab-table-wrap">
+            <table class="clean-table">
+              <thead>
+                <tr>
+                  <th style="width:20%">指标（900s AgentX 256K, c=32）</th>
+                  <th style="width:24%">Group A：实验三问题复现<br /><span style="font-weight:400;font-size:0.78rem;">控制面混布 Prefill + Render 未显式开启 + <code>load_weight=0.3</code></span></th>
+                  <th style="width:28%">Group B：实验三 <code>3.2.0</code> 修复版（套 3）<br /><span style="font-weight:400;font-size:0.78rem;">控制面挪至 Decode + <code>render(python)</code> + <code>overlap_credit=0.15, load_weight=1.5</code></span></th>
+                  <th style="width:28%">Group C：实验二 <code>3.2.0</code> 隔离基线（套 1）<br /><span style="font-weight:400;font-size:0.78rem;">控制面挪至 Decode + <code>load_balance</code>（无 Render / 无 KV 亲和）</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>运行状态 / 错误率</strong></td>
+                  <td><strong>Warmup 阶段熔断崩溃</strong><br />（Prefill 熔断 → 128K 降级至 <code>FULL_DECODE_ONLY</code> Decode → EP 死锁重启）</td>
+                  <td><strong>100% 通过 · 0.00% 报错</strong><br /><code>944 reqs</code> · <code>0</code> 次熔断</td>
+                  <td><strong>100% 通过 · 0.00% 报错</strong><br /><code>958 reqs</code> · <code>0</code> 次熔断</td>
+                </tr>
+                <tr class="highlight-tr">
+                  <td><strong>Coordinator <code>dispatch_to_p</code></strong><br /><span style="font-size:0.78rem;">avg / P50 / P99</span></td>
+                  <td>飙升至 <strong><code>7,801.8 ms</code></strong><br />（同步 Python 分词堵死事件循环）</td>
+                  <td><code>524.7 ms</code> / <code>378.1 ms</code> / <code>3,336.9 ms</code><br />（<code>75.2%</code> 走 Python Render <code>token-only</code>）</td>
+                  <td><strong><code>3.2 ms</code> / <code>1.5 ms</code> / <code>44.2 ms</code></strong><br />（无需分词，零调度开销）</td>
+                </tr>
+                <tr class="highlight-tr">
+                  <td><strong>TTFT avg / P50</strong></td>
+                  <td>N/A（崩溃）</td>
+                  <td><code>3,983.19 ms</code> / <code>3,587.77 ms</code></td>
+                  <td><strong><code>3,695.38 ms</code> / <code>3,473.28 ms</code></strong></td>
+                </tr>
+                <tr>
+                  <td><strong>TTFT P90 / P99 / Min</strong></td>
+                  <td>N/A</td>
+                  <td><code>6,444.96</code> / <code>10,909.05</code> / <strong><code>904.81 ms</code></strong></td>
+                  <td><strong><code>5,442.85</code> / <code>9,107.88</code></strong> / <code>911.11 ms</code></td>
+                </tr>
+                <tr>
+                  <td><strong>ITL avg / P50 / P99</strong></td>
+                  <td>N/A</td>
+                  <td><code>40.21</code> / <code>40.15</code> / <code>62.92 ms</code></td>
+                  <td><strong><code>39.86</code> / <code>40.07</code> / <code>52.71 ms</code></strong></td>
+                </tr>
+                <tr>
+                  <td><strong>E2E Request Latency avg / P50</strong></td>
+                  <td>N/A</td>
+                  <td><code>24,637.66</code> / <code>13,213.29 ms</code></td>
+                  <td><strong><code>24,492.53</code> / <code>12,896.25 ms</code></strong></td>
+                </tr>
+                <tr class="highlight-tr">
+                  <td><strong>总 Token 吞吐量</strong><br /><span style="font-size:0.78rem;">输入 / 输出 tok/s</span></td>
+                  <td>N/A</td>
+                  <td><code>80,026.51 tok/s</code><br />（<code>79,444.7</code> / <code>581.8</code>）</td>
+                  <td><strong><code>81,865.29 tok/s</code></strong><br />（<code>81,261.8</code> / <code>603.5</code>）</td>
+                </tr>
+                <tr>
+                  <td><strong>Prefill HBM 命中率</strong></td>
+                  <td><code>0.00%</code></td>
+                  <td><strong><code>17.21%</code></strong>（<code>P0: 16.26% / P1: 18.15%</code>，双机均衡）</td>
+                  <td><code>14.45%</code>（<code>P0: 11.53% / P1: 17.16%</code>）</td>
+                </tr>
+                <tr>
+                  <td><strong>MemCache 条件 / 综合覆盖率</strong></td>
+                  <td><code>0.00%</code></td>
+                  <td><code>86.46%</code> / <strong><code>88.79%</code></strong>（<code>load_get</code> <code>41~85 ms</code>）</td>
+                  <td><code>86.63%</code> / <code>88.56%</code>（<code>load_get</code> <code>29~88 ms</code>）</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout callout-note" style="margin-top:0.85rem;">
+            <strong>4 机 <code>3.2.0</code> 真机实测核心结论与选型建议（数据闭环）：</strong><br />
+            1. <strong>控制面离开 Prefill 宿主机（<code>node_selector</code>）是 4 机场景第一决定因素</strong>：Group C 仅靠 <code>node_selector</code> 将控制面挪至 Decode 宿主机，在不装 <code>jemalloc</code> 的官方 <code>3.2.0</code> 镜像上即跑出 <strong>TTFT avg <code>3,695 ms</code> / P99 <code>9,108 ms</code> / 吞吐 <code>81,865 tok/s</code> / 0 报错</strong>。<br />
+            2. <strong><code>kv_affinity</code> 在 Prefill 引擎侧确实有正向收益（约省 <code>234 ms</code>），但被 <code>3.2.0</code> 单进程 Python Render 开销吃掉</strong>：Group B 相比 Group C，Coordinator 侧 <code>dispatch_to_p</code> 因 <code>3.2.0</code> Python Render（单进程 + 24.8% <code>Already borrowed</code> 并发锁降级）多了 <strong><code>+521.5 ms</code></strong>，但端到端 TTFT 均值仅多 <strong><code>+287.8 ms</code></strong>（P50 仅多 <code>+114.5 ms</code>），反推 Prefill 侧 <code>HBM +2.76 pp</code> + <code>token-only prefill</code> 实际省下了约 <strong><code>234~262 ms</code></strong>。<br />
+            3. <strong>清晰落地决策</strong>：<br />
+            &nbsp;&nbsp;• <strong>停留在官方 <code>3.2.0-vllm_ascend0.30.0</code> 镜像（4 机 2P2D + 高速 MemCache）</strong>：生产首选 <strong>套 1（<code>v320_exp2_no_jemalloc</code>，4 机隔离 + <code>load_balance</code>）</strong>，吞吐最高（<code>81.9k tok/s</code>）、TTFT 最低（<code>3,695 ms</code>）、P99 最稳（<code>9,108 ms</code>）且零 Render 瓶颈；若需在 <code>3.2.0</code> 验证实验三则必须使用 <strong>套 3（<code>backend: &quot;python&quot;</code> + 防排队权重）</strong>，严禁裸跑无 Render 或强开 <code>backend: &quot;rust&quot;</code>。<br />
+            &nbsp;&nbsp;• <strong>要拿满实验三 KV 亲和的净正向 TTFT 收益</strong>：需升级至 <strong><code>MindIE-Motor &gt;= 3.3.0</code> / <code>master</code> 镜像</strong>（补齐 Rust Render <code>vllm-rs</code> 与 <code>vllm</code> <code>sampling_params</code> 协议对齐，将 Render 耗时从 <code>525 ms</code> 压至 <code>~67 ms</code> 且彻底消除 <code>Already borrowed</code> 并发锁），即可把 <code>+288 ms</code> 翻转为净加速 <code>~160–200 ms</code>。
+          </div>
+          <p class="plain-p" style="margin-top:0.55rem;font-size:0.84rem;color:var(--text-secondary);">
+            <strong>硬件对齐边界透明声明</strong>：上述三组严格 4 机实测运行于 <strong>800I A2 (910B3, 驱动 26.1.1)</strong>，其余全部条件（4 机无独立控制面、官方 <code>3.2.0-vllm_ascend0.30.0</code> 镜像、无 <code>jemalloc</code>、<code>MF_HYBM_ENABLE_4K_PAGE=1</code>、727.8 GiB 权重、900s AgentX 256K <code>c=32</code>）均 100% 对齐；若业务现场为 <code>910B4-1</code>（驱动 <code>25.5.2</code>），单卡算力基线会有固有硬件差异，但 <strong>Group C &gt; Group B &gt;&gt; Group A 的相对趋势与 <code>3.2.0</code> Render 版本边界完全一致</strong>。
+          </p>
+        </div>
+
+        <!-- 10.3 四套全新配置总览矩阵 -->
         <div class="context-card">
           <div class="context-kicker">2×2 严格单变量配置矩阵 · 与 GitHub <code>configs/v320_*</code> 100% 字节一致</div>
-          <h4>10.2 官方 <code>3.2.0</code> 镜像四套全新配置速选表</h4>
+          <h4>10.3 官方 <code>3.2.0</code> 镜像四套全新配置速选表</h4>
           <div class="compare-table-wrap ab-table-wrap">
             <table class="clean-table">
               <thead>
@@ -3266,14 +3357,14 @@ Total Token Throughput (tokens/sec), ...
                 <tr class="highlight-tr">
                   <td><strong>套 3（推荐）</strong></td>
                   <td><a href="https://github.com/studioaower/userQuestion/tree/main/configs/v320_exp3_kv_affinity_no_jemalloc" target="_blank" rel="noopener" style="color:var(--primary);"><code>v320_exp3_kv_affinity_no_jemalloc</code> ↗</a></td>
-                  <td>实验三：Motor + MemCache + KV 亲和（Rust Render + 防排队 + 4机隔离）</td>
+                  <td>实验三：Motor + MemCache + KV 亲和（Python Render + 防排队 + 4机隔离）</td>
                   <td><strong>无</strong>（零手动装库）<br /><code>MF_HYBM_ENABLE_4K_PAGE=1</code></td>
                   <td><strong>首选</strong>：官方 <code>3.2.0</code> 镜像零改造直接启动实验三（与套 1 严格 4 键 Diff）</td>
                 </tr>
                 <tr>
                   <td><strong>套 4（对照）</strong></td>
                   <td><a href="https://github.com/studioaower/userQuestion/tree/main/configs/v320_exp3_kv_affinity_with_jemalloc" target="_blank" rel="noopener" style="color:var(--primary);"><code>v320_exp3_kv_affinity_with_jemalloc</code> ↗</a></td>
-                  <td>实验三：Motor + MemCache + KV 亲和（Rust Render + 防排队 + 4机隔离）</td>
+                  <td>实验三：Motor + MemCache + KV 亲和（Python Render + 防排队 + 4机隔离）</td>
                   <td><code>/root/.cache/libjemalloc.so.2</code><br /><code>MF_HYBM_ENABLE_4K_PAGE=1</code></td>
                   <td>与套 2 做带 <code>jemalloc</code> 条件下的严格单变量 KV 亲和对照</td>
                 </tr>
@@ -3285,10 +3376,10 @@ Total Token Throughput (tokens/sec), ...
           </p>
         </div>
 
-        <!-- 10.3 四套完整配置一键复制 -->
+        <!-- 10.4 四套完整配置一键复制 -->
         <div class="context-card">
-          <div class="context-kicker">完整文件一键复制 · 默认折叠态 · 严格通过 <code>generate_rbg_resources</code> RBG 渲染校验</div>
-          <h4>10.3 四套全新配置完整文件（直接按需复制）</h4>
+          <div class="context-kicker">完整文件一键复制 · 默认折叠态 · 已通过 4 机 32 卡官方 3.2.0 镜像端到端实测与 <code>generate_rbg_resources</code> 校验</div>
+          <h4>10.4 四套全新配置完整文件（直接按需复制）</h4>
 
           <!-- 公共 mmc-local-inprocess.conf -->
           <div class="sub-box" style="margin-top:0.7rem;">
@@ -3969,7 +4060,7 @@ ubsio.standalone.device_count = 1</code></pre></div>
     },
     &quot;render_config&quot;: {
       &quot;enable&quot;: true,
-      &quot;backend&quot;: &quot;rust&quot;,
+      &quot;backend&quot;: &quot;python&quot;,
       &quot;endpoint&quot;: {
         &quot;host&quot;: &quot;127.0.0.1&quot;,
         &quot;port&quot;: 8100
@@ -4263,7 +4354,7 @@ ubsio.standalone.device_count = 1</code></pre></div>
     },
     &quot;render_config&quot;: {
       &quot;enable&quot;: true,
-      &quot;backend&quot;: &quot;rust&quot;,
+      &quot;backend&quot;: &quot;python&quot;,
       &quot;endpoint&quot;: {
         &quot;host&quot;: &quot;127.0.0.1&quot;,
         &quot;port&quot;: 8100
@@ -4524,11 +4615,11 @@ for p in $(kubectl -n "$K8S_NS" get pods -o jsonpath='{.items[*].metadata.name}'
   '
 done
 
-echo "=== 5. 实验三专属：检查 kv-conductor /workers 注册 + Rust Render (vllm-rs) 生效 ==="
+echo "=== 5. 实验三专属：检查 kv-conductor /workers 注册 + vllm-render sidecar 生效 ==="
 COND=$(kubectl -n "$K8S_NS" get pods -o jsonpath='{.items[*].metadata.name}' | tr ' ' '\n' | grep -i conductor | head -n 1 || true)
 [ -n "$COND" ] &amp;&amp; kubectl -n "$K8S_NS" exec "$COND" -- curl -sS --max-time 5 http://127.0.0.1:13333/workers; echo ""
 COORD=$(kubectl -n "$K8S_NS" get pods -o jsonpath='{.items[*].metadata.name}' | tr ' ' '\n' | grep -i coordinator | head -n 1 || true)
-[ -n "$COORD" ] &amp;&amp; kubectl -n "$K8S_NS" exec "$COORD" -c vllm-render -- bash -c 'ps -ef | grep vllm-rs | grep -v grep; curl -sf http://127.0.0.1:8100/health &amp;&amp; echo " RUST_RENDER_HEALTHY"' 2&gt;/dev/null || true</code></pre>
+[ -n "$COORD" ] &amp;&amp; kubectl -n "$K8S_NS" exec "$COORD" -c vllm-render -- bash -c 'curl -sf http://127.0.0.1:8100/health &amp;&amp; echo " VLLM_RENDER_HEALTHY"' 2&gt;/dev/null || true</code></pre>
           </div>
         </div>
       </section>
