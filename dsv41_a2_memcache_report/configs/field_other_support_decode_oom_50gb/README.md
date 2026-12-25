@@ -1,6 +1,6 @@
-# 现场后续其他支撑 · Decode 启动失败日志还原配置（`dram.size = 50GB` → 静默死亡 / OOM `SIGKILL` 头号嫌疑）
+# 客户侧其他支撑接手后 · Decode 启动失败日志还原配置（`dram.size = 50GB` → 静默死亡 / OOM `SIGKILL` 头号嫌疑）
 
-- **口径声明**：不臆造任何未在日志出现的配置项，全部参数均从 2,162 行现场 Decode Pod 失败日志逐行还原。
+- **口径声明**：不臆造任何未在日志出现的配置项，全部参数均从 2,162 行客户侧其他支撑 Decode Pod 失败日志逐行还原。
 - **核心发现**：
   1. 故障发生在 **Decode Pod**（`kv_role='kv_consumer'`, `DP=8, TP=2`, 单机 8 Worker），且 Decode 同样锁了 **`206 GiB` Engram 主机内存**（L582–L600）；
   2. `protocol = device_rdma` 配置正确，`ConfigStore (:50089)`、`smem_init`、`hybm_init`、`OpenDevice` **全部成功**；

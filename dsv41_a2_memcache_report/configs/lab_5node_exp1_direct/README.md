@@ -1,4 +1,4 @@
-# 自测 5 机 · 实验一：原生 Docker 直拉 + Standalone MemCache（400 GiB）
+# 我方 5 机 · 实验一：原生 Docker 直拉 + Standalone MemCache（400 GiB）
 
 - **硬件与拓扑**：4 台引擎机（910B3, HDK `26.1.1`）+ 第 5 台独立压测/Proxy 机；Prefill `DP2×TP8`、Decode `DP8×TP2`
 - **镜像**：`vllm-ascend:v0.30.0`（镜像内自带 `/usr/lib/aarch64-linux-gnu/libjemalloc.so.2`）

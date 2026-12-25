@@ -1,4 +1,4 @@
-# 自测 5 机 · 实验三：MindIE-Motor + MemCache + KV 亲和（Rust Render）
+# 我方 5 机 · 实验三：MindIE-Motor + MemCache + KV 亲和（Rust Render）
 
 - **硬件与拓扑**：4 台引擎机（910B3, HDK `26.1.1`）+ 第 5 台独立控制面/压测机；`MindIE-Motor master (d9183c8f)`（内置修复版 Rust Render，分词 `~67 ms`、0 次 `Already borrowed`）
 - **与实验二唯一差异**：仅开启 `prefill_scheduler_type = "kv_cache_affinity"`、`kv_affinity (mode=unified, load_weight=0.3, hit_rate_threshold=0.05)`、`kv-events-config` 与 `kv_conductor_config`；`env.json` 与 `mmc-local-inprocess.conf` 字节级一致
