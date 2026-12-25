@@ -1,0 +1,25 @@
+# 全量实验配置文件索引（自测 7 组 + 现场 5 组）
+
+> 所有实验目录均已脱敏（无内网 IP、无宿主机名、无个人称谓、无客户名称）。每个 Motor 实验目录均提供 **`user_config.json` + `env.json` + `mmc-local-inprocess.conf`** 三件套；直拉实验提供 Prefill/Decode 启动模板与 Standalone/Local/Meta 三份 MemCache 配置。
+
+## 一、自测环境实验配置（7 组）
+
+| 实验组 | 硬件与拓扑 | 核心特征 | 配置文件一键跳转 |
+| :--- | :--- | :--- | :--- |
+| **自测 5 机 · 实验一** | 4 机 910B3 + 独立压测机 | 原生 Docker 直拉 + Standalone `400 GiB` + `jemalloc` | [说明](./lab_5node_exp1_direct/README.md) · [Prefill](./lab_5node_exp1_direct/run_dp_template_prefill.sh) · [Decode](./lab_5node_exp1_direct/run_dp_template_decode.sh) · [mmc-standalone](./lab_5node_exp1_direct/mmc-local-standalone.conf) · [mmc-local](./lab_5node_exp1_direct/mmc-local.conf) |
+| **自测 5 机 · 实验二** | 5 机（独立控面 + 压测） | `Motor master` + RBG + `load_balance` + `jemalloc` + `12GB` | [说明](./lab_5node_exp2_motor_lb/README.md) · [user_config.json](./lab_5node_exp2_motor_lb/user_config.json) · [env.json](./lab_5node_exp2_motor_lb/env.json) · [mmc-local-inprocess.conf](./lab_5node_exp2_motor_lb/mmc-local-inprocess.conf) |
+| **自测 5 机 · 实验三** | 5 机（独立控面 + 压测） | `Motor master` + RBG + KV 亲和 + **Rust Render (`~67ms`)** + `jemalloc` | [说明](./lab_5node_exp3_motor_kva/README.md) · [user_config.json](./lab_5node_exp3_motor_kva/user_config.json) · [env.json](./lab_5node_exp3_motor_kva/env.json) · [mmc-local-inprocess.conf](./lab_5node_exp3_motor_kva/mmc-local-inprocess.conf) |
+| **自测 4 机 `3.2.0` · Group A** | **4 机混布**（控面在 Prefill） | 复现崩盘组：无 `node_selector` + 关 Render + `lw=0.3` + 4K 兜底 | [说明](./lab_4node_320_groupA_mixed_crash/README.md) · [user_config.json](./lab_4node_320_groupA_mixed_crash/user_config.json) · [env.json](./lab_4node_320_groupA_mixed_crash/env.json) · [mmc-local-inprocess.conf](./lab_4node_320_groupA_mixed_crash/mmc-local-inprocess.conf) |
+| **自测 4 机 `3.2.0` · Group C** | **4 机隔离**（控面挪 Decode） | **`3.2.0` 稳态最优**：`load_balance` + 无 Render + 无 `jemalloc` + 4K 兜底 | [说明](./lab_4node_320_groupC_isolated_exp2/README.md) · [user_config.json](./lab_4node_320_groupC_isolated_exp2/user_config.json) · [env.json](./lab_4node_320_groupC_isolated_exp2/env.json) · [mmc-local-inprocess.conf](./lab_4node_320_groupC_isolated_exp2/mmc-local-inprocess.conf) |
+| **自测 4 机 `3.2.0` · Group B** | **4 机隔离**（控面挪 Decode） | KV 亲和（防排队）+ **PyRender (`525ms`)** + 无 `jemalloc` + 4K 兜底 | [说明](./lab_4node_320_groupB_isolated_exp3/README.md) · [user_config.json](./lab_4node_320_groupB_isolated_exp3/user_config.json) · [env.json](./lab_4node_320_groupB_isolated_exp3/env.json) · [mmc-local-inprocess.conf](./lab_4node_320_groupB_isolated_exp3/mmc-local-inprocess.conf) |
+| **自测纯 4 机 `3.2.0` · MultiDep** | **严格纯 4 机**（压测也在 Decode） | 镜像原版 Deployer (`multi_deployment`) + `PyRender(launch_args)` + **`jemalloc`（无 4K 兜底）** | [说明](./lab_4node_320_multidep_jemalloc_exp3/README.md) · [user_config.json](./lab_4node_320_multidep_jemalloc_exp3/user_config.json) · [env.json](./lab_4node_320_multidep_jemalloc_exp3/env.json) · [mmc-local-inprocess.conf](./lab_4node_320_multidep_jemalloc_exp3/mmc-local-inprocess.conf) |
+
+## 二、业务现场环境实验配置（5 组）
+
+| 实验组 | 硬件与拓扑 | 核心特征 | 配置文件一键跳转 |
+| :--- | :--- | :--- | :--- |
+| **现场 4 机 · 实验一** | 4 机 910B4 (HDK `25.5.2`) | 原生 Docker 直拉 + Standalone `400 GiB` + `jemalloc` | [说明](./field_4node_exp1_direct/README.md) · [Prefill](./field_4node_exp1_direct/run_dp_template_prefill.sh) · [Decode](./field_4node_exp1_direct/run_dp_template_decode.sh) · [mmc-standalone](./field_4node_exp1_direct/mmc-local-standalone.conf) · [mmc-local](./field_4node_exp1_direct/mmc-local.conf) |
+| **现场 4 机 · 实验二** | 4 机混布（未隔离） | `3.2.0` RBG + `load_balance` + 无有效 `jemalloc` + `12GB` | [说明](./field_4node_exp2_motor_lb/README.md) · [user_config.json](./field_4node_exp2_motor_lb/user_config.json) · [env.json](./field_4node_exp2_motor_lb/env.json) · [mmc-local-inprocess.conf](./field_4node_exp2_motor_lb/mmc-local-inprocess.conf) |
+| **现场 4 机 · 实验三** | 4 机混布（未隔离） | `3.2.0` RBG + KV 亲和 (`lw=0.3`) + 关 Render + 无 `jemalloc` + `12GB` | [说明](./field_4node_exp3_motor_kva/README.md) · [user_config.json](./field_4node_exp3_motor_kva/user_config.json) · [env.json](./field_4node_exp3_motor_kva/env.json) · [mmc-local-inprocess.conf](./field_4node_exp3_motor_kva/mmc-local-inprocess.conf) |
+| **现场 4 机 · 最终隔离优化版** | 4 机隔离（控面挪 Decode） | 镜像原版 Deployer (`multi_deployment`) + 6×`node_selector` + `PyRender(launch_args)` + `jemalloc` | [说明](./field_4node_exp3_isolated_multidep/README.md) · [user_config.json](./field_4node_exp3_isolated_multidep/user_config.json) · [env.json](./field_4node_exp3_isolated_multidep/env.json) · [mmc-local-inprocess.conf](./field_4node_exp3_isolated_multidep/mmc-local-inprocess.conf) |
+| **现场后续其他支撑 · 启动失败定位** | 4 机 Decode 失败日志还原 | `dram.size = 50GB`（`400 GiB/机`）+ `Available RAM 661.41 GiB` + `ulimit -n=1024` → OOM `SIGKILL` 头号嫌疑 | [说明](./field_other_support_decode_oom_50gb/README.md) · [mmc.observed.conf](./field_other_support_decode_oom_50gb/mmc-local-inprocess.observed.conf) · [decode_args.observed.json](./field_other_support_decode_oom_50gb/decode_args.observed.json) · [env.observed.json](./field_other_support_decode_oom_50gb/env.observed.json) |
