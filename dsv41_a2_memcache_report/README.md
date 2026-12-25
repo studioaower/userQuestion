@@ -1,376 +1,379 @@
-# DeepSeek-V4.1-Flash（Atlas 800I A2 · 4 机 32 卡）MindIE-Motor + MemCache + KV 亲和全量复现、严谨对照与故障复盘报告
+# DeepSeek-V4.1-Flash（Atlas 800I A2 · 4 机 32 卡）MindIE-Motor + MemCache + KV 亲和复现复盘、证据边界与故障排查报告
 
-- **报告时间**：`2026-12-24 23:32 PST`（美国旧金山时间）
-- **严谨性声明（红队自审口径）**：
-  - 本报告**严格区分「同机同卡单变量实锤」与「跨环境 / 多变量间接线索」**，绝不把不同芯片（`910B4` vs `910B3`）、不同驱动（`25.5.2` vs `26.1.1`）或多变量混杂的实验直接当成单变量因果证明；
-  - 针对尚未完成同机单变量闭环的两项核心对比（**① 4 机控制面放 Prefill vs 放 Decode 的纯 TTFT/ITL 差值**、**② `libjemalloc.so.2` 开 vs 关的纯 TTFT/ITL 差值**），我方正在同 4 台 `910B3` 机器上紧急补跑单变量实验，跑完后直接以实测数据回填转正；
-  - 所有实验的 3 件套配置文件（`user_config.json` / `env.json` / `mmc-local-inprocess.conf` 或直拉脚本）均归档在 [`configs/`](./configs/README.md)，主文一键跳转查看；3 张微信沟通截图均保留原图。
+- **报告时间**：`2026-12-25 00:52 PST`（美国旧金山时间）
+- **修订说明（红队审查全量整改版）**：本版本已全量吸收红队审查意见（`P0-01` ~ `P0-16` 及关键 `P1/P2`），重点完成：披露评测框架 `benchmark_valid=false` 状态、拆分镜像/源码/横幅三重版本链、将方案级对比从“严格单变量”降级、披露 351 条预热混入缓存计数与取消请求截尾偏差、修正 133 项复算中的 9 处舍入与公式残差错误、重写 Decode 失败多假设故障树，并撤下公开仓库中的未打码微信原图与具体客户名称。
+- **配置查看方式**：全部 12 组实验配置文件（3 件套或直拉脚本）归档在 [`configs/`](./configs/README.md)，正文通过相对链接一键跳转。
 
 ---
 
 ## 目录导航
 
-- [核心诚实审计：哪些已严格单变量证实 vs 哪些正在补跑单变量实验（表 0）](#核心诚实审计哪些已严格单变量证实-vs-哪些正在补跑单变量实验表-0)
-- [一、我方自测环境与客户环境全景对照（表 1）](#一我方自测环境与客户环境全景对照表-1)
-- [二、全量 12 组实验配置文件一键跳转表（表 2A / 2B）](#二全量-12-组实验配置文件一键跳转表表-2a--2b)
-- [三、三套环境各自独立实测全分位总表（表 3 / 4 / 5A / 5B）](#三三套环境各自独立实测全分位总表表-3--4--5a--5b)
-- [四、同实验跨环境观察表（表 6 / 7 / 8：先锚定底座差，不跨卡硬证）](#四同实验跨环境观察表表-6--7--8先锚定底座差不跨卡硬证)
-- [五、4 机控制面放 Prefill vs 放 Decode：当前已观测事实、间接线索与正在补跑的单变量实验（表 9 / 10）](#五4-机控制面放-prefill-vs-放-decode当前已观测事实间接线索与正在补跑的单变量实验表-9--10)
-- [六、核心变量拆解矩阵：Render 四态、KV 亲和门票账、`jemalloc` 与客户进度核查（表 11 / 12 / 13 / 14）](#六核心变量拆解矩阵render-四态kv-亲和门票账jemalloc-与客户进度核查表-11--12--13--14)
-- [七、客户侧其他支撑接手后「MemCache 初始化起不来 + core dump 为空」日志法医复盘](#七客户侧其他支撑接手后memcache-初始化起不来--core-dump-为空日志法医复盘)
-- [八、我方在 4 机 `3.2.0` 中亲手踩过并全部解决的 8 个工程坑](#八我方在-4-机-320-中亲手踩过并全部解决的-8-个工程坑)
-- [九、压测数据集、统计口径与落地路线选型建议](#九压测数据集统计口径与落地路线选型建议)
+- [首页直答：决策者与研发最易追问的 6 个尖锐问题](#首页直答决策者与研发最易追问的-6-个尖锐问题)
+- [表 0：全篇论断证据等级与红队诚实审计表](#表-0全篇论断证据等级与红队诚实审计表)
+- [一、环境与完整版本链核验（表 1：不宣称“100% 一致”）](#一环境与完整版本链核验表-1不宣称100-一致)
+- [二、全量 12 组实验配置索引与关键差异核查（表 2A / 2B）](#二全量-12-组实验配置索引与关键差异核查表-2a--2b)
+- [三、三套环境各自独立实测结果（表 3 / 4 / 5A / 5B：补齐取消数与口径拆分）](#三三套环境各自独立实测结果表-3--4--5a--5b补齐取消数与口径拆分)
+- [四、跨环境相对变化总览（表 6 / 7：附直拉脚本 `--profiler-config` 差异声明）](#四跨环境相对变化总览表-6--7附直拉脚本---profiler-config-差异声明)
+- [五、正在补跑的 4 机严格单变量实验（Run 1 / 2 / 3）设计与验收表（表 8 / 9）](#五正在补跑的-4-机严格单变量实验run-1--2--3设计与验收表表-8--9)
+- [六、机制观察与未消融边界：Group B vs MultiDep、Render 兼容性、残差分解与竞争假说（表 10 / 11 / 12）](#六机制观察与未消融边界group-b-vs-multideprender-兼容性残差分解与竞争假说表-10--11--12)
+- [七、客户 A 环境其他支撑接手后「MemCache 初始化失败」日志复盘与多假设故障树](#七客户-a-环境其他支撑接手后memcache-初始化失败日志复盘与多假设故障树)
+- [八、我方在 4 机 `3.2.0` 中遇到的工程问题与当前边界（表 14）](#八我方在-4-机-320-中遇到的工程问题与当前边界表-14)
+- [九、分档落地建议（严格区分已测候选、待验证候选与升级验证路线）](#九分档落地建议严格区分已测候选待验证候选与升级验证路线)
 
 ---
 
-## 核心诚实审计：哪些已严格单变量证实 vs 哪些正在补跑单变量实验（表 0）
+## 首页直答：决策者与研发最易追问的 6 个尖锐问题
 
-> 先把“哪些已经用同机同卡严格单变量实锤、哪些此前混杂了变量正在紧急补测”彻底摊开，做到 100% 透明可核查。
+| 尖锐追问 | 坦诚直答（不回避任何缺陷） |
+| :--- | :--- |
+| **1. 为什么五机三组原始 `manifest.json` 都被框架判为 `invalid`？** | `scripts/run_exp_and_collect.sh` 第 137 行硬编码了 `--unsafe-override`，且三个 `manifest.json` 的 `benchmark_valid=false`、`comparison_scope="invalid"`、`submission_valid=false`，数据集 revision / expected_sha256 / actual_sha256 字段均为空（`dataset_provenance_unverified`）。因此当前结果**仅可用于内部工程趋势分析，不能宣称为通过 AgentX 合规校验的标准化提交**。正在补跑的 Run 1/2/3 先保持同一压测入口确保内部可比，后续另安排去除 override 并落盘完整文件哈希清单的合规复测。 |
+| **2. 你们五机实际跑的到底是 `v3.1.0`、`3.2.0` 还是 `master`？** | 存在**三重版本标识冲突，目前尚未完全闭环**：归档 `user_config.json` 写的是官方 `3.2.0` tag；历史记录说明五机实际构建了叠加 `master (d9183c8f)` 源码的派生 `jemalloc` 镜像；而原始日志 `vllm-coordinator-0_excerpt.log` 第 17 行打印的启动横幅却是 `MindIE-Motor - v3.1.0`（可能是分支版本常量未升级，但在核查源码常量与运行态 `imageID` 前不能断言）。新补跑的 Run 1/2/3 已实采全量 7 容器统一不可变 `imageID`（`sha256:b77ce11d...`）及 `MindIE-Motor - v3.2.0 - Coordinator` 横幅。 |
+| **3. 为什么五机开启 KV 亲和后 TTFT Avg 降了 7.3%，但 TTFT P99 反而劣化 +6.8%？** | 事实必须正面承认：五机 Exp 3 相对 Exp 2 虽然 TTFT Avg 降 `-7.3%`、P50 降 `-10.4%`，但 **TTFT P99 劣化 `+6.8%`（相对直拉劣化 `+24.7%`）**、ITL Avg `+1.7%`、TTST Avg `+24.3%`、输出吞吐 `-0.6%`。在未按同 `request_id` 采集每秒双 DP 队列长度前，不能断言是否由热点排队或样本截尾引起，故**严禁宣称“TTFT 全面反超”**。 |
+| **4. 怎么证明四机 Group B 慢 287.8 ms 一定是 Python Render 造成的？** | **目前不能证明**。Group C → Group B 同时改变了 17 个配置叶子字段（调度策略、Render、ZMQ 事件、KV-Conductor、权重参数、`token-only` 请求路径），`+521.5 ms` 的 dispatch 增量和 `−233.69 ms` 的未解释残差均未做同 `request_id` 消融。只能客观陈述「本轮完整方案对比中，Group B 慢于 Group C」。 |
+| **5. 没有 OOM 记录，为什么怀疑客户侧 Decode 启动失败是 OOM？** | **目前仅是高优先级待验证假设，绝非定案**。原日志中 `exit code: None` 并不能独立证明 `SIGKILL`，空 core dump 也不能排除 `SIGSEGV/SIGABRT`，且缺少宿主机 `cgroup memory.events` 与 `dmesg`。第七章已重写为 9 项多假设故障树，并将「紧急恢复」与「单变量根因定位（先只改 `dram.size`）」彻底拆开。 |
+| **6. 报告推荐的 `Group C + jemalloc` 实际跑过吗？** | **尚未跑完**。此前四机 `jemalloc` 仅在 MultiDep（混入 31 个配置差异 + 同机压测）中跑过。目前正在同 4 台 `910B3` 上紧急补跑严格单变量 **Run 1（控面放 Prefill）→ Run 2（控面放 Decode）→ Run 3（加 `jemalloc`）**，跑完前该组合仅列为「待验证候选」。 |
 
-| 论断 / 问题 | 当前证据等级 | 已有同机同卡证据（或变量混杂点说明） | 闭环动作 |
+---
+
+## 表 0：全篇论断证据等级与红队诚实审计表
+
+> 彻底弃用“严格单变量实锤 / 100% 一致 / 已闭环”等越级表述，逐条标明合理证据等级与仍缺失的证据。
+
+| 论断 / 关注项 | 当前合理证据等级 | 关键事实与混杂边界 | 仍缺失的证据 / 闭环动作 |
 | :--- | :---: | :--- | :--- |
-| **1. 5 机 `master` 下 KV 亲和 + 修复版 Rust Render 有真实净加速** | **✅ 已严格单变量实锤** | 我方 5 机 **Exp 2 vs Exp 3**（同机同卡同配置，**唯一变量 = 开 KV 亲和**）：HBM `15.75% → 24.29%` (`+8.54 pp`)，TTFT Avg **`-7.3%`**（`3,842 → 3,561 ms`），P50 **`-10.4%`**（`3,303 → 2,959 ms`）。 | 已闭环（见表 3） |
-| **2. 4 机 `3.2.0` 下 KV 亲和 + Python Render 跑不过 `load_balance`** | **✅ 已严格单变量实锤** | 我方 4 机 **Group C vs Group B**（同 4 台 `910B3`、同 `3.2.0`、同无 `jemalloc`、同控面放 Decode、同独立压测机，**唯一变量 = 开 KV 亲和 + PyRender**）：`dispatch_to_p` 多 `+521.5 ms`、`24.8% Already borrowed`，TTFT Avg 反慢 **`+7.8%`**（`3,695 → 3,983 ms`）。 | 已闭环（见表 4、表 12） |
-| **3. `3.2.0` RBG 省略 `backend` 走 Rust Render 100% 返 `HTTP 400`** | **✅ 已真机实锤** | 同机 `3.2.0` 实测 `vllm-rs` 把缺省采样参数序列化为 `null`，发往 `vllm 0.30.0` 100% 报 Pydantic 400 错误。 | 已闭环（见表 12） |
-| **4. 客户此前 Exp 1/2/3 MemCache 确已拉起、Exp 3 亲和确已生效** | **✅ 已原始证据实锤** | 客户 MetaService 上报 `192 GiB / 2 台 Decode`（`12GB/卡`），客户控制台原图实测外部命中 **`85.4%~86.7%`**、Exp 3 P1 HBM 从 `13.2%` 涨至 **`24.0%`**。 | 已闭环（见表 5A、微信原图 1） |
-| **5. 4 机控制面放 Prefill vs 放 Decode 的纯 TTFT / ITL 差值** | **🔄 正在紧急补跑单变量实测** | 此前我方 4 机实验二只跑了**放 Decode（Group C）**、未跑同机**放 Prefill**；实验三放 Prefill（Group A）同时混了未开 Render + `lw=0.3` 且预热崩盘。跨集群拿客户 `910B4` Exp 2 对比我方 `910B3` Group C **只能算间接线索，不能当严格单变量证明**。 | **正在补跑同 4 台 `910B3` 单变量对照 `Group C-Prefill`**（仅改 `node_selector` 到 Prefill） |
-| **6. `libjemalloc.so.2` 开 vs 关对 TTFT / ITL 的纯收益** | **🔄 正在紧急补跑单变量实测** | 此前我方 Group B（无 `jemalloc`）vs MultiDep（有 `jemalloc`）**同时变了 4 个变量**（`rbg` vs `multi_deployment`、独立压测机 vs Decode 同机压测、4K 页兜底开 vs 关、`jemalloc` 关 vs 开），无法单独拆出 `jemalloc` 对 TTFT 的纯影响。 | **正在补跑同 4 台 `910B3` 单变量对照 `Group C-jemalloc`**（仅给 Group C 加上 `libjemalloc.so.2`） |
-| **7. 压测机独立 vs 压测机塞进 Decode 机的纯影响** | **⚠️ 多变量间接观察** | 混在 Group B（独立压测机，P99 `10.91s`）vs MultiDep（Decode 同机压测，P99 `19.66s`）中，尚未做“仅挪压测机”的单变量对照。 | 明确标注边界，不越级断言 |
-| **8. 客户侧其他支撑 Decode 失败 = OOM `SIGKILL`** | **⚠️ 头号高度嫌疑（待宿主机 `dmesg` 终判）** | 2,162 行日志已 100% 实锤 `protocol=device_rdma`、`dram.size=50GB`（`400 GiB/机`）、Decode Engram `206 GiB`、`Available RAM=661.41 GiB`、0 报错两波静默退出、core dump 为空；最终定案需客户在故障机跑一行 `dmesg` 确认 `OOMKilled`。 | 已给 1 分钟离线验证命令（见第 7.3 节） |
+| **评测框架合规有效性** | **❌ 历史五机均为 `invalid`** | 仓库 `results/exp1~3/manifest.json` 均为 `benchmark_valid=false`、`comparison_scope="invalid"`、`submission_valid=false`（硬编码 `--unsafe-override` + 数据集哈希字段为空）。 | 去 override 合规复测 + 落盘原始 JSONL 与 393 文件哈希清单。 |
+| **五机 KV 亲和完整方案降低平均 TTFT** | **同环境完整方案单次观察** | Exp 2 → Exp 3 变更 11 个配置字段，且运行态 Coordinator 从 `1/1` 变为 `2/2`（含 Rust Render）、新增 KV-Conductor、Decode engine-0/1 物理节点互换；本轮 TTFT Avg `-7.3%`、P50 `-10.4%`，**但 TTFT P99 `+6.8%`**；另有 351 条预热混入缓存计数、13 条请求超时取消。 | 独立重复试验、版本链核实、分离 `T0/T1/T2/T3` 缓存窗口与组件消融。 |
+| **四机 `3.2.0` Group C 优于 Group B** | **同平台完整方案单次观察** | Group C → Group B 变更 17 个配置字段 + `token-only` 路径；本轮 Group C 在 TTFT Avg（`3,695` vs `3,983 ms`）、P99（`9,108` vs `10,909 ms`）与总吞吐上优于 Group B。 | 组件消融、重复试验、明确四机原始日志及回退分母去重。 |
+| **Python Render 是四机劣化的主要瓶颈** | **有定量线索（未消融）** | 本轮 Group B `dispatch_to_p` 均值 `524.7 ms`（较 Group C 高 `521.5 ms`），且观测到 `326/1,311 (24.9%)` 回退日志；但分母 `1,311` 明显高于完成数 `944`，且未做同 `request_id` 关键路径拆解。 | 同 `request_id` 关键路径时间戳 + LB/KV × Render 消融矩阵。 |
+| **Rust Render 必然优于 Python Render** | **尚未同镜像同机验证** | 跨版本对比（五机 `master` 派生镜像 vs 四机官方 `3.2.0`）；且官方 `3.2.0` RBG 省略 `backend` 走 Rust Render 返 `HTTP 400` 属于**兼容性故障**，不属于同功能性能对比。 | 在同一修复版镜像、同一集群做仅切 Render 后端的 A/B 实测。 |
+| **客户 A 环境此前 MemCache 已参与工作** | **有支持证据** | 客户 A 环境实验一/二/三均观测到 `~85.4%~86.7%` 外部前缀缓存命中（表 5A 及脱敏摘录 A），且 2 台 Decode 就绪时 MetaService 上报 `192 GiB` 注册容量。 | 完整 4 机就绪时 MetaService 注册容量与原始 `/metrics` 文件归档。 |
+| **客户 A 环境实验三 KV 路由生效** | **间接支持** | 客户 Exp 3 Prefill HBM 命中率由 `14.44%` 升至 `20.65%`（P0 `17.4%` / P1 `24.0%`）；但综合覆盖率仅增 `+0.06 pp`（大量命中可能仅在 HBM/MMC 层级间转移）。 | 客户侧 Coordinator 实际路由策略占比（亲和 vs 回退 LB）、预测与实际命中误差。 |
+| **4 机控制面放 Decode 优于放 Prefill** | **🔄 正在同机单变量验证** | 此前无同卡同配置单变量对照；**Run 1（控面放 Prefill）正于同 4 台 `910B3` 上运行中**，完成后无缝切 **Run 2（仅移 3 个控制面 selector 到 Decode）**。 | 完成 Run 1 vs Run 2（及后续多轮重复 + KV 场景交互验证）。 |
+| **`libjemalloc.so.2` 能优化 TTFT / ITL** | **🔄 正在同机单变量验证** | 此前 Group B vs MultiDep 混入 31 个配置差异与同机压测，不能归功于 `jemalloc`；**Run 3（相对 Run 2 仅加 P+D `LD_PRELOAD`）待接续跑完**。 | 完成 Run 2 vs Run 3（逐 Worker `/proc/$pid/maps` 核验）。 |
+| **客户 A 环境 Decode 启动失败由 OOM 导致** | **待验证假设（故障树最高优先级之一）** | 日志 L1086 确认 `dram.size=50GB`（单机 8 Worker 申请上限 `400 GiB`）、L609 权重前快照 `Available RAM=661.41 GiB`、0 报错退出；但无宿主机 `cgroup memory.events` / `dmesg`，且未公开完整 2,162 行原件。 | 故障宿主机执行第七章 `cgroup v2` + `dmesg` + 单变量降 `dram.size` 诊断。 |
+| **`>= 3.3.0` 可解决当前问题 / `12GB` 最优** | **升级候选 / 未做容量扫描** | 尚未提供正式 `3.3.0` 镜像 digest 同机 A/B 实测，也未做 `12GB / 24GB / 32GB / 48GB` 容量扫描。 | 指定发布 digest 复测 + 容量扫描实验。 |
 
 ---
 
-## 一、我方自测环境与客户环境全景对照（表 1）
+## 一、环境与完整版本链核验（表 1：不宣称“100% 一致”）
 
-> 逐项列出芯片、驱动、MindCluster、MMC、镜像、拓扑与 `jemalloc` 状态，明确所有硬件与版本差异，绝不把不同卡的环境当“全对齐”。
+> 遵循不可变镜像 digest 与运行时取证原则：将「配置声明 tag」「实际运行 `imageID`」「启动横幅」「源码/派生镜像」「逐机硬件/驱动」全部拆列，**彻底删除所有未经逐项 digest 核验的“100% 一致”表述**。
 
-| 核验维度 | 我方 5 机基线环境（Exp 1/2/3） | 我方严格 4 机 `3.2.0` 复现环境（Group A/B/C & MultiDep） | 客户 4 机环境（天翼云 A2） | 对齐结论 |
-| :--- | :--- | :--- | :--- | :---: |
-| **硬件与芯片子型号** | Atlas 800I A2 · 8× Ascend **`910B3`** / 机 (`aarch64`) | Atlas 800I A2 · 8× Ascend **`910B3`** / 机 (`aarch64`) | Atlas 800I A2 · 8× Ascend **`910B4`** / 机 (`aarch64`) | **⚠️ 芯片不同（绝不跨卡直接比绝对 ms）** |
-| **NPU 驱动（HDK）** | **`26.1.1`** | **`26.1.1`** | **`25.5.2`** | **⚠️ 驱动不同（实测底色差见表 6）** |
-| **OS / 内核 / 页大小** | Ubuntu 22.04.4 · Linux `5.15.0-94-generic` · `4KB` | 同左 | Ubuntu 22.04 · `aarch64` · 四机**非共享独立本地盘** | 基本一致（注意非共享盘） |
-| **K8s / 容器运行时** | K8s `v1.28.15` · `containerd 2.2.1` | 同左 | 离线无外网 K8s 集群（无 GDB，`kubectl logs` 受限） | 运维条件不同 |
-| **MindCluster / 调度器** | `volcano-npu_v26.3.0` · RBG `v0.8.0` | `volcano-npu_v26.3.0` · RBG `v0.8.0` / `multi_deployment` | MindCluster **`v26.0.0`**（RBG / `multi_deployment`） | **⚠️ MindCluster 小版本不同** |
-| **CANN / Python / PyTorch** | CANN **`9.2.1`** · Python `3.12.16` · `torch 2.10.0` / `torch_npu 2.10.0.post7` · `transformers 5.14.1` | 同左（镜像内一致） | 同左（同一官方发布镜像内完全一致） | **✅ 100% 一致** |
-| **vLLM / vLLM-Ascend** | `vllm 0.30.0` · `vllm-ascend 0.30.0` | `vllm 0.30.0` · `vllm-ascend 0.30.0` | `vllm 0.30.0` · `vllm-ascend 0.30.0` | **✅ 100% 一致** |
-| **MemCache / MemFabric** | `memcache_hybrid 1.3.0` · `memfabric_hybrid 1.3.0` · `mooncake-transfer-engine 0.3.13` | 同左 | `memcache_hybrid 1.3.0` · `memfabric_hybrid 1.3.0`（日志实证 commit `9dc22e2a`） | **✅ 100% 一致** |
-| **MindIE-Motor 镜像** | `MindIE-Motor master (d9183c8f)`（含修复版 Rust Render） | 官方 `mindie-motor:3.2.0-vllm_ascend0.30.0-a2-ubuntu22.04-py3.12`<br>Digest `sha256:3bbd0d99...` | 同款官方 `3.2.0-vllm_ascend0.30.0` 镜像 | **✅ 4 机复现组 100% 一致** |
-| **算力拓扑（P / D）** | 2P（`DP2×TP8, EP`）+ 2D（`DP8×TP2, EP`）= 32 卡 | 同左 | 同左 | **✅ 100% 一致** |
-| **物理节点与控制面拓扑** | **5 机**（第 5 机独立跑控制面 + 压测） | **严格 4 机**：Group A 混布 Prefill；Group B/C/MultiDep 用 6×`node_selector` 隔离至 Decode（正在补跑单变量 Group C-Prefill） | **4 机**：Exp 2/3 实测时混布 Prefill；后期改 6×`node_selector` 隔离但未跑完 900s 复测 | **✅ Group A/B/C/MultiDep 严格对齐 4 机** |
-| **`libjemalloc.so.2`** | `libjemalloc2 5.2.1`（容器内置） | Group A/B/C 无；MultiDep 组挂载 `/root/.cache/libjemalloc.so.2`（`jemalloc_maps=4`；正在补跑单变量 Group C-jemalloc） | Exp 1 有效；Exp 2/3 因 `3.2.0` 镜像缺该 `.so` 且四机非共享盘未生效；后期补拷至 4 机 `/root/.cache/` | **🔄 正在补跑同机单变量验证** |
-| **模型与压测数据集** | `DeepSeek-V4.1-Flash-1017-w8a8`（152 文件，`727.81 GiB`）· `cc-traces-weka-062126-256k`（900s, `c=32`） | 同左 | 同左（同一离线镜像 `dsv41-agentx-bench:v1`）；另有早期 1h 内部回放流 | **✅ 256K 标准化压测 100% 一致** |
+| 核验维度 | 我方 5 机实验组（Exp 1/2/3） | 我方 4 机旧复现组（Group A/B/C & MultiDep） | 我方新补跑组（Run 1 / 2 / 3 · 进行中） | 客户 A 环境（4 机） |
+| :--- | :--- | :--- | :--- | :--- |
+| **归档配置声明镜像 tag** | Exp 1：`vllm-ascend:v0.30.0`；Exp 2/3：`mindie-motor:3.2.0-vllm_ascend0.30.0-...` | `mindie-motor:3.2.0-vllm_ascend0.30.0-a2-ubuntu22.04-py3.12` | 同左（官方 `3.2.0` 镜像） | Exp 1：`vllm-ascend:v0.30.0`；Exp 2/3/MultiDep：官方 `3.2.0` tag |
+| **实际运行不可变 `imageID` / 派生说明** | **⚠️ 与配置 tag 不符**：历史记录载明构建了 `v0.30.0-jemalloc` 与叠加 `master (d9183c8f)` 的 `d9183c8f-jemalloc` 派生镜像，缺完整运行时 `imageID` 清单 | 正文曾记截断 digest `sha256:3bbd0d99...`，缺逐容器运行时 `imageID` 快照 | **✅ 已实采全部 7 容器统一 `imageID`**：`sha256:b77ce11d4b1eb3e89c39077edde4ec07e690300c2275a853177b12eb87e5c2b1` | **⚠️ 缺运行时 `imageID` 清单**；历史报告另有 Exp 2/3 叠加 12 月初 master 源码的记载，待逐容器核验 |
+| **Coordinator 启动横幅版本** | **⚠️ 存在冲突**：Exp 2/3 原始日志第 17 行打印 `MindIE-Motor - v3.1.0`（与 `3.2.0` tag / `master` 源码形成三重标识，待核查源码常量） | 未公开完整日志原件 | **✅ 已实采**：`MindIE-Motor - v3.2.0 - Coordinator`（`load_balance`, Render disabled） | 缺完整 Coordinator 启动横幅日志 |
+| **Deployer 模式与来源** | Exp 1：Docker 直拉；Exp 2/3：RBG `v0.8.0` | Group A/B/C：新版 RBG Deployer；MultiDep：镜像拷出 `deployer_320` (`multi_deployment`) | 统一使用镜像拷出 `deployer_320` (`multi_deployment`，`dshm_size=512Gi`) | Exp 1：Docker 直拉；Exp 2/3：RBG；后期隔离版：镜像拷出 `multi_deployment` |
+| **芯片子型号与 HDK 驱动** | 4 台算力机 `910B3` · HDK `26.1.1` | 4 台算力机 `910B3` · HDK `26.1.1` | 4 台算力机 `910B3` · HDK `26.1.1`（独立第 5 机压测） | 现场反馈为 **`910B4` · HDK `25.5.2`**（注：历史页面 `kv-affinity.html` 曾记为 `910B3`，尚未拿到 4 台逐机 `npu-smi` 实采表） |
+| **MindCluster / K8s / 容器运行时** | `volcano-npu_v26.3.0` · K8s `v1.28.15` · `containerd 2.2.1` | 同左 | 同左 | MindCluster `v26.0.0` · 离线 K8s（无 GDB，`kubectl logs` 受限，四机非共享本地盘） |
+| **CANN / vLLM / MMC（声明版本）** | CANN `9.2.1` · `vllm/vllm-ascend 0.30.0` · `memcache_hybrid 1.3.0` · `memfabric_hybrid 1.3.0` | 同左 | 同左 | 同左（Decode 失败日志实证 `vllm 0.30.0`、`memfabric_hybrid 1.3.0` commit `9dc22e2a`） |
+| **`libjemalloc.so.2` 与验证状态** | 派生镜像内置 `/usr/lib/aarch64-linux-gnu/libjemalloc.so.2`（脚本仅探针检查 Prefill 系统路径，未逐 Worker 验 `/proc/$pid/maps`） | Group A/B/C 无；MultiDep 挂载 `/root/.cache/libjemalloc.so.2`（`sha256:6fa9db2a...`，此前仅记 `maps=4`，未逐 Worker PID 统计） | Run 1/2 已逐进程实采 4 引擎 Pod（14+14+11+11 PID）`jemalloc=0`；Run 3 将逐 PID 实采全量加载 | Exp 1 直拉镜像内置；Exp 2/3 归档 `env.json` 无 `LD_PRELOAD`（后期补拷至 4 机 `/root/.cache/`，尚未逐进程验真） |
+| **控制面 selector 数量** | 未配置 selector（独立第 5 机承载控制面） | Group A：`0`；Group C：**5 个**（其中 **3 个**为控制面）；Group B / MultiDep：**6 个**（其中 **4 个**为控制面） | 统一 **5 个** selector（**固定 P/D 2 个，仅移动 3 个控制面**：`controller / coordinator / kv_pool`） | Exp 2/3：`0`；隔离版 MultiDep：**6 个**（4 个控制面） |
 
 ---
 
-## 二、全量 12 组实验配置文件一键跳转表（表 2A / 2B）
+## 二、全量 12 组实验配置索引与关键差异核查（表 2A / 2B）
 
-> 全部实验的 3 件套配置文件均归档于 [`configs/`](./configs/README.md)，点击链接即可直达对应原文件。
+> 所有归档文件仅表示**静态配置声明**，运行时是否生效以实际 Pod 渲染配置、容器 `imageID` 与进程状态为准。完整索引与逐目录说明见 [`configs/README.md`](./configs/README.md)。
 
-### 表 2A：我方自测环境实验配置（7 组）
+### 表 2A：我方自测环境归档配置（7 组）
 
-| 实验组 | 拓扑与关键变量 | 配置文件一键跳转 |
-| :--- | :--- | :--- |
-| **我方 5 机 · 实验一（直拉）** | 4 机引擎 + 独立压测 · Standalone `400 GiB` · 有 `jemalloc` | [说明](./configs/lab_5node_exp1_direct/README.md) · [Prefill](./configs/lab_5node_exp1_direct/run_dp_template_prefill.sh) · [Decode](./configs/lab_5node_exp1_direct/run_dp_template_decode.sh) · [mmc-standalone](./configs/lab_5node_exp1_direct/mmc-local-standalone.conf) · [mmc-local](./configs/lab_5node_exp1_direct/mmc-local.conf) |
-| **我方 5 机 · 实验二（纯池化）** | 5 机独立控面 · `Motor master` · `load_balance` · 有 `jemalloc` | [说明](./configs/lab_5node_exp2_motor_lb/README.md) · [user_config.json](./configs/lab_5node_exp2_motor_lb/user_config.json) · [env.json](./configs/lab_5node_exp2_motor_lb/env.json) · [mmc-local-inprocess.conf](./configs/lab_5node_exp2_motor_lb/mmc-local-inprocess.conf) |
-| **我方 5 机 · 实验三（KV 亲和）** | 5 机独立控面 · `Motor master` + **Rust Render (`~67ms`)** · 有 `jemalloc` | [说明](./configs/lab_5node_exp3_motor_kva/README.md) · [user_config.json](./configs/lab_5node_exp3_motor_kva/user_config.json) · [env.json](./configs/lab_5node_exp3_motor_kva/env.json) · [mmc-local-inprocess.conf](./configs/lab_5node_exp3_motor_kva/mmc-local-inprocess.conf) |
-| **我方 4 机 `3.2.0` · Group A（复现崩盘）** | **4 机混布 Prefill** · 关 Render · `lw=0.3` · 无 `jemalloc` | [说明](./configs/lab_4node_320_groupA_mixed_crash/README.md) · [user_config.json](./configs/lab_4node_320_groupA_mixed_crash/user_config.json) · [env.json](./configs/lab_4node_320_groupA_mixed_crash/env.json) · [mmc-local-inprocess.conf](./configs/lab_4node_320_groupA_mixed_crash/mmc-local-inprocess.conf) |
-| **我方 4 机 `3.2.0` · Group C（实验二最优）** | **4 机隔离 Decode** · `load_balance` · 关 Render · 无 `jemalloc` | [说明](./configs/lab_4node_320_groupC_isolated_exp2/README.md) · [user_config.json](./configs/lab_4node_320_groupC_isolated_exp2/user_config.json) · [env.json](./configs/lab_4node_320_groupC_isolated_exp2/env.json) · [mmc-local-inprocess.conf](./configs/lab_4node_320_groupC_isolated_exp2/mmc-local-inprocess.conf) |
-| **我方 4 机 `3.2.0` · Group B（实验三 PyRender）** | **4 机隔离 Decode** · KV 亲和（防排队）+ **PyRender (`525ms`)** · 无 `jemalloc` | [说明](./configs/lab_4node_320_groupB_isolated_exp3/README.md) · [user_config.json](./configs/lab_4node_320_groupB_isolated_exp3/user_config.json) · [env.json](./configs/lab_4node_320_groupB_isolated_exp3/env.json) · [mmc-local-inprocess.conf](./configs/lab_4node_320_groupB_isolated_exp3/mmc-local-inprocess.conf) |
-| **我方纯 4 机 `3.2.0` · MultiDep + jemalloc** | **严格纯 4 机（压测在 Decode）** · 原版 `multi_deployment` + `PyRender(launch_args)` + **`jemalloc`（无 4K 兜底）** | [说明](./configs/lab_4node_320_multidep_jemalloc_exp3/README.md) · [user_config.json](./configs/lab_4node_320_multidep_jemalloc_exp3/user_config.json) · [env.json](./configs/lab_4node_320_multidep_jemalloc_exp3/env.json) · [mmc-local-inprocess.conf](./configs/lab_4node_320_multidep_jemalloc_exp3/mmc-local-inprocess.conf) |
+| 实验组 | 调度 / Render | Selector 数量 | `LD_PRELOAD` / `4K` / `dshm_size` | `mmc` 申请上限 | 配置文件一键跳转 |
+| :--- | :--- | :-: | :--- | :--- | :--- |
+| **我方 5 机 · 实验一（直拉）** | 外部 Proxy / — | — | 系统路径 / 未设 / Docker 参数（未归档 `docker run`） | `100GB` (Standalone) + `0GB` (vLLM) | [说明](./configs/lab_5node_exp1_direct/README.md) · [Prefill](./configs/lab_5node_exp1_direct/run_dp_template_prefill.sh) · [Decode](./configs/lab_5node_exp1_direct/run_dp_template_decode.sh) · [mmc-standalone](./configs/lab_5node_exp1_direct/mmc-local-standalone.conf) · [mmc-local](./configs/lab_5node_exp1_direct/mmc-local.conf) |
+| **我方 5 机 · 实验二（LB）** | `load_balance` / 未配置 | 0 | 系统路径 / 未设 / 未显式配 | `12GB` × 32 = `384 GiB` | [说明](./configs/lab_5node_exp2_motor_lb/README.md) · [user_config.json](./configs/lab_5node_exp2_motor_lb/user_config.json) · [env.json](./configs/lab_5node_exp2_motor_lb/env.json) · [mmc-local-inprocess.conf](./configs/lab_5node_exp2_motor_lb/mmc-local-inprocess.conf) |
+| **我方 5 机 · 实验三（KV）** | `kv_cache_affinity (0.3)` / 未配置（运行态有 Rust 日志） | 0 | 系统路径 / 未设 / 未显式配 | `12GB` × 32 = `384 GiB` | [说明](./configs/lab_5node_exp3_motor_kva/README.md) · [user_config.json](./configs/lab_5node_exp3_motor_kva/user_config.json) · [env.json](./configs/lab_5node_exp3_motor_kva/env.json) · [mmc-local-inprocess.conf](./configs/lab_5node_exp3_motor_kva/mmc-local-inprocess.conf) |
+| **我方 4 机 · Group A** | `kv_cache_affinity (0.3)` / 未配置 | 0 | 无 / `4K=1` / 未显式配 | `12GB` × 32 = `384 GiB` | [说明](./configs/lab_4node_320_groupA_mixed_crash/README.md) · [user_config.json](./configs/lab_4node_320_groupA_mixed_crash/user_config.json) · [env.json](./configs/lab_4node_320_groupA_mixed_crash/env.json) · [mmc-local-inprocess.conf](./configs/lab_4node_320_groupA_mixed_crash/mmc-local-inprocess.conf) |
+| **我方 4 机 · Group C** | `load_balance` / 未配置 | **5**（3 控面） | 无 / `4K=1` / 未显式配 | `12GB` × 32 = `384 GiB` | [说明](./configs/lab_4node_320_groupC_isolated_exp2/README.md) · [user_config.json](./configs/lab_4node_320_groupC_isolated_exp2/user_config.json) · [env.json](./configs/lab_4node_320_groupC_isolated_exp2/env.json) · [mmc-local-inprocess.conf](./configs/lab_4node_320_groupC_isolated_exp2/mmc-local-inprocess.conf) |
+| **我方 4 机 · Group B** | `kv_cache_affinity (1.5)` / Python | **6**（4 控面） | 无 / `4K=1` / 未显式配 | `12GB` × 32 = `384 GiB` | [说明](./configs/lab_4node_320_groupB_isolated_exp3/README.md) · [user_config.json](./configs/lab_4node_320_groupB_isolated_exp3/user_config.json) · [env.json](./configs/lab_4node_320_groupB_isolated_exp3/env.json) · [mmc-local-inprocess.conf](./configs/lab_4node_320_groupB_isolated_exp3/mmc-local-inprocess.conf) |
+| **我方纯 4 机 · MultiDep** | `kv_cache_affinity (1.5)` / `launch_args` | **6**（4 控面） | Cache 路径 / 未设 / `512Gi`（+11 项 env 差异） | `12GB` × 32 = `384 GiB` | [说明](./configs/lab_4node_320_multidep_jemalloc_exp3/README.md) · [user_config.json](./configs/lab_4node_320_multidep_jemalloc_exp3/user_config.json) · [env.json](./configs/lab_4node_320_multidep_jemalloc_exp3/env.json) · [mmc-local-inprocess.conf](./configs/lab_4node_320_multidep_jemalloc_exp3/mmc-local-inprocess.conf) |
 
-### 表 2B：客户环境实验配置（5 组）
+### 表 2B：客户 A 环境归档配置（5 组）
 
-| 实验组 | 拓扑与关键变量 | 配置文件一键跳转 |
-| :--- | :--- | :--- |
-| **客户 4 机 · 实验一（直拉）** | 4 机 910B4 · 原生直拉 + Standalone `400 GiB` · 有 `jemalloc` | [说明](./configs/field_4node_exp1_direct/README.md) · [Prefill](./configs/field_4node_exp1_direct/run_dp_template_prefill.sh) · [Decode](./configs/field_4node_exp1_direct/run_dp_template_decode.sh) · [mmc-standalone](./configs/field_4node_exp1_direct/mmc-local-standalone.conf) · [mmc-local](./configs/field_4node_exp1_direct/mmc-local.conf) |
-| **客户 4 机 · 实验二（纯池化）** | **4 机混布 Prefill** · `3.2.0` RBG · `load_balance` · 缺 `jemalloc` | [说明](./configs/field_4node_exp2_motor_lb/README.md) · [user_config.json](./configs/field_4node_exp2_motor_lb/user_config.json) · [env.json](./configs/field_4node_exp2_motor_lb/env.json) · [mmc-local-inprocess.conf](./configs/field_4node_exp2_motor_lb/mmc-local-inprocess.conf) |
-| **客户 4 机 · 实验三（KV 亲和）** | **4 机混布 Prefill** · `3.2.0` RBG · KV 亲和 (`lw=0.3`) · 缺 `jemalloc` | [说明](./configs/field_4node_exp3_motor_kva/README.md) · [user_config.json](./configs/field_4node_exp3_motor_kva/user_config.json) · [env.json](./configs/field_4node_exp3_motor_kva/env.json) · [mmc-local-inprocess.conf](./configs/field_4node_exp3_motor_kva/mmc-local-inprocess.conf) |
-| **客户 4 机 · 最终隔离优化版** | **4 机隔离 Decode** · 原版 `multi_deployment` + 6×`node_selector` + `PyRender(launch_args)` + `jemalloc` | [说明](./configs/field_4node_exp3_isolated_multidep/README.md) · [user_config.json](./configs/field_4node_exp3_isolated_multidep/user_config.json) · [env.json](./configs/field_4node_exp3_isolated_multidep/env.json) · [mmc-local-inprocess.conf](./configs/field_4node_exp3_isolated_multidep/mmc-local-inprocess.conf) |
-| **客户侧其他支撑接手后 · Decode 启动失败定位** | 2,162 行 Decode 失败日志还原：`dram.size=50GB`（`400 GiB/机`）+ `Available RAM 661.41 GiB` + `ulimit -n=1024` | [说明](./configs/field_other_support_decode_oom_50gb/README.md) · [mmc.observed.conf](./configs/field_other_support_decode_oom_50gb/mmc-local-inprocess.observed.conf) · [decode_args.observed.json](./configs/field_other_support_decode_oom_50gb/decode_args.observed.json) · [env.observed.json](./configs/field_other_support_decode_oom_50gb/env.observed.json) |
+| 实验组 | 调度 / Render | Selector 数量 | `LD_PRELOAD` / `4K` / `dshm_size` | `mmc` 申请上限 | 配置文件一键跳转 |
+| :--- | :--- | :-: | :--- | :--- | :--- |
+| **客户 A · 实验一（直拉）** | 外部 Proxy / — | — | 系统路径 / 未设 / **模板额外含 `--profiler-config`** | `100GB` (Standalone) + `0GB` (vLLM) | [说明](./configs/field_4node_exp1_direct/README.md) · [Prefill](./configs/field_4node_exp1_direct/run_dp_template_prefill.sh) · [Decode](./configs/field_4node_exp1_direct/run_dp_template_decode.sh) · [mmc-standalone](./configs/field_4node_exp1_direct/mmc-local-standalone.conf) · [mmc-local](./configs/field_4node_exp1_direct/mmc-local.conf) |
+| **客户 A · 实验二（LB）** | `load_balance` / 未配置 | 0（未约束落位） | 无（归档 `env.json` 无 `LD_PRELOAD`）/ 未设 / 未显式配 | `12GB` × 32（实测 2D 注册 `192 GiB`） | [说明](./configs/field_4node_exp2_motor_lb/README.md) · [user_config.json](./configs/field_4node_exp2_motor_lb/user_config.json) · [env.json](./configs/field_4node_exp2_motor_lb/env.json) · [mmc-local-inprocess.conf](./configs/field_4node_exp2_motor_lb/mmc-local-inprocess.conf) |
+| **客户 A · 实验三（KV）** | `kv_cache_affinity (0.3)` / 未配置 | 0（未约束落位） | 无 / 未设 / 未显式配 | `12GB` × 32（申请上限 `384 GiB`） | [说明](./configs/field_4node_exp3_motor_kva/README.md) · [user_config.json](./configs/field_4node_exp3_motor_kva/user_config.json) · [env.json](./configs/field_4node_exp3_motor_kva/env.json) · [mmc-local-inprocess.conf](./configs/field_4node_exp3_motor_kva/mmc-local-inprocess.conf) |
+| **客户 A · 隔离 MultiDep** | `kv_cache_affinity (1.5)` / `launch_args` | **6**（4 控面） | Cache 路径 / 未设 / `512Gi`（**客户端尚未完成压测验收**） | `12GB` × 32 | [说明](./configs/field_4node_exp3_isolated_multidep/README.md) · [user_config.json](./configs/field_4node_exp3_isolated_multidep/user_config.json) · [env.json](./configs/field_4node_exp3_isolated_multidep/env.json) · [mmc-local-inprocess.conf](./configs/field_4node_exp3_isolated_multidep/mmc-local-inprocess.conf) |
+| **客户 A · Decode 失败观察还原** | 未知 | 未知 | 日志观察 `ulimit -n=1024`, `HCCL_INTRA_ROCE_ENABLE=(unset)` | **`50GB`** (`best_effort=true`, 8 Worker 申请上限 `400 GiB/机`) | [说明](./configs/field_other_support_decode_oom_50gb/README.md) · [mmc.observed.conf](./configs/field_other_support_decode_oom_50gb/mmc-local-inprocess.observed.conf) · [decode_args.observed.json](./configs/field_other_support_decode_oom_50gb/decode_args.observed.json) · [env.observed.json](./configs/field_other_support_decode_oom_50gb/env.observed.json) |
 
 ---
 
-## 三、三套环境各自独立实测全分位总表（表 3 / 4 / 5A / 5B）
+## 三、三套环境各自独立实测结果（表 3 / 4 / 5A / 5B：补齐取消数与口径拆分）
 
-> 表 3、表 4、表 5A 各自在**同一套物理集群内部**对比（同卡同驱动），均使用完全相同的 **AgentX 256K 轨迹集（`semianalysisai/cc-traces-weka-062126-256k`）、`concurrency=32`、时长 `900s`**。
+> **重要方法论披露（P0-01 / P0-05 / P0-06）**：
+> 1. **框架有效性**：表 3 三组原始 `manifest.json` 均标记 `benchmark_valid=false / comparison_scope=invalid`（因硬编码 `--unsafe-override` 与未记录数据集哈希）。
+> 2. **取消请求与截尾偏差**：发压目标时长为 `900s`，三组均触发 `grace_period_timeout=True`（实际统计时长 `940s / 930s / 930s`），存在 **`17 / 13 / 13` 条被取消的在途长请求**（取消率 `1.84% / 1.32% / 1.32%`）；客户端 `0.00%` 仅指 `Request Error Rate`，**不代表全部已发请求成功**，且完成请求上的尾延迟存在截尾偏差。
+> 3. **预热流量污染缓存计数**：五机每轮正式发压前均执行 **351 条预热请求**（输入 `39.44M / 39.55M / 39.37M` tokens），而采集脚本的 `t0→t1` 跨越预热+正式+收尾全流程，因此表 3/4 中的缓存命中率均属于**「全流程累计增量（含预热）」**，**不得直接用来归因正式发压窗口的 TTFT 收益**。
+> 4. **数值精度**：以下全部百分比均已按 133 项复算明细逐一校正至全精度四舍五入结果。
 
-### 表 3：我方 5 机环境（同机同卡 · `910B3` · `HDK 26.1.1`）三组全指标对比
+### 表 3：我方 5 机环境（同环境完整方案级 A/B 单次观察 · `910B3` · `HDK 26.1.1`）
 
-> ✅ **Exp 2 vs Exp 3 为严格单变量对照**：同机、同卡、同 `env.json`、同 `mmc-local-inprocess.conf`，唯一改动是开启 KV 亲和（配合 `Motor master` 修复版 Rust Render）。
-
-| 核心指标 | [Exp 1 · 原生 Docker 直拉](./configs/lab_5node_exp1_direct/)<br>（Standalone 400 GiB · 有 jemalloc） | [Exp 2 · Motor 纯池化](./configs/lab_5node_exp2_motor_lb/)<br>（`master` · `load_balance` · 384 GiB · 有 jemalloc） | [Exp 3 · Motor + KV 亲和](./configs/lab_5node_exp3_motor_kva/)<br>（`master` · **Rust Render** · 384 GiB · 有 jemalloc） | Exp 3 vs Exp 2（严格单变量） | Exp 3 vs Exp 1 |
+| 核心指标 | [Exp 1 · 原生直拉](./configs/lab_5node_exp1_direct/) | [Exp 2 · Motor LB 方案](./configs/lab_5node_exp2_motor_lb/) | [Exp 3 · Motor KV+Rust 完整方案](./configs/lab_5node_exp3_motor_kva/) | Exp 3 vs Exp 2（方案级单次观察） | Exp 3 vs Exp 1 |
 | :--- | ---: | ---: | ---: | ---: | ---: |
-| **完成请求数 / 报错率** | `908` / `0.00%` | `970` / `0.00%` | `969` / `0.00%` | `-0.1%` | `+6.7%` |
-| **请求吞吐 (req/s)** | `0.97` | `1.04` | `1.04` | `0.0%` | `+7.2%` |
-| **总 Token 吞吐 (tok/s)** | `74,764.06` | `82,905.87` | **`83,151.81`** | `+0.3%` | **`+11.2%`** |
-| **输出 Token 吞吐 (tok/s)** | `508.71` | **`606.29`** | `602.87` | `-0.6%` | **`+18.5%`** |
-| **单用户输出速率 (tok/s/user)** | `22.45` | **`27.21`** | `26.67` | `-2.0%` | `+18.8%` |
-| **单用户端到端速率 (tok/s/user)** | `16.86` | `19.46` | **`19.66`** | `+1.0%` | `+16.6%` |
+| **框架校验状态 (`benchmark_valid`)** | `false` (`invalid`) | `false` (`invalid`) | `false` (`invalid`) | 均含 `--unsafe-override` | 同左 |
+| **900s 时已发 / 已完成 / 在途** | `925` / `893` / `32` | `983` / `958` / `25` | `982` / `958` / `24` | 900s 完成数均为 `958` | — |
+| **最终完成 / 取消 (取消率) / 客户端报错** | `908` / `17 (1.84%)` / `0` | `970` / `13 (1.32%)` / `0` | `969` / `13 (1.32%)` / `0` | 完成 `-0.1%` | 完成 `+6.7%` |
+| **实际 profiling 统计时长（吞吐分母）** | `940.0s` (`grace_timeout`) | `930.0s` (`grace_timeout`) | `930.0s` (`grace_timeout`) | 同为 `930s` | `-10s` |
+| **正式完成输入 Token / 预热输入 Token** | `69.80M` / `39.44M` | `76.54M` / `39.55M` | `76.77M` / `39.37M` | `+0.3%` | `+10.0%` |
+| **请求吞吐 (req/s)** | `0.97` (`0.9660`) | `1.04` (`1.0430`) | `1.04` (`1.0419`) | **`-0.1%`** | **`+7.9%`** |
+| **总 Token 吞吐 (tok/s)** | `74,764.06` | `82,905.87` | **`83,151.81`** | `+0.3%` | `+11.2%` |
+| **输出 Token 吞吐 (tok/s)** | `508.71` | **`606.29`** | `602.87` | `-0.6%` | `+18.5%` |
+| **单用户输出 / 端到端速率 (tok/s/user)** | `22.45` / `16.86` | **`27.21`** / `19.46` | `26.67` / **`19.66`** | `-2.0%` / `+1.0%` | `+18.8%` / `+16.6%` |
 | **TTFT Avg (ms)** | `3,689.66` | `3,842.45` | **`3,561.39`** | **`-7.3%`** | **`-3.5%`** |
-| **TTFT Min (ms)** | `1,037.31` | **`762.86`** | `867.05` | `+13.7%` | `-16.4%` |
-| **TTFT P50 (ms)** | `3,173.75` | `3,302.95` | **`2,958.68`** | **`-10.4%`** | **`-6.8%`** |
-| **TTFT P75 (ms)** | `4,391.17` | `4,387.35` | **`4,216.88`** | `-3.9%` | `-4.0%` |
-| **TTFT P90 (ms)** | `6,158.28` | `5,836.04` | **`5,587.08`** | `-4.3%` | **`-9.3%`** |
-| **TTFT P95 (ms)** | **`7,278.69`** | `8,221.92` | `7,328.78` | **`-10.9%`** | `+0.7%` |
-| **TTFT P99 (ms)** | **`12,852.27`** | `15,010.57` | `16,026.28` | `+6.8%` | `+24.7%` |
-| **TTFT Max (ms)** | `19,628.37` | `18,383.45` | **`17,575.42`** | `-4.4%` | `-10.5%` |
-| **TTST Avg / P50 (ms)** | `76.05` / `71.23` | **`50.68`** / `54.52` | `62.97` / **`53.46`** | `+24.3%` / `-1.9%` | `-17.2%` / `-24.9%` |
-| **ITL Avg (ms)** | `46.14` | **`37.91`** | `38.55` | `+1.7%` | **`-16.4%`** |
-| **ITL P50 (ms)** | `46.16` | **`37.17`** | `38.09` | `+2.5%` | **`-17.5%`** |
-| **ITL P99 (ms)** | `72.06` | `66.83` | **`62.65`** | **`-6.3%`** | **`-13.1%`** |
-| **E2EL Avg (ms)** | `25,962.34` | `23,764.67` | **`23,688.54`** | `-0.3%` | **`-8.8%`** |
-| **E2EL P50 (ms)** | `14,135.91` | `12,659.07` | **`12,499.59`** | `-1.3%` | **`-11.6%`** |
-| **E2EL P99 (ms)** | `206,181.74` | `193,397.41` | **`174,830.02`** | **`-9.6%`** | **`-15.2%`** |
-| **Prefill 本地 HBM 命中率** | `15.04%` (`16.74M / 111.29M`) | `15.75%` (`18.56M / 117.86M`) | **`24.29%`** (`28.65M / 117.97M`) | **`+8.54 pp`** | **`+9.25 pp`** |
-| **Prefill MemCache 条件命中率** | `86.51%` (`81.80M / 94.56M`) | `86.65%` (`86.04M / 99.30M`) | `86.09%` (`76.89M / 89.32M`) | `-0.56 pp` | `-0.42 pp` |
-| **二级缓存综合覆盖率 (HBM+MMC)** | `88.54%` | `88.75%` | **`89.46%`** | **`+0.71 pp`** | **`+0.92 pp`** |
+| **TTFT Min / P50 / P75 (ms)** | `1,037` / `3,174` / `4,391` | **`763`** / `3,303` / `4,387` | `867` / **`2,959`** / **`4,217`** | P50 **`-10.4%`** | P50 `-6.8%` |
+| **TTFT P90 / P95 (ms)** | `6,158` / **`7,279`** | `5,836` / `8,222` | **`5,587`** / `7,329` | `-4.3%` / `-10.9%` | `-9.3%` / `+0.7%` |
+| **TTFT P99 / Max (ms)** | **`12,852`** / `19,628` | `15,011` / `18,383` | `16,026` / **`17,575`** | **P99 `+6.8%`（劣化）** | **P99 `+24.7%`（劣化）** |
+| **TTST Avg / P50 (ms)** | `76.05` / `71.23` | **`50.68`** / `54.52` | `62.97` / **`53.46`** | `+24.3%` / `-1.9%` | `-17.2%` / **`-25.0%`** |
+| **ITL Avg / P50 / P99 (ms)** | `46.14` / `46.16` / `72.06` | **`37.91`** / **`37.17`** / `66.83` | `38.55` / `38.09` / **`62.65`** | `+1.7%` / `+2.5%` / `-6.3%` | `-16.4%` / `-17.5%` / `-13.1%` |
+| **E2EL Avg / P50 / P99 (ms)** | `25,962` / `14,136` / `206,182` | `23,765` / `12,659` / `193,397` | **`23,689`** / **`12,500`** / **`174,830`** | `-0.3%` / `-1.3%` / `-9.6%` | `-8.8%` / `-11.6%` / `-15.2%` |
+| **全流程 HBM 命中率（含预热）** | `15.04%` (`16.74M / 111.29M`) | `15.75%` (`18.56M / 117.86M`) | `24.29%` (`28.65M / 117.97M`) | `+8.54 pp` | `+9.25 pp` |
+| **全流程 EXT 条件命中率（含预热）** | `86.51%` (`81.80M / 94.56M`) | `86.65%` (`86.04M / 99.30M`) | `86.09%` (`76.89M / 89.32M`) | `-0.56 pp` | **`-0.43 pp`** |
+| **全流程三级拆解：HBM / MMC 占全量 / 两级未命中** | `15.04%` / `73.50%` / `11.46%` | `15.75%` / `73.00%` / `11.25%` | `24.29%` / `65.18%` / `10.54%` | 综合覆盖 `+0.71 pp` (`89.46%`) | 综合覆盖 `+0.92 pp` |
+| **MetaService 注册容量 / `alloc_failures_total`** | `400.0 GiB` (4 段) / **`0 → 179`**（`batch: 0→27`） | `384.0 GiB` (32 段) / `0` | `384.0 GiB` (32 段) / `0` | 池注册差 `-4%` vs 直拉 | 注：直拉存在 179 次分配失败待查 |
+
+> **五机运行态差异补充（P0-03 / P1-05）**：除 11 项配置变更外，Exp 3 相对 Exp 2 运行态还新增了 `KV-Conductor`、Coordinator 从 `1/1` 变为 `2/2`（含 Rust Render）、且 Decode `engine-0 / engine-1` 物理落位在 `node-03` 与 `node-04` 间互换。另外，Exp 3 原始日志观测到两项待排查线索：① `vllm-kv-conductor-0` 第 15–16 行出现 `replay: bad seq len 0` 与正式窗口内 `kv_event apply_error ... parent block not found`；② Coordinator 尾段 26 条不重复调度日志中 17 条走 `kv_cache_affinity`、9 条回退 `load_balance`（部分 `repicked=True`），证明并非 100% 请求都走亲和路径。
 
 ---
 
-### 表 4：我方严格 4 机环境（同机同卡 · `910B3` · 官方 `3.2.0` 镜像）4 组复现全指标对比
+### 表 4：我方 4 机 `3.2.0` 旧复现组（同平台完整方案级单次观察 · `910B3`）
 
-> ✅ **Group C vs Group B 为严格单变量对照**（同 4 台 `910B3`、同 `3.2.0`、同 RBG、同控面放 Decode、同无 `jemalloc`、同独立压测机，唯一改动 = 开 KV 亲和 + PyRender）。  
-> ⚠️ **Group A 与 MultiDep 均含多变量差异**（Group A 混布 Prefill + 未开 Render + `lw=0.3`；MultiDep 换 `multi_deployment` + Decode 同机压测 + 有 `jemalloc` + 无 4K 兜底）。单变量补跑组（`Group C-Prefill`、`Group C-jemalloc`）完成后将直接并入本表！
+> ⚠️ **边界声明（P0-04 / P0-08 / P1-06）**：
+> - **Group C vs Group B** 有 17 个配置叶子字段变化及 `token-only` 路径差异，属于**同平台完整方案单次观察**，不直接归因单个子组件；
+> - **Group B vs MultiDep** 存在 **`20` 项 `user_config.json` + `11` 项 `env.json` 共 31 项配置差异**（见表 10）且压测机位置不同，MultiDep 数据不能归因于 `jemalloc`；
+> - Group B / MultiDep 的 `Already borrowed` 分母（`1,311 / 1,308`）明显大于完成请求数（`944 / 938`），差额（`367 / 370`）接近 351 条预热请求，尚未按 `request_id` 去重分离正式窗口。
 
-| 核心指标 | [Group A · 复现混布崩盘](./configs/lab_4node_320_groupA_mixed_crash/)<br>（控面混布 **Prefill** · 未开 Render · `lw=0.3`） | [Group C · 4 机实验二](./configs/lab_4node_320_groupC_isolated_exp2/)<br>（控面隔离 **Decode** · `load_balance` · 无 Render） | [Group B · 4 机实验三](./configs/lab_4node_320_groupB_isolated_exp3/)<br>（控面隔离 **Decode** · RBG · PyRender · 防排队） | [MultiDep + jemalloc · 纯 4 机实验三](./configs/lab_4node_320_multidep_jemalloc_exp3/)<br>（原版 `multi_deployment` · **Decode 同机压测** · 有 jemalloc） | Group B vs Group C（严格单变量） |
+| 核心指标 | [Group A](./configs/lab_4node_320_groupA_mixed_crash/)<br>（0 selector · 未配 Render · `lw=0.3`） | [Group C · LB 完整方案](./configs/lab_4node_320_groupC_isolated_exp2/)<br>（5 selector · 3 控面在 Decode） | [Group B · KV+PyRender 完整方案](./configs/lab_4node_320_groupB_isolated_exp3/)<br>（6 selector · 4 控面在 Decode） | [MultiDep · 多变量对照](./configs/lab_4node_320_multidep_jemalloc_exp3/)<br>（`multi_deployment` · Decode 同机压测 · 31 项配置差异） | Group B vs Group C（方案级单次观察） |
 | :--- | :---: | ---: | ---: | ---: | ---: |
-| **部署模式 / 压测机位置** | RBG / 独立压测机 | RBG / 独立压测机 | RBG / 独立压测机 | **`multi_deployment` / Decode 同机压测** | 同条件 |
-| **`jemalloc` / 4K 页兜底** | 无 / `4K=1` | 无 / `4K=1` | 无 / `4K=1` | **`libjemalloc.so.2 (maps=4)` / 无 4K 兜底** | 同条件 |
-| **完成请求数 / 报错率** | **预热阶段崩盘** | **`958`** / `0.00%` | `944` / `0.00%` | `938` / `0.00%` | `-1.5%` |
-| **CircuitBreaker 熔断 / 重启** | **熔断触发 + Decode 死锁重启** | `0` / `0` | `0` / `0` | `0` / `0` | 均 `0` |
-| **总 Token 吞吐 (tok/s)** | — | **`81,865.29`** | `80,026.51` | `79,375.53` | `-2.2%` |
-| **输出 Token 吞吐 (tok/s)** | — | **`603.48`** | `581.78` | `569.59` | `-3.6%` |
-| **单用户输出速率 (tok/s/user)** | — | `25.70` | `25.61` | **`26.18`** | `-0.4%` |
-| **单用户端到端速率 (tok/s/user)** | — | **`18.73`** | `18.46` | `17.89` | `-1.4%` |
-| **TTFT Avg (ms)** | — | **`3,695.38`** | `3,983.19` | `4,994.45` | **`+7.8%`** |
-| **TTFT Min (ms)** | — | `911.11` | `904.81` | **`825.43`** | `-0.7%` |
-| **TTFT P50 (ms)** | — | **`3,473.28`** | `3,587.77` | `3,835.98` | `+3.3%` |
-| **TTFT P75 (ms)** | — | **`4,333.58`** | `4,855.48` | `5,828.68` | `+12.0%` |
-| **TTFT P90 (ms)** | — | **`5,442.85`** | `6,444.96` | `9,753.07` | `+18.4%` |
-| **TTFT P95 (ms)** | — | **`6,290.97`** | `7,671.30` | `12,946.01` | `+21.9%` |
-| **TTFT P99 (ms)** | — | **`9,107.88`** | `10,909.05` | `19,657.23` | **`+19.8%`** |
-| **TTFT Max (ms)** | — | `20,179.79` | **`17,345.44`** | `25,831.74` | `-14.0%` |
-| **ITL Avg (ms)** | — | **`39.86`** | `40.21` | `40.77` | `+0.9%` |
-| **ITL P50 (ms)** | — | `40.07` | `40.15` | **`38.27`** | `+0.2%` |
-| **ITL P99 (ms)** | — | **`52.71`** | `62.92` | `86.03` | `+19.4%` |
-| **E2EL Avg / P50 / P99 (ms)** | — | **`24,493`** / **`12,896`** / `196,393` | `24,638` / `13,213` / `197,160` | `25,330` / `14,484` / **`189,304`** | `+0.6% / +2.5% / +0.4%` |
-| **Coordinator `dispatch_to_p` Avg / P50 / P99** | 飙升至 **`7,801.8 ms`** 熔断 | **`3.2 / 1.5 / 44.2 ms`** | `524.7 / 378.1 / 3,336.9 ms` | `533.7 / 376.3 / 3,651.7 ms` | **`+521.5 ms`** |
-| **Python Render `Already borrowed` 回退** | 未开 Render | 未开 Render | `326 / 1,311 (24.8%)` | `143 / 1,308 (10.9%)`（第 5m59s 波峰 4s 连抛 18 次） | — |
-| **Prefill 本地 HBM 命中率** | — | `14.45%` (`16.89M / 116.91M`) | **`17.21%`** (`19.81M / 115.12M`) | `16.64%` (`19.13M / 114.92M`) | **`+2.76 pp`** |
-| **Prefill MemCache 条件命中率** | — | `86.63%` (`86.65M / 100.02M`) | `86.46%` (`82.41M / 95.31M`) | `86.55%` (`82.91M / 95.79M`) | `-0.17 pp` |
-| **二级缓存综合覆盖率 (HBM+MMC)** | — | `88.56%` | **`88.79%`** | **`88.79%`** | `+0.23 pp` |
+| **完成请求数 / 客户端报错率** | 预热熔断中止 | **`958`** / `0.00%` | `944` / `0.00%` | `938` / `0.00%` | `-1.5%` |
+| **总 Token 吞吐 / 输出吞吐 (tok/s)** | — | **`81,865.29`** / **`603.48`** | `80,026.51` / `581.78` | `79,375.53` / `569.59` | `-2.2%` / `-3.6%` |
+| **单用户输出 / 端到端速率 (tok/s/user)** | — | `25.70` / **`18.73`** | `25.61` / `18.46` | **`26.18`** / `17.89` | `-0.4%` / `-1.4%` |
+| **TTFT Avg (ms)** | — | **`3,695.38`** | `3,983.19` | `4,994.45` | **`+7.8%` (`+287.81 ms`)** |
+| **TTFT Min / P50 / P75 (ms)** | — | `911` / **`3,473`** / **`4,334`** | `905` / `3,588` / `4,855` | **`825`** / `3,836` / `5,829` | P50 `+3.3%` / P75 `+12.0%` |
+| **TTFT P90 / P95 / P99 / Max (ms)** | — | **`5,443`** / **`6,291`** / **`9,108`** / `20,180` | `6,445` / `7,671` / `10,909` / **`17,345`** | `9,753` / `12,946` / `19,657` / `25,832` | P99 **`+19.8%`** |
+| **ITL Avg / P50 / P99 (ms)** | — | **`39.86`** / `40.07` / **`52.71`** | `40.21` / `40.15` / `62.92` | `40.77` / **`38.27`** / `86.03` | `+0.9%` / `+0.2%` / `+19.4%` |
+| **E2EL Avg / P50 / P99 (ms)** | — | **`24,493`** / **`12,896`** / `196,393` | `24,638` / `13,213` / `197,160` | `25,330` / `14,484` / **`189,304`** | `+0.6%` / `+2.5%` / `+0.4%` |
+| **`dispatch_to_p` Avg / P50 / P99** | 异常峰值 `7,801.8 ms` | **`3.2 / 1.5 / 44.2 ms`** | `524.7 / 378.1 / 3,336.9 ms` | `533.7 / 376.3 / 3,651.7 ms` | Avg **`+521.5 ms`** |
+| **Render `Already borrowed` 计数（未去重/含预热疑点）** | 未开 | 未开 | `326 / 1,311` (**`24.9%`**) | `143 / 1,308` (`10.9%`) | 分母口径待按 `request_id` 核实 |
+| **全流程 HBM / EXT / 综合（含预热）** | — | `14.45%` / `86.63%` / `88.56%` | `17.21%` / `86.46%` / `88.79%` | `16.64%` / `86.55%` / `88.79%` | HBM `+2.76 pp` / 综合 `+0.23 pp` |
 
 ---
 
-### 表 5A：客户 4 机环境（同机同卡 · `910B4` · `HDK 25.5.2`）AgentX 256K 900s 三组全指标对比
+### 表 5A：客户 A 环境 4 机实测（AgentX 256K，发压目标 900s，`c=32`）
 
-> **说明**：客户 Exp 2 / Exp 3 均在 4 台算力机上部署且未做 `node_selector` 隔离（控制面混布在 2 台 Prefill 上），且 Exp 2/3 相对 Exp 1 同时缺失 `jemalloc`（四机非共享盘未分发）。
+> 客户 A 环境未归档原始 `manifest.json` / `aiperf.log` 及完整 Pod 落位快照；归档 `env.json` 中 Exp 2/3 均无 `LD_PRELOAD`；Exp 1 缓存仅有 P0/P1 控制台独立百分比，缺 token 权重故不强行合并全局均值。
 
-| 核心指标 | [客户 Exp 1 · 原生 Docker 直拉](./configs/field_4node_exp1_direct/)<br>（Standalone 400 GiB · 有 jemalloc） | [客户 Exp 2 · Motor 纯池化](./configs/field_4node_exp2_motor_lb/)<br>（`3.2.0` RBG · `load_balance` · **4 机混布 Prefill** · 缺 jemalloc） | [客户 Exp 3 · Motor + KV 亲和](./configs/field_4node_exp3_motor_kva/)<br>（`3.2.0` RBG · `lw=0.3` · **4 机混布 Prefill** · 缺 jemalloc） | Exp 2 vs Exp 1 | Exp 3 vs Exp 2 | Exp 3 vs Exp 1 |
+| 核心指标 | [客户 A · Exp 1 直拉](./configs/field_4node_exp1_direct/) | [客户 A · Exp 2 Motor LB](./configs/field_4node_exp2_motor_lb/) | [客户 A · Exp 3 Motor KV](./configs/field_4node_exp3_motor_kva/) | Exp 2 vs Exp 1 | Exp 3 vs Exp 2 | Exp 3 vs Exp 1 |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| **完成请求数 / 报错率** | `882` / `0.00%` | **`890`** / `0.00%` | `879` / `0.00%` | `+0.9%` | `-1.2%` | `-0.3%` |
-| **总 Token 吞吐 (tok/s)** | `72,260.56` | **`73,050.22`** | `72,758.06` | **`+1.1%`** | `-0.4%` | `+0.7%` |
+| **完成请求数 / 客户端报错率** | `882` / `0.00%` | **`890`** / `0.00%` | `879` / `0.00%` | `+0.9%` | `-1.2%` | `-0.3%` |
+| **总 Token 吞吐 (tok/s)** | `72,260.56` | **`73,050.22`** | `72,758.06` | `+1.1%` | `-0.4%` | `+0.7%` |
 | **输出 Token 吞吐 (tok/s)** | **`497.92`** | `489.55` | `~491`（实时日志） | `-1.7%` | — | — |
-| **单用户输出速率 (tok/s/user)** | `21.07` | **`21.86`** | `~22`（P50 实时） | `+3.7%` | — | — |
-| **TTFT Avg (ms)** | **`4,126.80`** | `4,593.73` | `5,017.50` | **`+11.3%`** | `+9.2%` | **`+21.6%`** |
-| **TTFT Min (ms)** | **`887.30`** | `1,383.90` | `1,326.42` | `+56.0%` | `-4.2%` | `+49.5%` |
-| **TTFT P50 (ms)** | **`3,751.80`** | `3,949.38` | `4,364.02` | `+5.3%` | `+10.5%` | `+16.3%` |
-| **TTFT P75 / P90 / P95 (ms)** | — / **`5,946`** / — | — / `6,635` / — | `5,587` / `7,156` / `9,187` | P90 `+11.6%` | P90 `+7.9%` | P90 `+20.4%` |
-| **TTFT P99 (ms)** | **`11,479.86`** | `19,465.22` | `21,645.25` | **`+69.6%`** | `+11.2%` | **`+88.5%`** |
-| **TTFT Max (ms)** | **`16,623.13`** | `19,578.17` | `21,849.02` | `+17.8%` | `+11.6%` | `+31.4%` |
+| **TTFT Avg (ms)** | **`4,126.80`** | `4,593.73` | `5,017.50` | `+11.3%` | `+9.2%` | `+21.6%` |
+| **TTFT Min / P50 (ms)** | **`887`** / **`3,752`** | `1,384` / `3,949` | `1,326` / `4,364` | `+56.0%` / `+5.3%` | `-4.2%` / `+10.5%` | `+49.5%` / `+16.3%` |
+| **TTFT P75 / P90 / P95 (ms)** | — / **`5,946`** / — | — / `6,635` / — | `5,587` / `7,156` / `9,187` | P90 `+11.6%` | P90 `+7.9%` | P90 **`+20.3%`**（展示整数复算） |
+| **TTFT P99 / Max (ms)** | **`11,480`** / **`16,623`** | `19,465` / `19,578` | `21,645` / `21,849` | `+69.6%` / `+17.8%` | `+11.2%` / `+11.6%` | `+88.5%` / `+31.4%` |
 | **TTST Avg / P50 (ms)** | `69.14` / `74.85` | `63.46` / `66.58` | **`60.40`** / **`59.19`** | `-8.2%` / `-11.0%` | `-4.8%` / `-11.1%` | `-12.6%` / `-20.9%` |
-| **ITL Avg / P50 / P90 (ms)** | `48.51` / `48.32` / `56.49` | `48.12` / `46.66` / `54.79` | **`45.59`** / **`45.33`** / **`53.45`** | Avg `-0.8%` | Avg `-5.3%` | Avg `-6.0%` |
-| **ITL P99 (ms)** | `64.97` | `82.93` | **`63.03`** | **`+27.6%`** | **`-24.0%`** | `-3.0%` |
-| **E2EL Avg / P50 / P99 (ms)** | `27,562` / `15,083` / `211,847` | **`26,818`** / **`14,935`** / **`201,038`** | `26,981` / `15,180` / `208,994` | `-2.7% / -1.0% / -5.1%` | `+0.6% / +1.6% / +4.0%` | `-2.1% / +0.6% / -1.3%` |
-| **Prefill 本地 HBM 命中率** | `~13.6%`（P0 `13.9%` / P1 `13.2%`） | `14.44%`（`15.86M / 109.83M`） | **`20.65%`**（`22.52M / 109.03M`，P0 `17.4%` / P1 `24.0%`） | `+0.8 pp` | **`+6.21 pp` (+43.0%)** | **`+7.05 pp`** |
-| **Prefill MemCache 条件命中率** | `86.2%` / `86.7%` | **`86.72%`**（`81.49M / 93.97M`） | `85.76%`（`74.20M / 86.52M`，P0 `86.1%` / P1 `85.4%`） | `+0.5 pp` | `-0.96 pp` | `-0.5 pp` |
-| **二级缓存综合覆盖率 (HBM+MMC)** | `~88.2%` | `88.64%` | **`88.70%`** | `+0.5 pp` | `+0.06 pp` | `+0.5 pp` |
+| **ITL Avg / P50 / P90 / P99 (ms)** | `48.51` / `48.32` / `56.49` / `64.97` | `48.12` / `46.66` / `54.79` / `82.93` | **`45.59`** / **`45.33`** / **`53.45`** / **`63.03`** | Avg `-0.8%` / P99 `+27.6%` | Avg `-5.3%` / P99 `-24.0%` | Avg `-6.0%` / P99 `-3.0%` |
+| **E2EL Avg / P50 / P99 (ms)** | `27,562` / `15,083` / `211,847` | **`26,818`** / **`14,935`** / **`201,038`** | `26,981` / `15,180` / `208,994` | `-2.7%` / `-1.0%` / `-5.1%` | `+0.6%` / `+1.6%` / `+4.0%` | `-2.1%` / `+0.6%` / `-1.3%` |
+| **Prefill 本地 HBM 命中率** | P0 `13.9%` / P1 `13.2%`（缺权重） | `14.44%` (`15.86M / 109.83M`) | `20.65%` (`22.52M / 109.03M`; P0 `17.4%` / P1 `24.0%`) | — | `+6.21 pp` (`+43.0%`) | — |
+| **Prefill MemCache 条件命中率** | P0 `86.2%` / P1 `86.7%`（缺权重） | `86.72%` (`81.49M / 93.97M`) | `85.76%` (`74.20M / 86.52M`; P0 `86.1%` / P1 `85.4%`) | — | `-0.96 pp` | — |
+| **二级缓存综合覆盖率** | P0 独立 `88.12%` / P1 独立 `88.46%` | `88.64%` | `88.70%` | — | `+0.06 pp` | — |
 
-### 表 5B：附 · 客户早期 1 小时真实业务 Trace（`12,696` 条请求，AISBench）历史对照
+#### 脱敏现场沟通技术摘录（P0-16：公开仓库已撤下微信原图，仅保留可复核技术事实）
 
-| 实验组 | 总吞吐 (tok/s) | TTFT Avg (ms) | TTFT P50 (ms) | TTFT P90 (ms) | TTFT P99 (ms) | TPOT Avg (ms) | E2EL Avg (ms) | Prefill HBM 命中 | MemCache (EXT) 命中 |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- | :--- |
-| **原生 Docker 直拉 + Standalone MemCache** | `24,334.77` | **`2,903.8`** | **`2,560.0`** | **`4,159.8`** | **`9,218.2`** | **`25.7`** | **`14,193.9`** | P 日志 `26.5%` | P 日志 `37.2%` |
-| **Motor 早期 · 仅开池化（12-17）** | `24,219.90` | `4,757.2` | `2,763.4` | `5,302.9` | `71,270.9` | `29.3` | `17,235.4` | `/metrics` `19.42%`（P0 `26.8%` / P1 `24.0%`） | `/metrics` `73.44%`（P 日志 `37.1%`） |
-| **Motor 早期 · 池化 + KV 亲和（12-17）** | `24,262.10` | `4,731.3` | `2,763.1` | `5,162.9` | `70,313.9` | `28.2` | `16,796.4` | `/metrics` `25.64%`（P0 `29.6%` / P1 `31.0%`） | `/metrics` `72.94%`（P0 `31.9%` / P1 `36.4%`） |
-| **客户新版对照 · 单 MemCache（12-21）** | — | `5,500`（`5.5s`） | — | — | — | — | — | P0 `24.6%` / P1 `25.0%` | P0 `36.0%` / P1 `38.0%` |
-| **客户新版对照 · MemCache + KV 亲和（12-21）** | — | **`5,300`**（`5.3s`，`-3.6%`） | — | — | — | — | — | **P0 `35.2%` / P1 `39.3%`** | P0 `27.4%` / P1 `29.5%` |
-
-#### 微信群沟通原图实证（表 5A 命中率与四机非共享盘 `libjemalloc.so.2`）
-
-![客户实验一与实验三缓存命中率实证](./assets/wechat_01_hit_rate.jpg)
-
-![客户四机非共享盘与 libjemalloc 分发确认](./assets/wechat_03_nonshared_disk_jemalloc.png)
+> - **摘录 A（12-22 客户 A 环境控制台命中率实测）**：
+>   - 实验一：`P0 Prefix cache hit rate: 13.9%, External prefix cache hit rate: 86.2%`；`P1 Prefix cache hit rate: 13.2%, External prefix cache hit rate: 86.7%`。
+>   - 实验三（MemCache + KV 亲和）：`P0 Prefix cache hit rate: 17.4%, External prefix cache hit rate: 86.1%`；`P1 Prefix cache hit rate: 24.0%, External prefix cache hit rate: 85.4%`。
+> - **摘录 B（存储拓扑确认）**：客户 A 环境 4 台机器**无共享盘、各自独立本地盘**，若通过 `/root/.cache/libjemalloc.so.2` 启用 `LD_PRELOAD`，需分别拷贝至全部 4 台宿主机。
+> - **摘录 C（KV 亲和静态参数讨论共识）**：双方均观察到当前静态亲和参数对集群规模、硬件算力与业务波峰波谷敏感，缺乏自适应机制时在不同负载下易出现优化反变劣化。
 
 ---
 
-## 四、同实验跨环境观察表（表 6 / 7 / 8：先锚定底座差，不跨卡硬证）
+### 表 5B：附 · 客户 A 环境早期 1 小时业务 Trace（`12,696` 请求，AISBench）—— 严格拆分三类口径（P0-13）
 
-> ⚠️ **阅读前提**：以下三张跨环境表涉及 **`910B3 + HDK 26.1.1` vs `910B4 + HDK 25.5.2`** 的硬件与驱动差异，**仅用于横向记录各环境实测值与底座差，不作为单一变量的直接因果证明**。
+> ⚠️ **严禁与表 3/4/5A（AgentX 256K）跨数据集直比**：以下历史回放平均输入仅 `6,778` tokens（总输入约 `86.06M`），且历史 `/metrics` 的 EXT 总查询量约 `155M` 已明显超过总输入量（含 P+D 聚合或其他计数范围），同时 12-17 两组 `/metrics` HBM 均低于 P0/P1 控制台日志最小值，说明两者来自不同时间窗口或不同 DP 集合，必须严格分栏展示：
 
-### 表 6：实验一横向观察（原生 Docker 直拉 · 锚定 `910B4/25.5.2` vs `910B3/26.1.1` 纯底座差）
+| 历史实验组（1h 业务 Trace） | 客户端性能：吞吐 / TTFT Avg / P50 / P90 / P99 / TPOT / E2EL Avg | Prefill 控制台日志（节点口径） | Prometheus `/metrics`（含不同聚合口径，不可与日志直比） |
+| :--- | :--- | :--- | :--- |
+| **原生直拉 + Standalone** | `24,334.8 tok/s` · TTFT `2,904 / 2,560 / 4,160 / 9,218 ms` · TPOT `25.7 ms` · E2EL `14,194 ms` | HBM `26.5%` · EXT `37.2%` | 未归档 |
+| **Motor 早期 · LB（12-17）** | `24,219.9 tok/s` · TTFT `4,757 / 2,763 / 5,303 / 71,271 ms` · TPOT `29.3 ms` · E2EL `17,235 ms` | P0 HBM `26.8%` / P1 `24.0%` · EXT `37.1%` | 脚本 HBM `19.42%` · P+D 聚合 EXT `73.44%` |
+| **Motor 早期 · KV（12-17）** | `24,262.1 tok/s` · TTFT `4,731 / 2,763 / 5,163 / 70,314 ms` · TPOT `28.2 ms` · E2EL `16,796 ms` | P0 HBM `29.6%` / P1 `31.0%` · P0 EXT `31.9%` / P1 `36.4%` | 脚本 HBM **`25.65%`** · P+D 聚合 EXT `72.94%` |
+| **12-21 对照 · LB vs KV** | LB TTFT Avg `5,500 ms` vs KV **`5,300 ms` (`-3.6%`)** | LB：P0 `24.6%/36.0%`, P1 `25.0%/38.0%`<br>KV：P0 `35.2%/27.4%`, P1 `39.3%/29.5%` | 未归档 |
 
-| 核心指标 | [我方 · 实验一](./configs/lab_5node_exp1_direct/)<br>（`910B3` · `HDK 26.1.1`） | [客户 · 实验一](./configs/field_4node_exp1_direct/)<br>（`910B4` · `HDK 25.5.2`） | 客户 vs 我方（纯硬件/驱动底色差） |
+---
+
+## 四、跨环境相对变化总览（表 6 / 7：附直拉脚本 `--profiler-config` 差异声明）
+
+### 表 6：两套环境原生直拉基线的总体差异（P1-02：非纯硬件/驱动差）
+
+> ⚠️ **未排除变量声明**：逐行比对归档直拉脚本发现，**客户 A 环境 Prefill/Decode 模板额外配置了 `--profiler-config`（torch profiler）**，而我方直拉脚本已剔除该参数（虽未证实采样被实际触发，但已否定“参数完全一致”）。此外，两套环境还存在芯片（910B3 vs 910B4）、驱动（26.1.1 vs 25.5.2）、CPU/NUMA、RoCE、Proxy 实际宿主机（我方原始 Proxy 日志监听 `<P0_DATA_IP>:18020`，需核对宿主机映射）、直拉镜像 digest、以及模板模型路径后缀差异等多项未控因素，因此下表仅记录**两套直拉基线的总体差异**，不归因为纯硬件/驱动差。
+
+| 指标 | 我方直拉 Exp 1 | 客户 A 直拉 Exp 1 | 总体差异（客户 A vs 我方） |
 | :--- | ---: | ---: | ---: |
-| **完成请求数 / 报错率** | **`908`** / `0.00%` | `882` / `0.00%` | `-2.9%` |
-| **总 Token 吞吐 / 输出吞吐 (tok/s)** | **`74,764`** / **`508.7`** | `72,261` / `497.9` | `-3.3%` / `-2.1%` |
-| **TTFT Avg / P50 / P90 / P99 (ms)** | **`3,690`** / **`3,174`** / `6,158` / `12,852` | `4,127` / `3,752` / **`5,946`** / **`11,480`** | Avg **`+11.8%`** / P50 `+18.2%` |
-| **ITL Avg / P50 / P99 (ms)** | **`46.14`** / **`46.16`** / `72.06` | `48.51` / `48.32` / **`64.97`** | Avg **`+5.1%`** |
-| **E2EL Avg / P50 / P99 (ms)** | **`25,962`** / **`14,136`** / **`206,182`** | `27,562` / `15,083` / `211,847` | Avg `+6.2%` |
-| **Prefill HBM / MemCache / 综合** | `15.04%` / `86.51%` / `88.54%` | `~13.6%` / `86.2%~86.7%` / `~88.2%` | 基本持平 |
+| **完成请求数 / 总吞吐 / 输出吞吐** | `908` / `74,764` / `508.7` | `882` / `72,261` / `497.9` | `-2.9%` / `-3.3%` / `-2.1%` |
+| **TTFT Avg / P50 / P90 / P99 (ms)** | `3,690` / `3,174` / `6,158` / `12,852` | `4,127` / `3,752` / `5,946` / `11,480` | Avg `+11.8%` / P50 `+18.2%` / P99 `-10.7%` |
+| **ITL Avg / P50 / P99 (ms)** | `46.14` / `46.16` / `72.06` | `48.51` / `48.32` / `64.97` | Avg `+5.1%` / P99 `-9.8%` |
+| **E2EL Avg / P50 / P99 (ms)** | `25,962` / `14,136` / `206,182` | `27,562` / `15,083` / `211,847` | Avg `+6.2%` |
 
-### 表 7：实验二横向记录（纯 MemCache 池化 `load_balance` · 3 套环境并排记录，含多变量差异）
+### 表 7：跨环境相对各自直拉基线的变化率汇总（避免绝对值跨卡误读）
 
-> ⚠️ 本表三列之间同时存在版本（`master` vs `3.2.0`）、`jemalloc`（有 vs 无）、芯片/驱动（`910B3/26.1.1` vs `910B4/25.5.2`）与控制面落位多个差异，请结合各自**同机直拉基线相对增幅**参考，勿直接减绝对 ms。
-
-| 核心指标 | [我方 5 机 · Exp 2](./configs/lab_5node_exp2_motor_lb/)<br>（`910B3` · `master` · 独立 5 机 · 有 jemalloc） | [我方 4 机 · Group C](./configs/lab_4node_320_groupC_isolated_exp2/)<br>（`910B3` · `3.2.0` · 放 Decode · 无 jemalloc） | [客户 4 机 · Exp 2](./configs/field_4node_exp2_motor_lb/)<br>（`910B4` · `3.2.0` · 放 Prefill · 缺 jemalloc） |
-| :--- | ---: | ---: | ---: |
-| **完成请求数 / 总吞吐 (tok/s)** | `970` / `82,906`（较同机直拉 `+10.9%`） | `958` / `81,865`（较同机直拉 `+9.5%`） | `890` / `73,050`（较同机直拉 `+1.1%`） |
-| **TTFT Avg (ms)** | `3,842`（较同机直拉 `+4.1%`） | **`3,695`**（较同机直拉 `+0.1%`） | `4,594`（较同机直拉 **`+11.3%`**） |
-| **TTFT P50 / P90 / P99 (ms)** | `3,303` / `5,836` / `15,011` | `3,473` / **`5,443`** / **`9,108`**（较直拉 `-29.1%`） | `3,949` / `6,635` / `19,465`（较直拉 **`+69.6%`**） |
-| **ITL Avg / P50 / P99 (ms)** | **`37.91`** / **`37.17`** / `66.83` | `39.86` / `40.07` / **`52.71`** | `48.12` / `46.66` / `82.93`（较直拉 `+27.6%`） |
-| **E2EL Avg / P50 / P99 (ms)** | `23,765` / `12,659` / `193,397` | `24,493` / `12,896` / `196,393` | `26,818` / `14,935` / `201,038` |
-| **Prefill HBM / MemCache / 综合** | `15.75%` / `86.65%` / `88.75%` | `14.45%` / `86.63%` / `88.56%` | `14.44%` / `86.72%` / `88.64%` |
-
-### 表 8：实验三横向记录（MemCache + KV 亲和 · 4 组并排记录，含多变量差异）
-
-| 核心指标 | [我方 5 机 · Exp 3](./configs/lab_5node_exp3_motor_kva/)<br>（`910B3` · `master` · **Rust Render** · 独立 5 机） | [我方 4 机 · Group B](./configs/lab_4node_320_groupB_isolated_exp3/)<br>（`910B3` · `3.2.0` · 放 Decode · PyRender · 独立压测） | [我方纯 4 机 · MultiDep](./configs/lab_4node_320_multidep_jemalloc_exp3/)<br>（`910B3` · `3.2.0` · **Decode 同机压测** · 有 jemalloc） | [客户 4 机 · Exp 3](./configs/field_4node_exp3_motor_kva/)<br>（`910B4` · `3.2.0` · 放 Prefill · `lw=0.3`） |
-| :--- | ---: | ---: | ---: | ---: |
-| **完成请求数 / 总吞吐 (tok/s)** | **`969`** / **`83,152`** | `944` / `80,027` | `938` / `79,376` | `879` / `72,758` |
-| **TTFT Avg (ms)** | **`3,561`**（较直拉 `-3.5%`） | `3,983`（较直拉 `+8.0%`） | `4,994` | `5,018`（较同机直拉 `+21.6%`） |
-| **TTFT P50 / P90 / P99 (ms)** | **`2,959`** / **`5,587`** / `16,026` | `3,588` / `6,445` / **`10,909`** | `3,836` / `9,753` / `19,657` | `4,364` / `7,156` / `21,645` |
-| **ITL Avg / P50 / P99 (ms)** | **`38.55`** / **`38.09`** / **`62.65`** | `40.21` / `40.15` / `62.92` | `40.77` / `38.27` / `86.03` | `45.59` / `45.33` / `63.03` |
-| **Prefill HBM / MemCache / 综合** | **`24.29%`** / `86.09%` / **`89.46%`** | `17.21%` / `86.46%` / `88.79%` | `16.64%` / `86.55%` / `88.79%` | `20.65%` / `85.76%` / `88.70%` |
+| 实验组 | 相对各自直拉的总吞吐变化 | 相对各自直拉的 TTFT Avg 变化 | 相对各自直拉的 TTFT P99 变化 | 相对各自直拉的 ITL P99 变化 | 备注（混杂因素） |
+| :--- | ---: | ---: | ---: | ---: | :--- |
+| **我方 5 机 · Exp 2 (LB)** | `+10.9%` | `+4.1%` | `+16.8%` | `-7.3%` | 派生镜像、独立第 5 机、有 `jemalloc` |
+| **我方 5 机 · Exp 3 (KV+Rust)** | `+11.2%` | `-3.5%` | **`+24.7%`** | `-13.1%` | 同上 + Rust Render + 11 配置差 |
+| **我方 4 机 · Group C (LB, 控面 Decode)** | `+9.5%` | **`+0.2%`**（复算 `+0.155%`） | `-29.1%` | `-26.9%` | 官方 `3.2.0`、无 `jemalloc`、`4K=1` |
+| **我方 4 机 · Group B (KV+PyRender)** | `+7.0%` | `+8.0%` | `-15.1%` | `-12.7%` | 同上 + 17 配置差 |
+| **客户 A 4 机 · Exp 2 (LB, 无 selector)** | `+1.1%` | `+11.3%` | `+69.6%` | `+27.6%` | 无 selector 混布 + 归档无 `jemalloc` |
+| **客户 A 4 机 · Exp 3 (KV, 无 selector)** | `+0.7%` | `+21.6%` | `+88.5%` | `-3.0%` | 同上 + `lw=0.3` + 未显式开 Render |
 
 ---
 
-## 五、4 机控制面放 Prefill vs 放 Decode：当前已观测事实、间接线索与正在补跑的单变量实验（表 9 / 10）
+## 五、正在补跑的 4 机严格单变量实验（Run 1 / 2 / 3）设计与验收表（表 8 / 9）
 
-> **严守科学严谨性**：绝不用客户 `910B4` 去直接对比我方 `910B3` 来宣称“已单变量证明”。下面将**同机同卡已观测事实**与**正在紧急补跑的严格单变量实验**严格分开列出。
+> 针对此前缺失的两个核心单变量证明（**① 4 机控制面放 Prefill vs 放 Decode 的纯差值**、**② 引擎启用 `libjemalloc.so.2` 的纯差值**），我方正在同一套 4 台空载 `910B3`（独立第 5 机压测、统一 `deployer_320` `multi_deployment`、统一官方 `3.2.0` 不可变 `imageID = sha256:b77ce11d...`、统一冷启动清页缓存与预热流程）上执行三组严格单变量补测。
 
-### 表 9：我方同一套 4 台 `910B3` 集群内部 —— 控制面放 Prefill vs 放 Decode 对照（待补跑 1 组严格单变量）
+### 表 8：Run 1 / 2 / 3 严格单变量控制矩阵（仅允许两组局部因果对比）
 
-| 实验场景（全在同 4 台 `910B3` · `HDK 26.1.1` · `3.2.0` 镜像） | 控制面放 **Prefill 机** | 控制面放 **Decode 机** | 是否严格单变量？ |
-| :--- | :--- | :--- | :---: |
-| **实验二（纯池化 `load_balance`，无 Render 干扰）** | **`Group C-Prefill`：🔄 正在紧急补跑（900s）**<br>（与 Group C 100% 同配置，**唯一改动 = 5 个 `*_node_selector` 指向 Prefill**） | **Group C（已测）**：<br>吞吐 `81,865 tok/s` · TTFT Avg **`3,695 ms`** / P50 `3,473 ms` / P99 **`9,108 ms`** · ITL `39.86 ms` | **待 `Group C-Prefill` 跑完即成 100% 严格单变量铁证** |
-| **实验三（KV 亲和）** | **Group A（已测）**：<br>**预热即熔断崩盘**（`dispatch_to_p` 飙至 `7,801.8 ms` → Prefill 熔断 → Decode 死锁重启） | **Group B（已测）**：<br>**0 报错稳跑** · 吞吐 `80,027 tok/s` · TTFT Avg `3,983 ms` / P99 `10,909 ms` · `dispatch_to_p 524.7 ms` | **⚠️ 多变量对比**（Group A 同时未开 Render 且 `lw=0.3`，故仅证明“混布+关 Render 必崩”，尚不能拆出纯 PD 落位差值） |
+| 控制项 | Run 1 (`sv1_ctrl_on_prefill`) | Run 2 (`sv2_ctrl_on_decode`) | Run 3 (`sv3_ctrl_on_decode_jemalloc`) |
+| :--- | :---: | :---: | :---: |
+| **物理算力机（P 固定 2 台 / D 固定 2 台）** | 固定同 4 台 `910B3` | 固定同 4 台 `910B3` | 固定同 4 台 `910B3` |
+| **镜像 `imageID` / Deployer / 模式 / `dshm_size`** | `sha256:b77ce11d...` / `deployer_320` / `multi_deployment` / `512Gi` | 100% 相同 | 100% 相同 |
+| **Prefill / Decode 调度 / Render / KV 事件** | `load_balance` / 关闭 / 关闭 | 100% 相同 | 100% 相同 |
+| **可移动的 3 个控制面 selector**（`controller / coordinator / kv_pool`） | **Prefill 节点**（`controller+coordinator` 落 P1，`kv_pool` 落 P0） | **Decode 节点**（`controller+coordinator` 落 D1，`kv_pool` 落 D0） | **Decode 节点**（与 Run 2 相同） |
+| **引擎 `LD_PRELOAD`（P+D 联合启用）** | 关闭（已逐 PID 实测 `jemalloc=0`） | 关闭（逐 PID 核验 `jemalloc=0`） | **开启 `/root/.cache/libjemalloc.so.2`**（逐 PID 核验） |
+| **`MF_HYBM_ENABLE_4K_PAGE` / `dram.size` / 压测机** | `1` / `12GB` / 独立第 5 机 | 100% 相同 | 100% 相同 |
 
-### 表 10：同机单变量补跑完成前的间接线索（为什么理论上 4 机放 Decode 优于放 Prefill）
+> **因果解读边界**：
+> - `Run 2 − Run 1`：仅回答 **LB、无 Render、无 `jemalloc` 条件下**，3 个控制面 Pod 整体从 Prefill 迁往 Decode 的纯影响（不可直接外推至开 KV 亲和+Render 场景，后续如需验证交互效应将补跑 `Run 4/5`）；
+> - `Run 3 − Run 2`：仅回答 **LB、控面放 Decode 条件下**，P+D 联合启用 `libjemalloc.so.2` 的纯影响；
+> - 另已增加每 30 秒后台时间序列采样（记录 `T0/T1/T2/T3` 缓存增量与双 Prefill `Running/Waiting` 队列），单轮完成后视窗口补独立重复以评估波动。
 
-1. **Prefill 与 Decode 的 Host CPU 敏感度差异**：Prefill（`DP2×TP8`）处理 `64K–185K` 长输入，除 NPU 算力外还要扛高频分词、块哈希、MemCache 元数据查询及 `206 GiB` Engram 主机内存带宽；而 Decode（`DP8×TP2`）在 `c=32` 下每 DP 平均仅 `2.7` 条请求（不到 20% 容量）且跑在 `FULL_DECODE_ONLY` NPU 图模式下，Host CPU 远比 Prefill 宽裕。
-2. **跨环境间接线索（不可直接跨卡比绝对值）**：客户同机（`910B4`）下，控面混布 Prefill 的 Exp 2 相对其同机直拉 Exp 1，TTFT Avg 慢 `+11.3%`、TTFT P99 暴涨 `+69.6%`（`11.48s → 19.47s`）；而我方同机（`910B3`）下，控面放 Decode 的 Group C 相对我方直拉 Exp 1，TTFT Avg 仅 `+0.1%`、TTFT P99 反而降 `-29.1%`（`12.85s → 9.11s`）。——但因为客户 Exp 2 同时还缺 `jemalloc`，**最终定论仍以表 9 正在补跑的同机单变量 `Group C-Prefill` 为准**。
+### 表 9：Run 1 / 2 / 3 实测验收回填表（Run 1 进行中，完成后回填）
 
----
-
-## 六、核心变量拆解矩阵：Render 四态、KV 亲和门票账、`jemalloc` 与客户进度核查（表 11 / 12 / 13 / 14）
-
-### 表 11：`libjemalloc.so.2` 开 vs 关对照（⚠️ 已有对比混杂多变量，正在同机补跑严格单变量）
-
-| 对比组（均为我方 `910B3` `3.2.0` 4 机） | `jemalloc` | 其余是否一致？ | Decode ITL P50 | TTFT Avg / P99 | 说明 |
-| :--- | :---: | :--- | ---: | ---: | :--- |
-| **Group B（已测）** | ❌ 无 | RBG · 独立压测机 · `4K=1` · KV 亲和 | `40.15 ms` | `3,983 / 10,909 ms` | 无 jemalloc |
-| **MultiDep（已测）** | ✅ **`maps=4`** | **⚠️ 变了 3 个额外变量**：`multi_deployment` + **Decode 同机压测** + 无 `4K=1` | **`38.27 ms`** (`-4.7%`) | `4,994 / 19,657 ms` | ITL P50 改善但 TTFT 被同机压测污染，**不能直接算 `jemalloc` 对 TTFT 的纯影响** |
-| **Group C（已测） vs `Group C-jemalloc`（🔄 紧急补跑中）** | ❌ 无 vs ✅ **有** | **✅ 100% 锁死其余所有参数**（同 4 台 `910B3`、同 RBG、同 `load_balance`、同控面放 Decode、同独立压测机） | `40.07 ms` vs **待回填** | `3,695 / 9,108 ms` vs **待回填** | **跑完即成 `jemalloc` 对 TTFT & ITL 纯收益的 100% 单变量铁证** |
-
-### 表 12：Render 架构四态对比（✅ 已在同集群真机实锤）
-
-| Render 形态 | 所属版本与部署方式 | `dispatch_to_p` 实测开销 | 高并发异常 / 报错 | 最终 TTFT 表现 |
-| :--- | :--- | ---: | :--- | :--- |
-| **① 关 Render + 4 机混布**（Group A） | `3.2.0` RBG 未配 `render_config` | 飙升至 **`7,801.8 ms`** | `httpx` 超时 → `CircuitBreaker` 熔断 → Decode 死锁 | **预热即崩盘** |
-| **② `3.2.0` 旧版 Rust Render** | 新版 RBG + `3.2.0` 镜像省略 `backend` | —（请求直接拒收） | `vllm-rs` 将缺省采样参数序列化为 `null` → **`100% 返 HTTP 400`** | **完全不可用** |
-| **③ `3.2.0` Python Render**（Group B） | `3.2.0` (`backend: "python"`) | Avg **`524.7 ms`** / P99 **`3,337 ms`** | 共享 HF `tokenizers` 抛 **`RuntimeError: Already borrowed`**（`326 / 1,311 = 24.8%`） | Group B `3,983 ms`（严格单变量慢于 Group C **`+288 ms`**） |
-| **④ 修复版 Rust Render**（5 机 Exp 3） | `MindIE-Motor master`（`>= 3.3.0` 路线） | 仅 **`~67 ms`** | **`0` 次 `Already borrowed`，`0` 报错** | **`3,561 ms`**（严格单变量快于 Exp 2 **`-281 ms (-7.3%)`**） |
-
-### 表 13：KV 亲和「收益 vs 门票」算账 + 为何 HBM 涨 `+8.54 pp` 而 MemCache 条件命中率不降
-
-$$\text{最终 TTFT 净变化} = \text{开启亲和新增的 Render / 调度 / 排队成本（门票）} - \text{多命中 HBM 省下的 MemCache 读取与重算耗时（收益）}$$
-
-- **5 机 `master` Exp 3（严格单变量）**：省下 `~350 ms` − Rust Render 门票 `~67 ms` = **净赚 `-281 ms`（TTFT Avg `3,842 → 3,561 ms`，P50 `-10.4%`）**。
-- **4 机 `3.2.0` Group B（严格单变量）**：省下 `~230 ms` − Python Render 门票 `525 ms` = **净亏 `+288 ms`（TTFT Avg `3,695 → 3,983 ms`）**。
-- **为何 HBM 涨 `+8.54 pp` 而 MemCache 条件命中率几乎不变（`86.65% → 86.09%`）**：`External prefix cache hit rate` 分母是「**HBM 没命中后**才去查池的 token」。Exp 3 的查池总量从 `99.30M` 明显降至 `89.32M`（**绝对查池 RDMA 搬运量减少 `-10.0%`**），只是分母同比例缩小所以条件比率仍维持 `~86%`，综合二级缓存覆盖率从 `88.75%` 实打实涨至 **`89.46%`**。
-
-![KV 亲和静态参数敏感性与自适应演进共识](./assets/wechat_02_kv_affinity_discussion.png)
-
-### 表 14：客户侧已做对的 5 项 vs 尚未闭环的 5 项核查清单
-
-| 分类 | 序号 | 核查项 | 状态与实证依据 |
-| :--- | :-: | :--- | :--- |
-| **客户已做对（5 项）** | 1 | **P/D 引擎与模型参数与直拉对齐** | `DP2×TP8 / DP8×TP2`、`enable_dsa_cp`、`dspark`、`engram`、`dshm_size=512Gi` 均已配齐 |
-| | 2 | **4 机 6×`node_selector` 控制面隔离已落地** | 最新 8 个 Pod 分布证实：2 个 Prefill 独占 2 机，4 个控制面 Pod 全落到 2 台 Decode 机 |
-| | 3 | **切回 `3.2.0` 原版 Deployer + `multi_deployment` 并补全 `render_config.launch_args`** | 解决 `rbg` 不兼容与 `Unknown quantization method: ascend`，并改用 `lw=1.5` |
-| | 4 | **避开 `VLLM_USE_V2_MODEL_RUNNER=1` 冲突** | 保持 `VLLM_USE_V2_MODEL_RUNNER=0`，保住 `enable_dsa_cp` |
-| | 5 | **旧混布态基线与命中率已完整落盘** | 跑完 256K 900s Exp 1/2/3 三组对照，实证 MemCache `85.8%~86.7%` 与 KV 亲和 `HBM 20.65%` |
-| **尚未闭环（5 项）** | 1 | **新版 `multi_deployment` 的 `mmc-local-inprocess.conf` 未验真** | 易残留默认 `device_sdma`/`0GB`，或把单 Worker 填成 `50GB/100GB` 引发 8 倍内存放大 |
-| | 2 | **隔离后的新集群尚未跑通 `HTTP 200` 与 900s 复测** | 隔离版 Exp 2 至今未出过正式 900s 成绩 |
-| | 3 | **4 机 `/root/.cache/libjemalloc.so.2` 尚未用 `/proc/<pid>/maps` 实装验真** | 四机非共享盘，需逐机确认同 SHA-256 且 4 个引擎进程均已加载 |
-| | 4 | **`3.2.0` 路线未定（隔离 Exp 2 vs 升版 `>= 3.3.0` 开 Rust Render Exp 3）** | 在 `3.2.0` 上 `load_balance` 快于 PyRender Exp 3；要拿亲和净加速需升级 `>= 3.3.0` |
-| | 5 | **驱动底座 (`25.5.2`) 与压测并发 (`c=32`) 未拉满** | 驱动比我方低一版，且 `c=32` 仅用到 Decode `20%` 容量 |
+| 验收指标 | Run 1 (`sv1_ctrl_on_prefill`) | Run 2 (`sv2_ctrl_on_decode`) | Run 3 (`sv3_ctrl_on_decode_jemalloc`) |
+| :--- | :---: | :---: | :---: |
+| **全容器不可变 `imageID` 一致性** | ✅ `sha256:b77ce11d...`（7/7 一致） | 待测 | 待测 |
+| **全量引擎 Worker `jemalloc` `/proc/$pid/maps`** | ✅ `0 / (14+14+11+11)`（待再核） | 待测 | 待测 |
+| **`benchmark_valid` / 配置 Diff 校验** | 待回填（Diff 已验仅 3 selector） | 待测 | 待测 |
+| **正式完成 / 取消 / 报错 / 实际 profiling 时长** | 🔄 运行中 | 待测 | 待测 |
+| **输入 / 输出 Token & 总吞吐 / 输出吞吐** | 🔄 运行中 | 待测 | 待测 |
+| **TTFT Avg / P50 / P95 / P99 (ms)** | 🔄 运行中 | 待测 | 待测 |
+| **ITL Avg / P50 / P99 & TTST P99 (ms)** | 🔄 运行中 | 待测 | 待测 |
+| **正式窗口（`T1→T2`，剔除预热）HBM / EXT** | 🔄 30s 采样中 | 待测 | 待测 |
+| **`dispatch_to_p` Avg / P99 & 双 DP 队列均衡度** | 🔄 30s 采样中 | 待测 | 待测 |
 
 ---
 
-## 七、客户侧其他支撑接手后「MemCache 初始化起不来 + core dump 为空」日志法医复盘
+## 六、机制观察与未消融边界：Group B vs MultiDep、Render 兼容性、残差分解与竞争假说（表 10 / 11 / 12）
 
-> 对应逐字还原配置目录：[`configs/field_other_support_decode_oom_50gb/`](./configs/field_other_support_decode_oom_50gb/)。
+### 表 10：Group B vs MultiDep 完整 31 项配置差异（P0-08：不得归功于 `jemalloc`）
 
-### 7.1 纠正三个常见误判（基于 2,162 行 Decode 失败日志逐行实证）
+| 差异类别 | 变化叶子项数 | 关键差异明细（Group B → MultiDep） |
+| :--- | :-: | :--- |
+| **`user_config.json`** | **20 项** | `deploy_mode` (`rbg → multi_deployment`)、`rbg_config` 7 项移除、`dshm_size` (`∅ → 512Gi`)、Render 从 `backend=python + endpoint` 改为 `launch_args`（新增 `renderer_num_workers=4`、`hf_overrides.quantization_config=null` 等 8 项） |
+| **`env.json`** | **11 项** | P+D 同时变更：`LD_PRELOAD`、`MF_HYBM_ENABLE_4K_PAGE` (`1 → ∅`)、`VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS` (`∅ → 30000`)、`HCCL_EXEC_TIMEOUT` (`∅ → 204`)；Prefill 新增 `TASK_QUEUE_ENABLE=1`；**Decode 新增 `OMP_PROC_BIND="false"`、`OMP_NUM_THREADS=10`** |
+| **压测机与拓扑** | 1 项 | 独立压测机 → Decode 机同机压测 |
 
-| 常见猜测 | 原始日志逐行实证 | 判定 |
-| :--- | :--- | :---: |
-| 猜测 A：只有 Prefill 占 206 GiB Engram，Decode 内存宽裕 | **L582–L600 实锤**：故障 Pod 就是 **Decode Pod**（`kv_role='kv_consumer'`, `DP=8, TP=2`, 单机 8 Worker），且 Decode **同样注册了 `206 GiB` Engram 锁页主机内存** | ❌ 已纠正 |
-| 猜测 B：是不是 `mmc-local-inprocess.conf` 忘了改 `device_sdma` 或 `0GB` | **L1081–L1090 实锤**：`protocol = device_rdma` 配置正确，且 `ConfigStore (:50089)`、`smem_init`、`hybm_init`、`OpenDevice(rankId=8..15)` **全部成功** | ❌ 已纠正 |
-| 猜测 C：是不是触发了 `halMemAlloc ret:6` 抛 Python 异常或 `WaitQpReady` 段错误 | 全篇 2,162 行日志 **0 条 `HYBM ERROR`**、**0 条 `AssertionError`**、**0 条 `Segfault`** | ❌ 已纠正 |
+> **结论**：`OMP_NUM_THREADS=10`、`OMP_PROC_BIND=false` 本身即可直接影响 Decode CPU 调度与 ITL，因此 MultiDep 相比 Group B 的 `ITL P50` 下降（`40.15 → 38.27 ms`）**不能归因于 `jemalloc`**，需以表 9 的单变量 `Run 3 − Run 2` 为准。
 
-### 7.2 精确死亡时间线与头号嫌疑（待宿主机 `dmesg` 一锤定音）
+### 表 11：兼容性故障 vs 稳态运行记录拆分（P0-10 / P2-02：不把故障与性能混排名）
 
-| 日志行号 / 时间 | 关键原始事实 | 工程含义 |
-| :--- | :--- | :--- |
-| **L28–L34** | `Found ulimit of 1024 and failed to automatically increase` | 额外隐患 1：`ulimit -n` 仅 `1024`（直拉 Docker 显式给了 `65536`） |
-| **L582–L600** | Decode 注册 `51.50 GiB × 2 layers × 2 TP = 206 GiB` Engram host memory | Decode 与 Prefill 一样先吃掉 `206 GiB` 主机内存 |
-| **L609** | 加载 `727.68 GiB` 模型权重前打印 **`Available RAM: 661.41 GiB`** | 可用内存余量已亮红灯 |
-| **L941–L943** | `HCCL_INTRA_ROCE_ENABLE=(unset)` → `roce_mode=false` | 额外隐患 2：A2 集群漏配 `HCCL_INTRA_ROCE_ENABLE=1` |
-| **L1081–L1090** | `protocol = device_rdma`、**`dram.size = 50GB`**、`best_effort = true`、`OpenDevice` 全成功 | InProcess 模式下 8 Worker 各自锁 `50GB` = **单机强锁 `400 GiB` DRAM** |
-| **08:25:00.518 → 08:25:01** | **第 1 波**：`DP4` & `DP7` 刚进入 `AllocDramMem(50GB)` → `pid=6135` & `pid=6134` 静默死亡（`exit code: None`） | 零报错、零 traceback、零 Segfault |
-| **08:25:01.239 → 08:25:04** | **第 2 波**：`DP6` & `DP5` 刚进入 `AllocDramMem(50GB)` → `pid=6164` & `pid=6171` 静默死亡（`exit code: None`） | 头号嫌疑：内核/cgroup **OOM Killer 发 `SIGKILL(9)`**（被 `SIGKILL` 杀死的进程不打印任何日志、也绝不生成 core dump） |
+| 观察场景 | 事件类型 | 关键事实（严禁过度外推） |
+| :--- | :---: | :--- |
+| **官方 `3.2.0` + 新版 RBG 省略 `backend`（默认 Rust Render）** | **兼容性故障** | `vllm-rs` 将缺省采样字段序列化为 `null`，发往 `vllm 0.30.0` 100% 返 `HTTP 400`。 |
+| **三份字节完全一致的 `user_config.json`（SHA-256 `b32dd6f3...`）出现三种截然不同结果** | **运行时环境敏感性证据** | 客户 A Exp 3（879 请求客户端 0 报错稳跑）、我方 Group A（预热熔断重启，异常峰值 `dispatch_to_p=7,801.8 ms`）、我方五机 Exp 3（含 Rust Render 日志，TTFT Avg `3,561 ms`）使用**字节完全相同的 `user_config.json`**。且五机 Exp 3 Coordinator 日志第 6 行显示因 Decode 开启 `recompute_scheduler` 已自动关闭 `PD hybrid fallback`。因此**撤回“混布+关 Render 必崩”表述**，仅记录 Group A 出现过一次预热熔断与重启，具体触发边界与保护逻辑差异尚未隔离。 |
 
-### 7.3 离线无外网、无 GDB 环境 1 分钟 3 条验证命令
+### 表 12：TTFT 差值与 `dispatch_to_p` 残差客观分解（P0-09 / P1-03 / P1-05）
 
+| 对比组 | 观察到的 $\Delta\text{TTFT}$ | 观察到的 $\Delta\text{Dispatch}$ | 未解释剩余项 ($\Delta\text{TTFT} - \Delta\text{Dispatch}$) | 说明（严禁循环归因） |
+| :--- | ---: | ---: | ---: | :--- |
+| **四机 Group B − Group C** | **`+287.81 ms`** | **`+521.50 ms`** | **`−233.69 ms`** | 剩余项混杂分词位置变化、Prefill 排队/计算、缓存读取、PD 传输、Decode 首步与请求样本差异，且两项计时尚未逐 `request_id` 对齐。 |
+| **五机 Exp 3 − Exp 2** | **`−281.06 ms`** | 缺同口径完整 `dispatch` 基线 | **暂不可分解** | 此前引用的 `~67 ms` 缺少计时起止点、样本数与原始日志统计，不直接与完整 dispatch 相减。 |
+
+- **缓存层级变化（P1-03 精确措辞）**：五机 Exp 2 → Exp 3（全流程含预热），HBM 命中 Token 由 `18.559M` 增至 `28.651M`（`+10.092M`），**EXT 查询 Token 减少 `10.1%`（精确 `-10.05%`，`99.299M → 89.316M`），EXT 命中 Token 减少 `10.64%`（`86.040M → 76.888M`）**，两级均未命中 Token 减少 `6.26%`（`13.258M → 12.428M`）。因存在本机 DRAM 命中、块对齐与预取等因素，**查询 Token 减少不等价于跨机 RDMA 传输字节等比例下降**。
+- **尚未排除的 5 项竞争解释（P1-05）**：除 Render 耗时外，仍需后续排查 ① ZMQ 事件与 `kv-conductor` 索引不一致（已在五机 Exp 3 观测到 `parent block not found`）；② 非 100% 请求命中亲和路由（尾段样本 `17/26`）；③ 仅 2 个 Prefill DP 下的瞬时排队热点倾斜；④ `token-only` 执行路径改变；⑤ 闭环 Agent 压测下两轮实际请求组合不同（`76.54M` vs `76.77M`）。
+
+---
+
+## 七、客户 A 环境其他支撑接手后「MemCache 初始化失败」日志复盘与多假设故障树
+
+> 对应纯观察还原目录：[`configs/field_other_support_decode_oom_50gb/`](./configs/field_other_support_decode_oom_50gb/)。**透明声明**：仓库未公开 2,162 行原始失败日志全文，第三方暂无法直接复核原始行号。
+
+### 7.1 客观观察事实（与分析推断严格分离）
+1. 故障发生在 **Decode Pod**（`kv_role=kv_consumer`, `DP=8, TP=2`, 单机 8 Worker），L582–L600 打印 Engram 注册了 `206 GiB` 主机内存；
+2. L1081–L1090 显示 `protocol = device_rdma`、`dram.size = 50GB`（`best_effort = true`，单机 8 Worker 申请上限 `400 GiB`，但尚无证据证明 8 个 Worker 全部完成了 50 GiB 锁页分配），且 `ConfigStore (:50089)`、`smem_init`、`hybm_init`、`OpenDevice` 均通过；
+3. L609（加载权重前快照）打印 `Checkpoint size: 727.68 GiB. Available RAM: 661.41 GiB`——**注**：`661.41 GiB` 仅是权重加载前的瞬时快照（不是进入 `AllocDramMem` 时的剩余内存），`727.68 GiB` 是磁盘权重体积（不是同时驻留的额外主机内存），且若 Engram `206 GiB` 已在 L609 前占用了物理页，再从 `661.41 GiB` 中扣减 `206 GiB` 会造成重复扣减；
+4. 随后在 `08:25:01` 与 `08:25:04` 分两波有 4 个 Worker 退出（日志打印 `exit code: None`，0 条 ERROR/Segfault，现场反馈 core dump 为空）；日志另暴露 `ulimit -n = 1024`（L28–L34）与 `HCCL_INTRA_ROCE_ENABLE=(unset)`（L941–L943）。
+
+### 7.2 纠正两处技术表述并建立 9 项多假设故障树（P0-14 / P1-07）
+- **纠偏 1**：Python `multiprocessing` 中 `exit code: None` **不能证明 `SIGKILL`**（子进程退出状态尚未被回收时也返回 `None`；收到 `SIGKILL` 正常回收后应为 `-9`）。
+- **纠偏 2**：**没有 core 文件不能排除 `SIGSEGV / SIGABRT`**，还必须核查 `RLIMIT_CORE`、`core_pattern`、目录权限与转储服务。
+
+| 优先级 | 候选假设 | 决定性验证证据（缺一不可） |
+| :-: | :--- | :--- |
+| **高** | **① cgroup OOM**（容器限额触发杀进程） | 故障容器对应 `cgroup`（及父 Pod cgroup）的 `memory.events` 中 `oom_kill` 增量 + 时间戳对齐 |
+| **高** | **② 宿主机全局 OOM** | 宿主机 `dmesg -T` 中与 `08:25:01 / 08:25:04` 及故障宿主机 PID 对齐的 `Killed process` |
+| **高** | **③ 首个 Worker 失败引发父进程级联清理** | 父进程（`EngineCore` / `multiproc_executor`）退出处理日志与 `waitpid` 真实返回码 |
+| **中高** | **④ 驱动锁页或内存注册上限失败** | 昇腾驱动日志（plog）、`/proc/$PID/limits` (`Max locked memory`)、注册返回码 |
+| **中高** | **⑤ NUMA 局部内存不足 / 高阶页分配失败** | 分 NUMA 节点的 `/proc/buddyinfo`、`memory.numa_stat`、内核页分配失败日志 |
+| **中** | **⑥ 文件描述符耗尽**（日志观察 `nofile=1024`） | 进程 `/proc/$PID/fd` 峰值、日志或系统调用 `EMFILE / ENFILE` |
+| **中** | **⑦ K8s 探针 / 驱逐 / 运行时终止** | `kubectl describe pod` Events、`kubelet` 与 `containerd` 日志 |
+| **中** | **⑧ 原生库崩溃但 core 未落盘** | 检查 `ulimit -c`、`/proc/sys/kernel/core_pattern` 与内核 `segfault` 记录 |
+| **中** | **⑨ `os._exit` / `abort` / 外部显式信号** | 父进程状态与信号追踪 |
+
+### 7.3 严格拆分「根因单变量定位」与「紧急恢复」（P0-15）
+
+**路径 A（单变量根因定位——先不混改多个参数）**：
+1. 在故障宿主机使用目标容器进程宿主机 `$PID`，在启动前与分配窗口采集决定性证据：
 ```bash
-# 1) 在失败的 Decode 宿主机上查内核 OOM 铁证（看到 Killed process / Out of memory 即终判）
-dmesg -T | grep -iE 'oom|killed process|out of memory|page allocation failure' | tail -n 30
+# 基础进程限额、锁页与 core 配置
+cat /proc/$PID/cgroup && cat /proc/$PID/limits
+grep -E 'VmRSS|VmLck|VmPin|Mems_allowed_list' /proc/$PID/status
+ls /proc/$PID/fd | wc -l && getconf PAGESIZE
+cat /proc/buddyinfo && cat /proc/sys/kernel/core_pattern
 
-# 2) 查剩余内存、连续 2MB 大页 (order9) 与 Pod 退出码 (ExitCode=137 / OOMKilled)
-free -h && awk '{s+=$14} END {print "order9_2MB_pages=" s+0}' /proc/buddyinfo
-kubectl -n mindie-motor describe pod <FAILED_DECODE_POD> | grep -iE 'Reason|Exit Code|OOM|Limits|Requests'
-
-# 3) 立即验证解法：把 mmc-local-inprocess.conf 的 dram.size 从 50GB 降回 12GB（单机 96 GiB），
-#    补上 ulimit -n=65536 与 HCCL_INTRA_ROCE_ENABLE=1，清页缓存后再拉起
-sync && echo 3 > /proc/sys/vm/drop_caches
+# cgroup v2 内存事件（含父级 Pod cgroup，启动前后各采一次）
+CG=$(awk -F: '$1=="0"{print $3}' /proc/$PID/cgroup)
+for f in memory.current memory.max memory.high memory.peak memory.events memory.events.local memory.stat memory.numa_stat; do
+  [ -r "/sys/fs/cgroup${CG}/${f}" ] && echo "=== $f ===" && cat "/sys/fs/cgroup${CG}/${f}"
+done
+dmesg -T | grep -iE 'oom|killed process|segfault|page allocation failure' | tail -n 30
 ```
+2. **第一步仅修改 `ock.mmc.local_service.dram.size = 12GB`**（其余 `nofile`、`HCCL`、`drop_caches` 均先不动），观察是否直接通过 `AllocDramMem`。
+
+**路径 B（仅在以拉起服务为首要目标时的紧急恢复组合）**：
+- 同步将 `dram.size` 降至 `12GB`、将容器 `ulimit -n` 提至 `65536`、补设 `HCCL_INTRA_ROCE_ENABLE=1`；注意 `drop_caches` 仅作临时实验排查手段（Linux 内核文档不建议日常生产使用，且不保证恢复特定数量连续大页）。
 
 ---
 
-## 八、我方在 4 机 `3.2.0` 中亲手踩过并全部解决的 8 个工程坑
+## 八、我方在 4 机 `3.2.0` 中遇到的工程问题与当前边界（表 14）
 
-| # | 踩坑现象 | 真实根因 | 已验证解法 |
+| # | 工程问题 | 观察到的原因 | 处理方式与边界说明 |
 | :-: | :--- | :--- | :--- |
-| **1** | **换 `3.2.0` 镜像自带 Deployer 后 MemCache 0 容量或首请求挂死 180s (`HTTP 499`)** | 镜像自带 `mmc-local-inprocess.conf` 默认写着 `protocol = device_sdma` 和 `dram.size = 0GB`，`common.sh` 不会为 A2 自动改写 | 修改当前 `deployer` 目录下的 `mmc-local-inprocess.conf`：`protocol = device_rdma`、`dram.size = 12GB`、`log_level = error` |
-| **2** | **`initialize_from_config` 报 `halMemAlloc ret:6` / `VllmWorker died`** | 权重 Page Cache 把连续 2MB 大页（`order9`）打碎归零；反汇编 `libmf_hybm_core.so` 实锤 `MF_HYBM_ENABLE_4K_PAGE` 默认 `0` | 拉起前在 4 台宿主机执行 `sync && echo 3 > /proc/sys/vm/drop_caches` 保证 `order9 >= 60,000`（或配 `MF_HYBM_ENABLE_4K_PAGE=1` 兜底） |
-| **3** | **把直拉 `100GB` 或 `50GB` 照搬进 Motor 导致启动 OOM / P99 飙升** | 直拉是 Standalone（每机 **1** 进程管 `100GB`），Motor 是 InProcess（每机 **8** Worker 各自锁内存，**8 倍放大**） | 对齐直拉填 **`12GB`**（`384 GiB`）；干净 1.5T 整机扩容甜点 **`32GB ~ 48GB`** |
-| **4** | **`deploy.py` 报 `ValueError: deploy_mode must be one of [...], got: rbg`** | 从 `3.2.0` 镜像拷出的原版 `deployer` 尚不支持 `rbg` | 原版 Deployer 设 `deploy_mode: "multi_deployment"`；新版 RBG Deployer 下 4 机带 `node_selector` 务必设 `gang_scheduling: false` |
-| **5** | **`vllm-render` 启动报 `Unknown quantization method: ascend`** | `multi_deployment` 纯 CPU Render 容器读 w8a8 权重触发量化校验失败 | 在 `render_config.launch_args` 显式加 `"hf_overrides": {"quantization_config": null}` |
-| **6** | **新版 RBG Deployer 配 `render_config: {"enable": true}` 100% 返 `HTTP 400`** | 省略 `"backend"` 默认走 `3.2.0` Rust Render，把未传采样字段序列化成 `null` | `3.2.0` 上必须显式写 `"backend": "python"`；要享 Rust Render 加速需升 `MindIE-Motor >= 3.3.0` |
-| **7** | **4 机混布 + 关 Render 触发 `dispatch_to_p` 飙到 `7.8s` → 熔断 → Decode 死锁** | 控制面抢 Prefill CPU + 同步分词超时触发 `pd_hybrid` 降级打到 `FULL_DECODE_ONLY` Decode | 6×`node_selector` 隔离控制面至 Decode，且开 KV 亲和必须开 Render |
-| **8** | **照抄新典配 `VLLM_USE_V2_MODEL_RUNNER=1` 报错 `DSA-CP is not supported by Model Runner V2`** | `DP2×TP8` 长上下文强依赖 `enable_dsa_cp: true`，与 Model Runner V2 互斥 | `env.json` 中必须保持 **`VLLM_USE_V2_MODEL_RUNNER=0`** |
+| **1** | 切换 `deployer_320` 后 MemCache 0 容量或协议失配 | 镜像默认模板为 `device_sdma` + `0GB`，`common.sh` 不为 A2 自动改写 | 修改当前 `deployer` 下的 `mmc-local-inprocess.conf` 为 `device_rdma`、`12GB`、`error`（注：`12GB` 仅是对齐直拉容量的参考值，**未经容量扫描，不宣称最优**） |
+| **2** | 权重 Page Cache 碎片化导致 `halMemAlloc` 失败 | 反汇编 `libmf_hybm_core.so` 发现 `MF_HYBM_ENABLE_4K_PAGE` 默认 `0` | 可配 `MF_HYBM_ENABLE_4K_PAGE=1` 兜底，或在隔离实验环境统一重启/清缓存（删除未经验证的 `order9 >= 60,000` 阈值宣称） |
+| **3** | InProcess 8 倍乘数误填大 `dram.size` | Standalone 每机 1 进程 vs InProcess 每机 8 Worker | 配置容量时区分「单 Worker 申请值 / 注册总量 / 已用值 / 锁页驻留值」，避免照搬 Standalone 数值（删除未经容量扫描的 `32~48GB 甜点` 宣称） |
+| **4** | `deployer_320` 报不支持 `rbg` | `3.2.0` 镜像内原版 `deployer` 仅支持 `multi_deployment / infer_service_set / single_container` | 原版 `deployer` 使用 `multi_deployment`；新版 RBG Deployer 下带异构 `node_selector` 设 `gang_scheduling: false` |
+| **5** | `vllm-render` 报 `Unknown quantization method: ascend` | `multi_deployment` 纯 CPU Render 容器读 w8a8 配置触发量化校验 | 在 `render_config.launch_args` 显式加 `"hf_overrides": {"quantization_config": null}` |
+| **6** | `3.2.0` + 新版 RBG 省略 `backend` 100% 返 `HTTP 400` | `3.2.0` `vllm-rs` 将缺省采样字段序列化为 `null` | `3.2.0` RBG 下显式写 `"backend": "python"` |
+| **7** | `VLLM_USE_V2_MODEL_RUNNER=1` 与 `enable_dsa_cp` 冲突 | Model Runner V2 校验明确不支持 DSA-CP | 使用 `enable_dsa_cp: true` 时保持 `VLLM_USE_V2_MODEL_RUNNER=0` |
+| **8** | 公开采集脚本存在证据完整性隐患（P1-09） | `run_exp_and_collect.sh` 含 `--unsafe-override` 与多处 `|| true`；旧 `metrics_t1.json` 两个 endpoint 均脱敏为同名 `<POD_IP>` 键导致 JSON 键冲突 | 后续采集脚本须固定映射 `<P0_IP>` / `<P1_IP>`，区分压测成功 / 评测有效 / 证据完整三项状态，禁止 `max(queries, 1)` 掩盖零分母 |
 
 ---
 
-## 九、压测数据集、统计口径与落地路线选型建议
+## 九、分档落地建议（严格区分已测候选、待验证候选与升级验证路线）
 
-- **数据集**：`semianalysisai/cc-traces-weka-062126-256k`（Revision `8fecd2fc56694469f758f0afbbb6335ad3043740`，`traces.jsonl` `568,864,747 bytes`，SHA-256 `e39cd2ff3eba21d4a3664be51da743ac3d2149a1933898cafc7bfeac8147eeef`，拆分为 `393` 个独立 JSON；ISL `P50≈65K / P90≈137K / P99≈184K`，OSL `P50≈215 / P99≈4,200`，理论前缀缓存命中上限 `94.5%~95.1%`）。
-- **工具链**：`AISBench/benchmark`（`ais_bench_benchmark==3.1.0`, `--mode agentx_raw`）+ `agentx-harness==1.0.13`（`aiperf==1.0.13`），封装为离线镜像 `dsv41-agentx-bench:v1`，统一 `--concurrency 32 --benchmark-duration 900.0 --endpoint /v1/chat/completions --model dsv41 --custom-dataset-type weka_trace`。
+> 遵守红队 P0-11 约束：**不把未经实测的组合推荐为最优，不把 `master` 单次观察泛化到全部 `>= 3.3.0` 版本**。
 
-| 业务目标 | 推荐落地方案 | 参考配置一键跳转 |
-| :--- | :--- | :--- |
-| **留在官方 `3.2.0` 镜像，追求 4 机最低 TTFT 与最高稳态吞吐** | **4 机控制面全放 Decode（6×`node_selector`）+ `load_balance`（关 KV 亲和与 Python Render）+ 4 机同 SHA-256 `libjemalloc.so.2` + `dram.size=12GB` + 外部独立压测机** | [Group C 配置](./configs/lab_4node_320_groupC_isolated_exp2/) 或将 [MultiDep 配置](./configs/lab_4node_320_multidep_jemalloc_exp3/) 切回 `load_balance` |
-| **追求 KV 亲和净加速，TTFT 全面反超实验二与直拉** | 升级至包含修复版 Rust Render 的 **`MindIE-Motor >= 3.3.0`** 镜像，开启 `kv_cache_affinity` + Rust Render（`~67 ms`、0 报错）+ 4 机控制面放 Decode | [我方 5 机 Exp 3 配置](./configs/lab_5node_exp3_motor_kva/)（叠加 6×`node_selector`） |
-| **立即修复客户侧 Decode `MemCache` 初始化静默失败** | 把 `dram.size` 从 `50GB` 降回 **`12GB`**（单机 96 GiB），清页缓存、提 `ulimit -n=65536`、补 `HCCL_INTRA_ROCE_ENABLE=1`，并执行第 7.3 节 `dmesg` 确认 OOM 记录 | [Decode 失败还原配置](./configs/field_other_support_decode_oom_50gb/) |
+| 档位 | 适用定位 | 方案内容 | 当前验证状态 |
+| :--- | :--- | :--- | :--- |
+| **档位 1 · 已测候选方案** | 官方 `3.2.0` 镜像当前稳态基线 | **[Group C 原配置](./configs/lab_4node_320_groupC_isolated_exp2/)**：`load_balance`（关闭 KV 亲和与 Render）、5 个 selector（3 个控制面放 Decode）、`MF_HYBM_ENABLE_4K_PAGE=1`、`dram.size=12GB`（不含 `jemalloc`） | 已完成 1 轮 900s 实测（本轮指标优于 Group B），待补重复轮次与框架合规校验 |
+| **档位 2 · 待验证候选方案** | 验证控制面落位与 `jemalloc` 独立增益 | **正在补跑的 Run 1 / Run 2 / Run 3**（官方 `3.2.0` `multi_deployment` + 3 控制面 selector 迁移 + P/D `libjemalloc.so.2`） | 🔄 正在同 4 台 `910B3` 执行，完成后以实测数据决定是否升级为推荐方案 |
+| **档位 3 · 升级验证路线** | 评估 KV 亲和 + Rust Render 净收益 | 锁定包含目标 Rust Render 修复的**指定发布镜像 digest**，在同机执行 `LB` vs `KV+Rust` 的同口径 A/B（分离 `T0/T1/T2/T3` 缓存窗口、关注 TTFT P99 变化与多轮重复）后再决策是否上线 | 待指定镜像发布并完成同机 A/B 实测 |
+| **客户 A 环境 Decode 故障排查** | 定位并恢复 `dram.size=50GB` 启动退出 | 先按第 7.3 节路径 A 采齐 `cgroup v2 memory.events` / `dmesg` 并单变量降 `dram.size=12GB` 定位根因；若需紧急拉起则走路径 B | 待客户宿主机执行采集命令 |
+
+### 附录：数据集与压测参数（已标注验证缺口）
+- **数据集**：`semianalysisai/cc-traces-weka-062126-256k`（目标 Revision `8fecd2fc56694469f758f0afbbb6335ad3043740`，原始 `traces.jsonl` `568,864,747 bytes`，预期 SHA-256 `e39cd2ff3eba21d4a3664be51da743ac3d2149a1933898cafc7bfeac8147eeef`，拆分为 `393` 个 JSON 文件；注：历史五机 `manifest.json` 未自动记录该哈希校验链，后续跑测须随单次 run 落盘原始文件与 393 拆分文件哈希清单）。
+- **工具链**：`AISBench/benchmark`（`ais_bench_benchmark==3.1.0`, `--mode agentx_raw`）+ `agentx-harness==1.0.13`（`aiperf==1.0.13`），目标并发 `c=32`，发压目标时长 `900.0s`（注意记录实际 profiling 时长、取消请求数与 `benchmark_valid` 状态）。

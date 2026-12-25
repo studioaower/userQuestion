@@ -1,38 +1,35 @@
 {
-  "_note": "以下字段全部从现场 Decode 启动失败日志逐字还原，未在日志出现的配置项未臆造。",
-  "observed_role": "Decode Pod (kv_role=kv_consumer, local ranks DP4/5/6/7, 8 vLLM workers on 1x 8-NPU A2 node)",
-  "observed_versions": {
+  "_provenance": "纯观察记录：摘自现场 Decode Pod 启动失败日志（2,162 行，仓库未公开原始日志全文）。不含根因推断或修复建议。",
+  "observed_pod_role": "Decode Pod (kv_role=kv_consumer, local DP ranks 4/5/6/7, 8 vLLM workers on 1x 8-NPU A2 node)",
+  "observed_component_versions": {
     "vllm": "0.30.0",
     "memfabric_hybrid": "1.3.0 (commit 9dc22e2a54fb8de28ba79ee77c714cded2086eb9)"
   },
-  "observed_engine_config": {
+  "observed_engine_parameters": {
     "data_parallel_size": 8,
     "tensor_parallel_size": 2,
     "enable_expert_parallel": true,
-    "engram_config": {
-      "cpu_offload": true,
-      "observed_registered_host_memory_per_node": "206 GiB (51.50 GiB x 2 layers x 2 TP)"
-    },
-    "kv_transfer_config": {
-      "kv_connector": "MultiConnector",
-      "kv_role": "kv_consumer",
-      "connectors": [
-        "MooncakeHybridConnector",
-        "AscendStoreConnector (backend=memcache)"
-      ]
-    }
+    "engram_cpu_offload": true,
+    "engram_registered_host_memory_per_node_gib": "206 GiB (L582-L600: 51.50 GiB x 2 layers x 2 TP)",
+    "kv_transfer_connector": "MultiConnector (MooncakeHybridConnector + AscendStoreConnector backend=memcache)"
   },
-  "observed_host_memory_before_weight_load_line_609": {
-    "available_ram_gib": 661.41,
-    "model_weights_total_gib": 727.68,
-    "memcache_dram_request_per_node_gib": "400 GiB (50GB x 8 workers)"
+  "observed_memory_snapshot_line_609": {
+    "checkpoint_size_gib": 727.68,
+    "available_ram_before_weight_load_gib": 661.41,
+    "note": "仅记录权重加载前的瞬时快照；不代表进入 AllocDramMem 时的剩余可用内存，且 727.68 GiB 为磁盘权重体积而非同时驻留主机内存增量。"
   },
-  "observed_failure_timeline": {
-    "wave_1_alloc_start": "08:25:00.518 - 08:25:00.648 (DP4 & DP7 enter AllocDramMem 50GB)",
-    "wave_1_silent_death": "08:25:01 (DP4 VllmWorker-0 pid=6135 & DP7 VllmWorker-0 pid=6134 exit code: None)",
-    "wave_2_alloc_start": "08:25:01.239 - 08:25:01.362 (DP6 & DP5 enter AllocDramMem 50GB)",
-    "wave_2_silent_death": "08:25:04 (DP5 VllmWorker-1 pid=6164 & DP6 VllmWorker-1 pid=6171 exit code: None)",
-    "error_or_segfault_lines": 0,
-    "core_dump_result": "empty (consistent with SIGKILL / OOM Killer)"
+  "observed_worker_exit_timeline": {
+    "init_milestones_passed": [
+      "ConfigStore :50089 connected",
+      "smem_init ok",
+      "hybm_init ok",
+      "OpenDevice rankId=8..15 ok"
+    ],
+    "wave_1_alloc_entry": "08:25:00.518 - 08:25:00.648 (DP4 & DP7 enter AllocDramMem 50GB)",
+    "wave_1_worker_exit": "08:25:01 (DP4 VllmWorker-0 pid=6135 & DP7 VllmWorker-0 pid=6134: exit code: None)",
+    "wave_2_alloc_entry": "08:25:01.239 - 08:25:01.362 (DP6 & DP5 enter AllocDramMem 50GB)",
+    "wave_2_worker_exit": "08:25:04 (DP5 VllmWorker-1 pid=6164 & DP6 VllmWorker-1 pid=6171: exit code: None)",
+    "observed_error_or_segfault_lines_in_log": 0,
+    "reported_core_dump_status": "现场反馈采集为空（注：无 core 文件本身不能排除 SIGSEGV/SIGABRT，需结合 ulimit -c 与 core_pattern 核验）"
   }
 }
